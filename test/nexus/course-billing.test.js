@@ -31,7 +31,7 @@ test("every price pays what the course costs to teach and keeps at least $3 a co
   // the cost the rule is checked with: the full voice model for Level 1 and for Hausa, Yoruba, Igbo and Amharic
   assert.equal(plans.PRICE_LISTS["1|any|USD"].cost, "full");
   for (const key of ["2|full|USD", "3|full|USD", "3|full|NGN", "3|full|KES"]) assert.equal(plans.PRICE_LISTS[key].cost, "full", key);
-  assert.equal(plans.MINUTES_PER_COURSE, 45, "a whole course by voice");
+  assert.equal(plans.MINUTES_PER_COURSE, 90, "twice what a whole course by voice takes (owner, 29 Nov 2026)");
   assert.deepEqual([...plans.FULL_VOICE_LANGUAGES].sort(), ["am", "ha", "ig", "yo"]);
   // the four languages the server always gives the full voice model are the four priced on it
   assert.match(read("server.js"), /OPENAI_NATIVE_TOOL_ENGLISH_LANGUAGES/);
@@ -42,17 +42,17 @@ test("where a person lives sets the level and the currency; the language sets wh
   assert.equal(plans.levelOf("Mexico"), 2); assert.equal(plans.levelOf("Egypt"), 2);
   assert.equal(plans.levelOf("United States"), 1); assert.equal(plans.levelOf(""), 1, "unknown: Level 1");
   const price = (country, lang, id = "course1") => { const list = plans.priceList({ country, lang }); const p = plans.planFrom(list, id); return plans.formatPrice(p.amount, p.currency); };
-  assert.equal(price("Nigeria", "en"), "₦7,700");
-  assert.equal(price("Nigeria", "ha"), "₦14,000");
-  assert.equal(price("Nigeria", "yo", "course10"), "₦137,000");
-  assert.equal(price("Kenya", "sw"), "KSh 750");
-  assert.equal(price("Ghana", "en"), "$6");
+  assert.equal(price("Nigeria", "en"), "₦11,400");
+  assert.equal(price("Nigeria", "ha"), "₦24,700");
+  assert.equal(price("Nigeria", "yo", "course10"), "₦229,000");
+  assert.equal(price("Kenya", "sw"), "KSh 1,090");
+  assert.equal(price("Ghana", "en"), "$9");
   assert.equal(price("Mexico", "es"), "$9");
   assert.equal(price("United States", "en"), "$19");
   assert.equal(price("United States", "ha"), "$19", "Level 1 is the same price in every language");
-  assert.equal(price("United States", "en", "course10"), "$155");
+  assert.equal(price("United States", "en", "course10"), "$179");
   const list = plans.priceList({ country: "Nigeria", lang: "en" });
-  assert.deepEqual(list.plans.map(p => [p.id, p.voiceMinutes]), [["course1", 45], ["course3", 135], ["course10", 450], ["year", 360], ["voice", 30]]);
+  assert.deepEqual(list.plans.map(p => [p.id, p.voiceMinutes]), [["course1", 90], ["course3", 270], ["course10", 900], ["year", 900], ["voice", 30]]);
 });
 
 test("what a learner bought: granted once, a course slot used the first time a course is studied, all courses for a year, voice minutes", () => {
@@ -117,20 +117,20 @@ test("Stripe takes dollars and Paystack takes naira and shillings; the price is 
   assert.match(us.url, /^https:\/\/checkout\.stripe\.com\//);
   const form = new URLSearchParams(p.calls[0].body);
   assert.equal(form.get("mode"), "payment");
-  assert.equal(form.get("line_items[0][price_data][unit_amount]"), "15500");
+  assert.equal(form.get("line_items[0][price_data][unit_amount]"), "17900");
   assert.equal(form.get("metadata[userId]"), "u1");
   assert.equal(form.get("metadata[listKey]"), "1|any|USD");
   assert.match(form.get("success_url"), /\?koachlearn_paid=stripe&ref=\{CHECKOUT_SESSION_ID\}$/);
   const ok = await co.confirm({ provider: "stripe", reference: us.reference });
   assert.equal(ok.paid, true);
-  assert.deepEqual([ok.purchase.plan, ok.purchase.courses, ok.purchase.voiceMinutes, ok.purchase.userId], ["course10", 10, 450, "u1"]);
+  assert.deepEqual([ok.purchase.plan, ok.purchase.courses, ok.purchase.voiceMinutes, ok.purchase.userId], ["course10", 10, 900, "u1"]);
 
   const ng = await co.start({ tenantId: "t", userId: "u2", email: "learner@example.org", country: "Nigeria", lang: "ha", planId: "course1" });
   assert.equal(ng.provider, "paystack");
   const body = JSON.parse(p.calls.at(-1).body);
-  assert.deepEqual([body.amount, body.currency, body.reference, body.metadata.listKey], [1400000, "NGN", "kl_abc123def456", "3|full|NGN"]);
+  assert.deepEqual([body.amount, body.currency, body.reference, body.metadata.listKey], [2470000, "NGN", "kl_abc123def456", "3|full|NGN"]);
   assert.match(body.callback_url, /\?koachlearn_paid=paystack$/);
-  assert.equal((await co.confirm({ provider: "paystack", reference: ng.reference })).purchase.voiceMinutes, 45);
+  assert.equal((await co.confirm({ provider: "paystack", reference: ng.reference })).purchase.voiceMinutes, 90);
   await assert.rejects(() => co.start({ tenantId: "t", userId: "u3", email: "", country: "Kenya", lang: "sw", planId: "course1" }), /email/, "Paystack needs an email for the receipt");
 
   // a payment for less than the price is not a purchase; an unpaid checkout is not either
@@ -193,18 +193,18 @@ test("through the planner: prices for where the learner lives, a course needs a 
   const { ask, providers, courseBilling } = setup();
   const prices = await ask("How much are the courses?");
   assert.equal(prices.knowledge, "koachlearn-billing:prices");
-  assert.match(prices.response, /^Courses with Kyro: 1 course ₦7,700, 3 courses ₦22,800, 10 courses ₦76,000, or every course for a year ₦75,000\. Each course includes 45 minutes of voice tutoring/);
+  assert.match(prices.response, /^Courses with Kyro: 1 course ₦11,400, 3 courses ₦32,000, 10 courses ₦106,500, or every course for a year ₦106,500\. Each course includes 90 minutes of voice tutoring/);
 
   const blocked = await ask("Study course agri-farm-records en");
   assert.equal(blocked.knowledge, "koachlearn-billing:need");
-  assert.match(blocked.response, /^To study Farm Records with Kyro, buy a course pack\. Courses with Kyro: 1 course ₦7,700/);
+  assert.match(blocked.response, /^To study Farm Records with Kyro, buy a course pack\. Courses with Kyro: 1 course ₦11,400/);
   assert.equal(blocked.tutor, undefined, "no lesson without a purchase");
 
   const buy = await ask("Buy one course");
   assert.equal(buy.knowledge, "koachlearn-billing:buy");
   assert.equal(buy.sources[0].publisher, "Paystack");
   assert.match(buy.sources[0].url, /^https:\/\/checkout\.paystack\.com\/kl_/);
-  assert.match(buy.response, /^Here is your secure payment page for 1 course, ₦7,700\./);
+  assert.match(buy.response, /^Here is your secure payment page for 1 course, ₦11,400\./);
   // back from paying: the provider says it is paid
   const reference = buy.checkout.reference;
   const confirmed = await courseBilling.confirm({ tenantId: "t", userId: "u1" }, { provider: "paystack", reference });
@@ -212,27 +212,29 @@ test("through the planner: prices for where the learner lives, a course needs a 
   assert.equal((await courseBilling.confirm({ tenantId: "t", userId: "u1" }, { provider: "paystack", reference })).granted, false, "granted once");
   assert.equal((await courseBilling.confirm({ tenantId: "t", userId: "someone-else" }, { provider: "paystack", reference })).notYours, true, "another person's payment is not theirs");
   const check = await ask("I paid");
-  assert.match(check.response, /^Thank you\. Your payment is confirmed: 1 course\. You have 1 courses left to choose and 45 minutes of voice tutoring\./);
+  assert.match(check.response, /^Thank you\. Your payment is confirmed: 1 course\. You have 1 courses left to choose and 90 minutes of voice tutoring\./);
 
   const taught = await ask("Study course agri-farm-records en");
   assert.equal(taught.tutor.kind, "course");
   assert.equal(taught.response, "A taught step. What do you already know?");
-  assert.match((await ask("How many courses do I have left?")).response, /^You have 0 courses left to choose and 45 minutes/);
+  assert.match((await ask("How many courses do I have left?")).response, /^You have 0 courses left to choose and 90 minutes/);
   assert.ok(providers.calls.some(c => c.url.includes("/transaction/verify/")), "asked Paystack itself");
 });
 
-test("spoken lessons use voice minutes; when they run out Kyro says so and the page turns the voice off; a guest is asked to sign in", async () => {
+test("spoken lessons count voice minutes, and Kyro keeps talking when they are used (never moved to typing); a guest is asked to sign in", async () => {
   const { ask, courseBilling } = setup({ country: "United States" });
   const scope = { tenantId: "t", userId: "u1" };
   await courseBilling.grantFromWebhook({ reference: "cs_v", plan: "course1", courses: 1, voiceMinutes: 0.4, amount: 1900, currency: "USD", provider: "stripe", userId: "u1", tenantId: "t" });
   const first = await ask("Study course agri-farm-records en", { voiceOn: true });
-  assert.equal(first.tutor.voiceOut, undefined, "the first spoken step fits in what is left");
+  assert.equal(first.tutor.kind, "course");
   const second = await ask("I know we write money in and money out every day on the farm", { voiceOn: true });
-  assert.equal(second.tutor.voiceOut, true);
-  assert.match(second.response, /Your voice minutes are used up\. Type your answers in the box to carry on, or say "buy more voice minutes"\.$/);
-  const typed = await ask("We also write the date");
-  assert.equal(typed.tutor.voiceOut, undefined, "typing carries on with no minutes");
-  assert.ok((await courseBilling.summary(scope)).voiceLeft <= 0);
+  const third = await ask("We also write the date", { voiceOn: true });
+  for (const turn of [first, second, third]) {
+    assert.equal(turn.tutor.voiceOut, undefined, "the voice is never turned off");
+    assert.doesNotMatch(turn.response, /voice minutes are used up|Type your answers/);
+  }
+  assert.equal(third.response, "A taught step. What do you already know?", "the lesson carries on by voice");
+  assert.ok((await courseBilling.summary(scope)).voiceLeft <= 0, "the minutes are still counted");
   assert.ok(spokenMinutes("one two three", "four") > 0);
 
   const g = setup({ guest: true });
@@ -275,5 +277,17 @@ test("wired: the runtime, the routes, the page", () => {
   assert.ok(app.includes('voiceOn: (() => { try { return typeof realtimeVoiceActive === "function" && realtimeVoiceActive() === true; } catch { return false; } })()'));
   assert.ok(app.includes("window.KyroKoachLearnStudy.purchaseRequest(text)) return true;"));
   assert.ok(app.includes('const provider = params.get("koachlearn_paid");'));
-  assert.ok(app.includes('if (tutor.voiceOut === true)'));
+  assert.ok(!app.includes('if (tutor.voiceOut === true)'), "the page never turns a lesson's voice off for minutes");
+  assert.ok(!app.includes("Course voice minutes used up."));
+});
+
+test("an organization's special (for every 50 learners, 10 more at half the one-course price) still keeps $3 a learner in every price list, at 90 full voice minutes", () => {
+  // owner, 29 Nov 2026: organizations pay the one-course price per learner, and "for every 50 persons we allow a discount for perhaps 10", built into Nigeria and Kenya too.
+  // Organization orders of that size are invoiced (no card fee), so only the voice and the typed tutoring are counted.
+  for (const [key, list] of Object.entries(plans.PRICE_LISTS)) {
+    const usd = list.course1 / 100 / plans.FX_PER_USD[key.split("|")[2]];
+    const cost = plans.MINUTES_PER_COURSE * plans.VOICE_COST_PER_MINUTE[list.cost] + plans.TYPED_COST_PER_COURSE;
+    const keptPerLearner = (50 * (usd - cost) + 10 * (usd / 2 - cost)) / 60;
+    assert.ok(keptPerLearner >= plans.MIN_PROFIT_PER_COURSE, `${key}: ${keptPerLearner.toFixed(2)}`);
+  }
 });

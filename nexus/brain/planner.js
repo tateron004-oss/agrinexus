@@ -194,15 +194,13 @@ class OpenEndedPlanner {
     if (first || moved) {
       now.progress = await koachLearnStudy.saveProgress(this.automationRecords, { tenantId: command.tenantId, userId: command.actorId }, { slug: now.slug, lang: now.lang, name: now.name, courseId: now.courseId, lesson: now.lesson, total: now.total }, now.progress) || now.progress;
     }
-    // (a spoken turn uses voice minutes; when they are used up Kyro says so, and the page carries the lesson on by typing)
-    let voiceOut = false;
-    if (this.courseBilling && this.courseBilling.enforced && context?.voiceOn === true) {
-      const left = now.billing && now.billing.why === "free-lesson" ? 0 : await this.courseBilling.useVoice({ tenantId: command.tenantId, userId: command.actorId }, courseSpokenMinutes(reply, said)).catch(() => Infinity);
-      voiceOut = left <= 0;
+    // A spoken turn's voice minutes are counted, and Kyro keeps talking when a plan's minutes are used: every price covers 90 minutes a course, twice what a course
+    // takes (owner, 29 Nov 2026: "i dont want it to revert to texting. it must continue with kyro"). The count is for the owner's view of real use, never a cut-off.
+    if (this.courseBilling && this.courseBilling.enforced && context?.voiceOn === true && !(now.billing && now.billing.why === "free-lesson")) {
+      await this.courseBilling.useVoice({ tenantId: command.tenantId, userId: command.actorId }, courseSpokenMinutes(reply, said)).catch(() => null);
     }
-    const shown = voiceOut ? `${reply}\n\n${courseBillingText.billingText(now.lang, "voiceOut")}` : reply;
-    return this.studyPlan(command, shown, { modelAnswered: true, sources: now.sources, offers: koachLearnHelp.lessonOffers(now.lang),
-      tutor: Object.freeze({ active: true, subject: now.name, kind: "course", turn: session.count, step: session.count, course: Object.freeze({ name: now.name, lesson: now.lesson + 1, total: now.total }), ...(voiceOut ? { voiceOut: true } : {}) }) });
+    return this.studyPlan(command, reply, { modelAnswered: true, sources: now.sources, offers: koachLearnHelp.lessonOffers(now.lang),
+      tutor: Object.freeze({ active: true, subject: now.name, kind: "course", turn: session.count, step: session.count, course: Object.freeze({ name: now.name, lesson: now.lesson + 1, total: now.total }) }) });
   }
   // Starting (or coming back to) a course: which course, which lesson, the pack in the learner's language; then the first step.
   // The learner's Koach Learn record (knowledge/koachlearn-sync.js): "my certificate number is q4w7e2rt" links it (only Koach Learn's student id is kept), and "what have I finished on
