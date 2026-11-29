@@ -53263,6 +53263,28 @@ const KYRO_FALSE_CLAIM = /\bshould (?:now )?(?:open|appear|show)\b[^.]{0,40}\bsc
 // (when the person last began to speak, and when a walkthrough was last opened: the refusal recovery below must not replay old words while new ones are still being turned into text, or reopen what these very words opened)
 let kyroUserSpeechAt = 0;
 let kyroWalkthroughOpenedAt = 0;
+// A live voice session nobody has used for five minutes (nobody speaking, Kyro not speaking, nothing touched) closes its microphone, says so in the person's language, and
+// comes back when the microphone is tapped (public/kyro-voice-idle.js). This is the only voice Kyro stops by itself: a learner is never moved to typing (owner, 29 Nov 2026).
+let kyroVoiceKyroSpokeAt = 0;
+try {
+  setInterval(() => {
+    try {
+      const idle = window.KyroVoiceIdle;
+      if (!idle || typeof realtimeVoiceActive !== "function" || !realtimeVoiceActive()) return;
+      const replyUnderway = Boolean(realtimeVoiceSession?.responseInProgress) || Boolean(nexusVoiceSession?.assistantSpeaking);
+      if (replyUnderway) kyroVoiceKyroSpokeAt = Date.now();
+      const close = idle.shouldClose({ now: Date.now(), active: true, startedAt: Number(realtimeVoiceSession?.startedAt) || 0, lastUserSpeechAt: kyroUserSpeechAt,
+        lastKyroSpokeAt: Math.max(kyroVoiceKyroSpokeAt, typeof kyroLastAssistantSpokeAt === "number" ? kyroLastAssistantSpokeAt : 0),
+        lastActivityAt: typeof kyroLastActivityAt === "number" ? kyroLastActivityAt : 0, replyUnderway,
+        intakeOpen: Boolean(typeof kyroActiveVoiceIntake !== "undefined" && kyroActiveVoiceIntake && kyroActiveVoiceIntake.engine && kyroActiveVoiceIntake.engine.phase !== "paused") });
+      if (!close) return;
+      const line = idle.closedLine(typeof languageCode === "function" ? languageCode() : "en");
+      stopRealtimeVoiceSession("explicit-stop: microphone idle");
+      try { setVoiceResponse(line, true, { allowHandoff: false, source: "kyro-open" }); } catch { /* the microphone is still closed */ }
+      try { kyroSpeakPageLine(line); } catch { /* shown on the screen */ }
+    } catch { /* never breaks the page */ }
+  }, 15000);
+} catch { /* no timer: the session ends the usual way */ }
 let kyroHeard = { key: "", text: "", at: 0, recovered: false };
 // The conversation on the screen as it happens (public/kyro-live-transcript.js): what the person is saying and what Kyro is saying, word by word.
 let kyroLiveTranscriptStrip = null;
@@ -57006,8 +57028,7 @@ function kyroShowTypedResult(result, text, message) {
     if (tutor) {
       kyroTutorUntil = tutor.active === true ? Date.now() + 45 * 60 * 1000 : 0;
       kyroTutorSubject = tutor.active === true ? String(tutor.subject || "") : "";
-      // (the learner's voice minutes for courses are used up: the answer says so, and the voice is turned off after it, so the lesson carries on in the typed box)
-      if (tutor.voiceOut === true) { setTimeout(() => { try { if (typeof stopRealtimeVoiceSession === "function") stopRealtimeVoiceSession("Course voice minutes used up."); } catch { /* the lesson still shows */ } }, 9000); }
+      // (a course lesson's voice is never turned off when the learner's minutes are used: every price covers 90 minutes a course, and Kyro keeps talking; owner, 29 Nov 2026)
       // (a Koach Learn course: "continue my course" is this person's from now on, on this device; see kyroKoachLearnStudyQuestion)
       try { kyroTutorCourse = tutor.kind === "course"; if (tutor.kind === "course") localStorage.setItem("kyroKoachLearnStudied", "1"); } catch { /* no storage: only an open lesson counts */ }
       if (tutor.active !== true) kyroTutorLast = null;

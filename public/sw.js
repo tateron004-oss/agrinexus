@@ -39,6 +39,7 @@ const APP_SHELL = [
   `/kyro-howto-topics.js?v=kyro-howto-topics-4`,
   `/kyro-koachlearn-courses.js?v=kyro-koachlearn-courses-3`,
   `/kyro-koachlearn-study.js?v=kyro-koachlearn-study-7`,
+  `/kyro-voice-idle.js?v=kyro-voice-idle-1`,
   `/kyro-technology-topics.js?v=kyro-technology-topics-1`,
   `/kyro-safety-topics.js?v=kyro-safety-topics-1`,
   `/kyro-special-ed-topics.js?v=kyro-special-ed-topics-1`,
