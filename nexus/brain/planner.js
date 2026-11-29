@@ -112,9 +112,9 @@ const { normaliseSpoken } = require("../speech/normalise.js");
 const { parseSwahiliReminder, parseSwahiliRepeating, parseSwahiliStop, parseSwahiliList, parseSwahiliCalendar, NEED_TIME_SW, NEED_TASK_SW, NEED_DAY_SW, UNSUPPORTED_REPEAT_SW, NEED_EVENT_DAY_SW, NEED_EVENT_TITLE_SW, stoppedReplySw } = require("../reminders/swahili-reminder.js");
 
 class OpenEndedPlanner {
-  constructor({ model, tools, applications, memory, brief, alerts, weekly, companion, wellnessStore, repeatReminders, community, farmWork, healthWork, healthReadings, businessWorkspaces, documents, automationRecords, liveFeeds, koachLearn, koachLearnSync = null, courseBilling = null, koachLearnInsights = null, studyPacks = sharedStudyPacks, tutorSessions = sharedTutorSessions, maxRepairAttempts = 2 }) {
+  constructor({ model, tools, applications, memory, brief, alerts, weekly, companion, wellnessStore, repeatReminders, community, farmWork, healthWork, healthReadings, businessWorkspaces, documents, automationRecords, liveFeeds, koachLearn, koachLearnSync = null, courseBilling = null, koachLearnInsights = null, studyPacks = sharedStudyPacks, tutorSessions = sharedTutorSessions, buildBusiness = null, maxRepairAttempts = 2 }) {
     if (!model?.plan) throw new Error("A planning model is required.");
-    Object.assign(this, { model, tools, applications, memory, brief, alerts, weekly, companion, wellnessStore, repeatReminders, community, farmWork, healthWork, healthReadings, businessWorkspaces, documents, automationRecords, liveFeeds, koachLearn, koachLearnSync, courseBilling, koachLearnInsights, studyPacks, tutorSessions, maxRepairAttempts });
+    Object.assign(this, { model, tools, applications, memory, brief, alerts, weekly, companion, wellnessStore, repeatReminders, community, farmWork, healthWork, healthReadings, businessWorkspaces, documents, automationRecords, liveFeeds, koachLearn, koachLearnSync, courseBilling, koachLearnInsights, studyPacks, tutorSessions, buildBusiness, maxRepairAttempts });
   }
 
   // ---- Kyro as a tutor alongside a Koach Learn course (see knowledge/koachlearn-study.js) ----
@@ -769,6 +769,12 @@ class OpenEndedPlanner {
     if (this.courseBilling && context?.deterministicOnly !== true) {
       const paying = purchaseRequest(stripWakeWord(command.text));
       if (paying) { const billing = await this.koachLearnBillingTurn({ command, context, request: paying, askText: stripWakeWord(command.text) }); if (billing) return billing; }
+    }
+    // Build My Business (see business/builder/journey.js): "build my business" starts it, and while it is open what the person says next is their answer, their question or a step ("next", "save my plan", "stop"). After the safety
+    // readers, before the tutor and the short-answer readers. Starting it closes an open lesson.
+    if (this.buildBusiness) {
+      const building = await this.buildBusiness.turn({ command, context });
+      if (building) { if (building.tutor?.active) this.tutorSessions.end(command.tenantId, command.actorId); return building; }
     }
     const tutoring = await this.tutorTurn({ command, context }, { starting: false });
     if (tutoring) return tutoring;

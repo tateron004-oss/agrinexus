@@ -185,5 +185,5 @@ function planPageWrite(intent, { command, editable, workspace, today, timeZone }
   return null;
 }
 
-module.exports = Object.freeze({ classifyPage, readPage, planPageWrite, pageNamed, fieldList, kindOf, titleIn, fieldsIn, linkOf, FIELD_SPLIT, KIND_WORDS, MAX_PAGES, MAX_FIELDS, MAX_RESPONSES, PAGE_READ_INTENTS, PAGE_WRITE_INTENTS });
+module.exports = Object.freeze({ classifyPage, readPage, planPageWrite, pageNamed, fieldList, kindOf, titleIn, fieldsIn, linkOf, newSlug, FIELD_SPLIT, KIND_WORDS, MAX_PAGES, MAX_FIELDS, MAX_RESPONSES, PAGE_READ_INTENTS, PAGE_WRITE_INTENTS });
 void describeDay;
