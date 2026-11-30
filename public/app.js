@@ -52586,9 +52586,12 @@ async function callNexusOpenAiRealtimeTool(toolName, args = {}) {
   // for the same words can come FIRST, and then it used to clear the screen (a walkthrough's card was taken down, so "next" was not understood and the steps stopped), open the long workspace instead of the one-button upload screen, or make a job
   // for a worker called Me: the owner's tests of 4 November 2026. The page's own answer is given here first, whichever the page hears first, and the words heard a moment later find it done (kyroLastSpokenOpen).
   if (command && typeof kyroPageJustOpened === "function" && typeof kyroHandleSpokenOpen === "function" && !kyroPageJustOpened(command)) {
+    // (Build My Business was just sent these words from what was heard: the model's tool call for them, in its own wording, is not a second turn)
+    if (typeof kyroBuildJustSent === "function" && kyroBuildJustSent(command)) return { ok: true, status: "completed", response: "Kyro is already doing it and said so. Say nothing more.", executionVerified: false, blockedReason: null };
     let pageTookIt = false;
     try { pageTookIt = kyroHandleSpokenOpen(command, {}) === true; } catch { pageTookIt = false; }
     if (pageTookIt) {
+      if (typeof kyroBuildBusinessClaim === "function" && kyroBuildBusinessClaim(command)) kyroBuildToolSentAt = Date.now();
       kyroPageSpeaksUntil = Date.now() + 30000;
       return { ok: true, status: "completed", response: "Kyro already did that and said so. Say nothing more.", executionVerified: false, blockedReason: null };
     }
@@ -54639,17 +54642,24 @@ function kyroBuildBusinessClaim(text) {
     return kyroTutorKind === "business" && kyroTutorOpen() && !words.isOtherRequest(said) && !window.KyroDismissCommands?.parse?.(said);
   } catch { return false; }
 }
-// Said aloud: a Build My Business sentence goes the typed way before the interviews and guided questions can take it (heard twice, it is sent once).
+// Said aloud: a Build My Business sentence goes the typed way before the interviews and guided questions can take it. The words can reach the page again, repeated or as the voice model's own tool call, in either order: one turn is sent.
+let kyroBuildToolSentAt = 0; // when the voice model's tool call arrived before the words heard, and sent them
 function kyroHearBuildBusiness(text, heardAgain) {
   if (!kyroBuildBusinessClaim(text)) return false;
-  if (!heardAgain) {
+  const key = kyroWithoutPoliteTail(text).toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+  const toolSent = Date.now() - kyroBuildToolSentAt < 5000 || (Boolean(key) && kyroLastSpokenOpen.key === key && Date.now() - kyroLastSpokenOpen.at < 5000);
+  kyroBuildToolSentAt = 0;
+  if (!heardAgain && !toolSent) {
     try { kyroTakeOverTurn(); } catch { /* nothing to cut off */ }
     kyroPageSpeaksUntil = Date.now() + 60000;
     kyroTutorSentAt = Date.now();
+    if (key) kyroLastSpokenOpen = { key, at: Date.now() };
     void handleNexusUnifiedBrainRuntimeCommand(text, { source: "typed", kyroDirect: true });
   }
   return true;
 }
+// True for the voice model's tool call that follows a sentence the page has just sent to Build My Business, however the model words it.
+function kyroBuildJustSent(command) { return Date.now() - kyroTutorSentAt < 8000 && kyroBuildBusinessClaim(command); }
 function kyroTutorOwns(text) {
   const said = String(text || "").trim();
   if (!said) return false;

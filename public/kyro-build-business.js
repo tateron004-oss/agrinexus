@@ -21,6 +21,8 @@
     .replace(/^(?:(?:hey|hi|hello|ok|okay|so|well|um|uh|yes|please|coach)[,.!]?\s+)*(?:(?:kyro|nexus)[,.:!]?\s+)?(?:(?:please|can you|could you|will you|would you|kindly)\s+)*/, "")
     .replace(/(?:[,.]?\s+(?:please|now|for me please|kyro|thanks|thank you))+(?=[.?!]*$)/, "")
     .replace(END_MARKS, "").trim();
+  // what a speech-to-text puts between the words ("Pause, for now.", "Continue. My business.") is not part of a request
+  const unbroken = text => text.replace(/[,;،፣]|[.!?:؟۔።](?=\s)/g, " ").replace(/\s+/g, " ").trim();
 
   // ---- starting ----
   const TAIL = "(?: (?:for me|with me|from (?:scratch|the start|the beginning|an idea|my idea|idea to launch|the idea to launch)|step by step|from start to finish|the right way|today))*";
@@ -58,7 +60,7 @@
   ];
 
   function buildRequest(text) {
-    const said = tidy(text);
+    const said = unbroken(tidy(text));
     if (!said || said.length > 200 || /\bworkspace\b|\bbusiness plan\b|\bcalled\b/.test(said)) return null;
     for (const [kind, list] of [["restart", RESTART], ["resume", RESUME], ["checklist", CHECKLIST], ["start", START]]) {
       for (const [lang, pattern] of list) if (pattern.test(said)) return { kind, wordsLang: lang };
@@ -86,7 +88,7 @@
   function controlWord(text) {
     // said alone, "yes" and "ok" are the answer, so they are read before the politeness is taken off
     const alone = flat(text).replace(END_MARKS, "").replace(/[,.]?\s+(?:please|thanks|thank you|kyro)$/, "").replace(END_MARKS, "");
-    for (const said of [alone, tidy(text)]) {
+    for (const said of [alone, tidy(text)].map(unbroken)) {
       if (!said || said.length > 60) continue;
       for (const [kind, pattern] of CONTROLS) if (pattern.test(said)) return kind;
     }

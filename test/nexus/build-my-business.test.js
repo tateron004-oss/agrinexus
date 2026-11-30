@@ -63,6 +63,54 @@ test("the words that start it, and the ones that stay with the guides, the inter
   for (const text of ["Sell tomatoes", "Find customers at offices", "open a shop in town"]) assert.equal(words.isOtherRequest(text), false, text);
 });
 
+test("commas and full stops the speech-to-text puts between the words do not hide a command", async () => {
+  for (const [text, word] of [["Pause, for now.", "pause"], ["Stop, for now.", "pause"], ["Pause. For now.", "pause"], ["Save, my plan.", "save"], ["Go, back.", "back"], ["Yes, please.", "yes"], ["No, thank you.", "no"], ["Rice, beans", null], ["No, I sell soap", null]]) assert.equal(words.controlWord(text), word, text);
+  assert.equal(words.buildRequest("Continue, my business.")?.kind, "resume");
+  assert.equal(words.buildRequest("Build, my business.")?.kind, "start");
+  const kit = setup();
+  await kit.say("Build my business"); await kit.say(ANSWERS[0]);
+  const stopped = await kit.say("Pause, for now.");
+  assert.equal(stopped.tutor.active, false); assert.match(stopped.response, /Say continue my business/);
+  assert.equal(kit.state().answers.place, undefined, "the command was not saved as the answer");
+});
+
+test("the voice model's tool call and the words heard send one turn, whichever comes first", () => {
+  const app = fs.readFileSync(path.join(root, "public/app.js"), "utf8");
+  const hear = app.slice(app.indexOf("let kyroBuildToolSentAt = 0;"), app.indexOf("function kyroTutorOwns(text)"));
+  const sandbox = { sent: [], at: 100000 };
+  require("node:vm").runInNewContext(`
+    let kyroTutorSentAt = 0, kyroPageSpeaksUntil = 0, kyroLastSpokenOpen = { key: "", at: 0 };
+    const Date = { now: () => at };
+    const kyroBuildBusinessClaim = text => !/music/.test(text);
+    const kyroWithoutPoliteTail = text => String(text);
+    const kyroTakeOverTurn = () => {};
+    const handleNexusUnifiedBrainRuntimeCommand = text => { sent.push(text); };
+    ${hear}
+    this.heard = (text, again = false) => kyroHearBuildBusiness(text, again);
+    this.justSent = text => kyroBuildJustSent(text);
+    // what callNexusOpenAiRealtimeTool does when its own words reach the journey first
+    this.toolFirst = text => { sent.push(text); kyroTutorSentAt = at; kyroLastSpokenOpen = { key: text.toLowerCase(), at }; kyroBuildToolSentAt = at; };
+  `, sandbox);
+  // the words come first: the model's tool call, in its own wording, is not sent
+  sandbox.heard("Pause for now.");
+  sandbox.at += 1500;
+  assert.equal(sandbox.justSent("pause the business build"), true);
+  assert.equal(sandbox.justSent("play some music"), false, "another request is still the tool's");
+  sandbox.heard("Pause for now.", true);
+  assert.deepEqual(sandbox.sent, ["Pause for now."]);
+  // the tool call comes first: the words heard a moment later are not sent again, and the sentence after them is
+  sandbox.sent.length = 0; sandbox.at += 20000;
+  sandbox.toolFirst("skip this question");
+  sandbox.at += 800;
+  assert.equal(sandbox.heard("Skip."), true);
+  assert.deepEqual(sandbox.sent, ["skip this question"]);
+  sandbox.at += 6000; sandbox.heard("Next.");
+  assert.deepEqual(sandbox.sent, ["skip this question", "Next."]);
+  // and the page really asks before it lets the tool call through
+  assert.match(app, /async function callNexusOpenAiRealtimeTool\([\s\S]{0,1200}kyroBuildJustSent\(command\)\) return \{/);
+  assert.match(app, /kyroBuildBusinessClaim\(command\)\) kyroBuildToolSentAt = Date\.now\(\);/);
+});
+
 test("the place: the country or U.S. state is read from what was said", () => {
   for (const [text, country, state] of [["Nakuru, Kenya", "ke", null], ["Lagos", "ng", null], ["Kumasi, Ghana", "gh", null], ["Addis Ababa", "et", null], ["Dar es Salaam", "tz", null], ["Soweto, South Africa", "za", null], ["Guadalajara, México", "mx", null], ["Medellín", "co", null], ["Santo Domingo", "do", null], ["Stockton, California", "us", "CA"], ["Santa Fe, New Mexico", "us", "NM"], ["somewhere in the United States", "us", null], ["a small town", null, null]]) assert.deepEqual(placeFrom(text), { country, state }, text);
 });
@@ -147,7 +195,7 @@ test("not sure of an idea, a question along the way, going back, and ID numbers 
   assert.equal(kit.state().answers.idea, "Weekend baking.");
   assert.match(picked.response, /Question 2 of 9/);
   assert.match((await kit.say("Why do you need to know where I am")).response, /A short plain answer[\s\S]*Question 2 of 9/);
-  assert.match((await kit.say("a little town by the river")).response, /Which country is that in/);
+  assert.match((await kit.say("a little town by the river")).response, /Question 2 of 9\. Which country is that in/);
   assert.match((await kit.say("Ghana")).response, /Question 3 of 9/);
   assert.equal(kit.state().place.country, "gh");
   assert.match((await kit.say("back")).response, /Question 2 of 9/);
@@ -249,8 +297,8 @@ test("the checklist's marks are only made from a plain statement", () => {
 
 test("the page loads the shared words, claims these sentences before its forms, and reads the short line aloud", () => {
   const app = fs.readFileSync(path.join(root, "public/app.js"), "utf8");
-  assert.match(fs.readFileSync(path.join(root, "public/index.html"), "utf8"), /<script src="\/kyro-build-business\.js\?v=kyro-build-business-1">/);
-  assert.match(fs.readFileSync(path.join(root, "public/sw.js"), "utf8"), /\/kyro-build-business\.js\?v=kyro-build-business-1/);
+  assert.match(fs.readFileSync(path.join(root, "public/index.html"), "utf8"), /<script src="\/kyro-build-business\.js\?v=kyro-build-business-2">/);
+  assert.match(fs.readFileSync(path.join(root, "public/sw.js"), "utf8"), /\/kyro-build-business\.js\?v=kyro-build-business-2/);
   assert.match(app, /const kyroBuildTurn = typeof kyroBuildBusinessClaim === "function" && kyroBuildBusinessClaim\(text\);/);
   assert.match(app, /const turnText = kyroBuildTurn \? text : routedText;[\s\S]{0,2000}text: turnText,/);
   const heard = app.indexOf("kyroHearBuildBusiness(trimmed, heardAgain)) return true;");
