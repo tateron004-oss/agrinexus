@@ -57121,7 +57121,7 @@ function kyroShowTypedResult(result, text, message) {
       // (a Koach Learn course lesson has buttons under it: "Explain it more simply", "Show it in English", "This wording is confusing")
       if (Array.isArray(result.plan?.offers) && result.plan.offers.length) answer.offers = result.plan.offers;
       // (Build My Business has its own title and keeps its lists; the official pages each step was read from are buttons)
-      if (tutor.kind === "business") Object.assign(answer.tutor, { kind: "business", title: kyroBuildCardWords().title });
+      if (tutor.kind === "business") Object.assign(answer.tutor, { kind: "business", title: kyroBuildCardWords(tutor.lang).title });
       if (tutor.kind === "business" && Array.isArray(result.plan?.sources) && result.plan.sources.length) answer.guideSources = result.plan.sources;
     } else if (result.state === "completed" && result.application === "conversation" && result.outcome?.modelAnswered === true && KYRO_PACK_QUESTION.test(String(text || "")) && String(message || "").trim().length >= 24) {
       answer = { response: message };
@@ -57143,7 +57143,7 @@ function kyroShowTypedResult(result, text, message) {
       kyroTutorLast = { response: String(message || ""), tutor: { active: true, subject: String(tutor.subject || ""), step: Number(tutor.step) || 0, media: tutor.media || null }, items: null };
       kyroAddTutorBox(tutor);
       // (a Build My Business card that comes back after a picture or a close keeps its own words and question number)
-      if (tutor.kind === "business") Object.assign(kyroTutorLast.tutor, { kind: "business", title: kyroBuildCardWords().title, total: Number(tutor.total) || 0 });
+      if (tutor.kind === "business") Object.assign(kyroTutorLast.tutor, { kind: "business", lang: tutor.lang, title: kyroBuildCardWords(tutor.lang).title, total: Number(tutor.total) || 0 });
     }
     if (shown && typeof kyroAddResumeButtons === "function" && /^show my r[e\u00e9]sum[e\u00e9]s?$/i.test(String(text || "").trim())) void kyroAddResumeButtons();
     // a list of notes, reminders, documents or checklists has a form under it to write in
@@ -57159,7 +57159,7 @@ function kyroAddTutorBox(tutor = null, cachedMedia = null) {
     if (!screen || screen.querySelector("[data-kyro-tutor-box]")) return false;
     const sw = (() => { try { return languageCode() === "sw"; } catch { return false; } })();
     const building = String((tutor && tutor.kind) || "") === "business";
-    const buildWords = building ? kyroBuildCardWords() : null;
+    const buildWords = building ? kyroBuildCardWords(tutor.lang) : null;
     screen.setAttribute("data-kyro-keep", "true");
     // "Step 3" under the heading: where the lesson is
     const stepNumber = Number(tutor && tutor.step) || 0;
@@ -57207,7 +57207,7 @@ function kyroAddTutorBox(tutor = null, cachedMedia = null) {
     return true;
   } catch { return false; }
 }
-// The words on the Build My Business card, in the person's language.
+// The words on the Build My Business card, in the language of the journey (a person can start it in Spanish while the app is in English), else the app's.
 const KYRO_BUILD_CARD_WORDS = Object.freeze({
   en: { title: "Build My Business", question: "Question", answer: "Type your answer here, or say it", send: "Send", pause: "Pause for now" },
   es: { title: "Crear mi negocio", question: "Pregunta", answer: "Escriba su respuesta, o dígala", send: "Enviar", pause: "Pausar" },
@@ -57220,8 +57220,8 @@ const KYRO_BUILD_CARD_WORDS = Object.freeze({
   ar: { title: "ابنِ مشروعي", question: "سؤال", answer: "اكتب إجابتك هنا أو قلها", send: "إرسال", pause: "إيقاف مؤقت" },
   am: { title: "ንግዴን ማቋቋም", question: "ጥያቄ", answer: "መልስዎን እዚህ ይጻፉ ወይም ይናገሩ", send: "ላክ", pause: "ለጊዜው አቁም" }
 });
-function kyroBuildCardWords() {
-  try { return KYRO_BUILD_CARD_WORDS[languageCode()] || KYRO_BUILD_CARD_WORDS.en; } catch { return KYRO_BUILD_CARD_WORDS.en; }
+function kyroBuildCardWords(lang) {
+  try { return KYRO_BUILD_CARD_WORDS[lang] || KYRO_BUILD_CARD_WORDS[languageCode()] || KYRO_BUILD_CARD_WORDS.en; } catch { return KYRO_BUILD_CARD_WORDS.en; }
 }
 // The name of a day of the week (0 = Sunday) in the person's language. The browser has no Hausa, Igbo or Yoruba day names (it gave "Saturday"), so those three are written here,
 // from the same calendar data the server uses (nexus/i18n/date-words.js); the others come from the browser; English when nothing else is known.
