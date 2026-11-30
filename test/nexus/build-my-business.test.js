@@ -9,6 +9,7 @@ const { createStorePages } = require("../../nexus/business/builder/store-page.js
 const { PACKS, placeFrom } = require("../../nexus/business/builder/countries/index.js");
 const content = require("../../nexus/business/builder/content.js");
 const publicPages = require("../../nexus/pages/public-pages.js");
+const { freePortSync } = require("../helpers/free-port.js");
 
 // 29 November 2026: Build My Business: one conversation from an idea to a launched business, saved as it goes. Names, places and numbers here are invented.
 
@@ -251,6 +252,7 @@ test("the page loads the shared words, claims these sentences before its forms, 
   assert.match(fs.readFileSync(path.join(root, "public/index.html"), "utf8"), /<script src="\/kyro-build-business\.js\?v=kyro-build-business-1">/);
   assert.match(fs.readFileSync(path.join(root, "public/sw.js"), "utf8"), /\/kyro-build-business\.js\?v=kyro-build-business-1/);
   assert.match(app, /const kyroBuildTurn = typeof kyroBuildBusinessClaim === "function" && kyroBuildBusinessClaim\(text\);/);
+  assert.match(app, /const turnText = kyroBuildTurn \? text : routedText;[\s\S]{0,2000}text: turnText,/);
   const heard = app.indexOf("kyroHearBuildBusiness(trimmed, heardAgain)) return true;");
   assert.ok(heard > 0 && heard < app.indexOf("isBusinessPlanRequest?.(trimmed)) {"), "before the interviews");
   // a yes or no to a step waiting for approval is not taken by the journey
@@ -266,7 +268,7 @@ test("the real runtime starts with Build My Business wired into the planner", ()
     process.env.NEXUS_DISABLE_LOCAL_ENV_FILES = "true";
     const { createRuntime } = require(${JSON.stringify(path.join(root, "nexus", "runtime", "create-runtime.js"))});
     const quiet = { info() {}, warn() {}, error() {}, log() {} };
-    createRuntime({ env: { DATABASE_URL: "postgres://127.0.0.1:5432/nexus_test", DATABASE_SSL: "false", AGRINEXUS_STATE_STORE: "postgres", NEXUS_ACCEPTANCE_TOKEN: "t",
+    createRuntime({ env: { DATABASE_URL: "postgres://127.0.0.1:${freePortSync()}/nexus_test", DATABASE_SSL: "false", AGRINEXUS_STATE_STORE: "postgres", NEXUS_ACCEPTANCE_TOKEN: "t",
       RENDER_GIT_COMMIT: "a".repeat(40), NEXUS_RELEASE_SHA: "a".repeat(40) }, logger: quiet, planningModel: { async plan() { return {}; }, async respond() { return ""; } } });
     console.log("runtime with planner created");
     process.exit(0);`;

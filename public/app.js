@@ -64709,7 +64709,9 @@ async function handleNexusUnifiedBrainRuntimeCommand(command = "", options = {})
   if (/\b(show the source|who published|source current|when was this verified|source blocked|conflicting guidelines|conflicting sources|professional version|clinician version)\b/i.test(text)
       && handleNexusEnterpriseHealthEvidenceTrustCommand(text, options)) return true;
   }
-  const routedText = kyroBuildTurn ? text : normalizeNexusPresenceRoutableCommand(text) || text;
+  const routedText = normalizeNexusPresenceRoutableCommand(text) || text;
+  // (a Build My Business answer goes to the server as it was said, with no greeting or wake word trimmed off)
+  const turnText = kyroBuildTurn ? text : routedText;
   authoritativeGenesisTranscriptRoute = null;
   pendingAgentClarification = null;
   pendingNexusSpokenCommand = null;
@@ -64724,7 +64726,7 @@ async function handleNexusUnifiedBrainRuntimeCommand(command = "", options = {})
     const result = await kyroRequestWhileUpdating(() => requestWithTimeout("/api/nexus/runtime/behavior/turn", {
       method: "POST",
       body: {
-        text: routedText,
+        text: turnText,
         channel: options.source === "voice" || options.source === "voice_transcript" ? "voice" : "typed",
         locale: typeof voiceLanguageCode === "function" ? voiceLanguageCode() : languageCode(),
         conversationId: nexusAuthoritativeConversationId(),
