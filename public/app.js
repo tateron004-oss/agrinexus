@@ -53710,6 +53710,7 @@ function routeKyroVoiceIntakeTranscript({ transcript, utteranceId, source }) {
       try { kyroTakeOverTurn(); } catch { /* nothing to cut off */ }
       if (handleKyroDismissCommand(trimmed, { source: "voice-transcript" })) return true;
     }
+    if (trimmed && typeof kyroHearBuildBusiness === "function" && kyroHearBuildBusiness(trimmed, heardAgain)) return true;
     // "I'm 70 years old", "I'm a veteran": the voice model sometimes answered these on its own ("I'll keep it in mind") instead of asking Kyro, so the older person or the veteran was never told what Kyro can do for them
     // (daily check-ins, medicine reminders, a trusted circle). The same words go to Kyro the way they are typed.
     if (trimmed && typeof kyroSelfIntroducedAudience === "function" && kyroSelfIntroducedAudience(trimmed)) {
@@ -54617,16 +54618,42 @@ async function kyroLoadTutorMedia(holder, tutor) {
 }
 function kyroTutorEnd() {
   if (!kyroTutorOpen()) return;
-  kyroTutorUntil = 0; kyroTutorSubject = ""; kyroTutorLast = null;
+  kyroTutorUntil = 0; kyroTutorSubject = ""; kyroTutorLast = null; kyroTutorKind = "";
   // (sent again once if it did not get through: a lesson the server still holds open is also ended by the next turn, which says no lesson is open, see tutorLessonOpen)
   try { void kyroSilentTurn("Stop tutoring").catch(() => new Promise(resolve => setTimeout(resolve, 1500)).then(() => kyroSilentTurn("Stop tutoring")).catch(() => {})); } catch { /* the server forgets the session after 45 quiet minutes anyway */ }
 }
 // A sentence tutor mode owns: it asks for a lesson, or it is said in an open lesson and is not a request of its own. The older routes (the voice model's learning tool, the workspace opener that reads a sentence's words) must never take such a
 // sentence: the old Learning screen with its sample irrigation course, and "I couldn't do that one just now", came from them (found in the owner's test report of 4 November 2026).
 let kyroTutorSentAt = 0; // when the page last sent a lesson sentence to the lesson, so the voice model's own tool call for the same words is not a second turn
+let kyroTutorKind = ""; // what the open session is: a lesson, a course, or "business" (Build My Business)
+// BUILD MY BUSINESS (public/kyro-build-business.js, nexus/business/builder/): the words that start it, and while its card is open every sentence that is not plainly its own request (music, a reminder, the map). These go to the
+// server the typed way, before any interview, form or the voice model can take them ("I want to sell soap" is an answer here, not the selling interview).
+function kyroBuildBusinessClaim(text) {
+  const words = typeof window !== "undefined" ? window.KyroBuildBusiness : null;
+  const said = String(text || "").trim();
+  if (!words || !said) return false;
+  try {
+    if (words.buildRequest(said)) return true;
+    // (a yes or no to a step waiting for approval, a message to send, say, is for that step, not for the journey)
+    if (typeof nexusPendingBehaviorConfirmation !== "undefined" && nexusPendingBehaviorConfirmation && detectNexusPendingConfirmationReply(said)) return false;
+    return kyroTutorKind === "business" && kyroTutorOpen() && !words.isOtherRequest(said) && !window.KyroDismissCommands?.parse?.(said);
+  } catch { return false; }
+}
+// Said aloud: a Build My Business sentence goes the typed way before the interviews and guided questions can take it (heard twice, it is sent once).
+function kyroHearBuildBusiness(text, heardAgain) {
+  if (!kyroBuildBusinessClaim(text)) return false;
+  if (!heardAgain) {
+    try { kyroTakeOverTurn(); } catch { /* nothing to cut off */ }
+    kyroPageSpeaksUntil = Date.now() + 60000;
+    kyroTutorSentAt = Date.now();
+    void handleNexusUnifiedBrainRuntimeCommand(text, { source: "typed", kyroDirect: true });
+  }
+  return true;
+}
 function kyroTutorOwns(text) {
   const said = String(text || "").trim();
   if (!said) return false;
+  if (typeof kyroBuildBusinessClaim === "function" && kyroBuildBusinessClaim(said)) return true;
   const requestsLesson = KYRO_TUTOR_REQUEST.test(said);
   if (requestsLesson && !KYRO_TUTOR_NOT.test(said)) return true;
   if (!kyroTutorOpen() || requestsLesson) return false;
@@ -55125,6 +55152,12 @@ function kyroHandleSpokenOpenOnce(text, options = {}) {
         }
       }
     }
+  }
+  if (!options.typed && typeof kyroBuildBusinessClaim === "function" && kyroBuildBusinessClaim(said)) {
+    kyroTakeOverTurn();
+    kyroTutorSentAt = Date.now();
+    void handleNexusUnifiedBrainRuntimeCommand(said, { source: "typed", kyroDirect: true });
+    return true;
   }
   // "I want to type", "let me type", "use the keyboard": the typed box shows even when voice works; "use voice" goes back (before the lesson claims below, so it works in a lesson too)
   if (KYRO_TYPE_REQUEST.test(said)) { if (!options.typed) kyroTakeOverTurn(); kyroSetTypedMode(true); return true; }
@@ -57028,6 +57061,7 @@ function kyroShowTypedResult(result, text, message) {
     if (tutor) {
       kyroTutorUntil = tutor.active === true ? Date.now() + 45 * 60 * 1000 : 0;
       kyroTutorSubject = tutor.active === true ? String(tutor.subject || "") : "";
+      kyroTutorKind = tutor.active === true ? String(tutor.kind || "") : "";
       // (a course lesson's voice is never turned off when the learner's minutes are used: every price covers 90 minutes a course, and Kyro keeps talking; owner, 29 Nov 2026)
       // (a Koach Learn course: "continue my course" is this person's from now on, on this device; see kyroKoachLearnStudyQuestion)
       try { kyroTutorCourse = tutor.kind === "course"; if (tutor.kind === "course") localStorage.setItem("kyroKoachLearnStudied", "1"); } catch { /* no storage: only an open lesson counts */ }
@@ -57076,6 +57110,9 @@ function kyroShowTypedResult(result, text, message) {
       answer = { response: message, requiresConfirmation: tutor.active === true, tutor: { active: tutor.active === true, subject: String(tutor.subject || "") } };
       // (a Koach Learn course lesson has buttons under it: "Explain it more simply", "Show it in English", "This wording is confusing")
       if (Array.isArray(result.plan?.offers) && result.plan.offers.length) answer.offers = result.plan.offers;
+      // (Build My Business has its own title and keeps its lists; the official pages each step was read from are buttons)
+      if (tutor.kind === "business") Object.assign(answer.tutor, { kind: "business", title: kyroBuildCardWords().title });
+      if (tutor.kind === "business" && Array.isArray(result.plan?.sources) && result.plan.sources.length) answer.guideSources = result.plan.sources;
     } else if (result.state === "completed" && result.application === "conversation" && result.outcome?.modelAnswered === true && KYRO_PACK_QUESTION.test(String(text || "")) && String(message || "").trim().length >= 24) {
       answer = { response: message };
     } else if (result.state === "completed" && result.application === "conversation" && result.outcome?.modelAnswered === false && String(message || "").trim().length >= 24) {
@@ -57095,6 +57132,8 @@ function kyroShowTypedResult(result, text, message) {
     if (shown && tutor && tutor.active === true) {
       kyroTutorLast = { response: String(message || ""), tutor: { active: true, subject: String(tutor.subject || ""), step: Number(tutor.step) || 0, media: tutor.media || null }, items: null };
       kyroAddTutorBox(tutor);
+      // (a Build My Business card that comes back after a picture or a close keeps its own words and question number)
+      if (tutor.kind === "business") Object.assign(kyroTutorLast.tutor, { kind: "business", title: kyroBuildCardWords().title, total: Number(tutor.total) || 0 });
     }
     if (shown && typeof kyroAddResumeButtons === "function" && /^show my r[e\u00e9]sum[e\u00e9]s?$/i.test(String(text || "").trim())) void kyroAddResumeButtons();
     // a list of notes, reminders, documents or checklists has a form under it to write in
@@ -57109,11 +57148,13 @@ function kyroAddTutorBox(tutor = null, cachedMedia = null) {
     const screen = document.querySelector("[data-kyro-result]");
     if (!screen || screen.querySelector("[data-kyro-tutor-box]")) return false;
     const sw = (() => { try { return languageCode() === "sw"; } catch { return false; } })();
+    const building = String((tutor && tutor.kind) || "") === "business";
+    const buildWords = building ? kyroBuildCardWords() : null;
     screen.setAttribute("data-kyro-keep", "true");
     // "Step 3" under the heading: where the lesson is
     const stepNumber = Number(tutor && tutor.step) || 0;
     if (stepNumber >= 1 && !screen.querySelector("[data-kyro-tutor-step]")) {
-      const stepNode = kyroMake("p", { "data-kyro-tutor-step": "true", style: "margin:0;color:#94a3b8;font-size:.9rem" }, sw ? `Hatua ya ${stepNumber}` : `Step ${stepNumber}`);
+      const stepNode = kyroMake("p", { "data-kyro-tutor-step": "true", style: "margin:0;color:#94a3b8;font-size:.9rem" }, building ? `${buildWords.question} ${stepNumber} / ${Number(tutor.total) || stepNumber}` : sw ? `Hatua ya ${stepNumber}` : `Step ${stepNumber}`);
       const heading = screen.querySelector("h2");
       if (heading) heading.after(stepNode); else screen.prepend(stepNode);
     }
@@ -57122,10 +57163,10 @@ function kyroAddTutorBox(tutor = null, cachedMedia = null) {
       ? kyroMake("div", { "data-kyro-tutor-media": "true", style: "display:none;flex-direction:column;gap:10px;width:100%;max-width:34em;position:relative;z-index:1" })
       : null;
     const form = kyroMake("form", { "data-kyro-tutor-box": "true", style: "display:flex;flex-direction:column;gap:10px;width:100%;max-width:34em;position:relative;z-index:1" });
-    const box = kyroMake("textarea", { name: "answer", rows: "2", "aria-label": sw ? "Jibu lako" : "Your answer", placeholder: sw ? "Andika jibu lako hapa, au sema jibu lako" : "Type your answer here, or say it", style: KYRO_FIELD_STYLE });
+    const box = kyroMake("textarea", { name: "answer", rows: "2", "aria-label": building ? buildWords.answer : sw ? "Jibu lako" : "Your answer", placeholder: building ? buildWords.answer : sw ? "Andika jibu lako hapa, au sema jibu lako" : "Type your answer here, or say it", style: KYRO_FIELD_STYLE });
     const row = kyroMake("div", { style: "display:flex;gap:10px;flex-wrap:wrap" });
-    const send = kyroMake("button", { type: "submit", style: KYRO_BUTTON_STYLE }, sw ? "Tuma" : "Send");
-    const stop = kyroMake("button", { type: "button", "data-kyro-tutor-stop": "true", style: KYRO_BUTTON_STYLE.replace("#06a77d", "#475569") }, sw ? "Maliza somo" : "Stop tutoring");
+    const send = kyroMake("button", { type: "submit", style: KYRO_BUTTON_STYLE }, building ? buildWords.send : sw ? "Tuma" : "Send");
+    const stop = kyroMake("button", { type: "button", "data-kyro-tutor-stop": "true", style: KYRO_BUTTON_STYLE.replace("#06a77d", "#475569") }, building ? buildWords.pause : sw ? "Maliza somo" : "Stop tutoring");
     row.append(send, stop);
     // with a subject, two more buttons: the same as saying "show me a picture" or "show me a video" (the lesson comes back when the picture or video is closed)
     const subject = String((tutor && tutor.subject) || "").trim();
@@ -57152,9 +57193,25 @@ function kyroAddTutorBox(tutor = null, cachedMedia = null) {
       void handleNexusUnifiedBrainRuntimeCommand(answer, { source: "typed", kyroDirect: true });
     });
     box.addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); form.requestSubmit(); } });
-    stop.addEventListener("click", () => { void handleNexusUnifiedBrainRuntimeCommand(sw ? "Acha somo" : "Stop tutoring", { source: "typed", kyroDirect: true }); });
+    stop.addEventListener("click", () => { void handleNexusUnifiedBrainRuntimeCommand(building ? "Stop" : sw ? "Acha somo" : "Stop tutoring", { source: "typed", kyroDirect: true }); });
     return true;
   } catch { return false; }
+}
+// The words on the Build My Business card, in the person's language.
+const KYRO_BUILD_CARD_WORDS = Object.freeze({
+  en: { title: "Build My Business", question: "Question", answer: "Type your answer here, or say it", send: "Send", pause: "Pause for now" },
+  es: { title: "Crear mi negocio", question: "Pregunta", answer: "Escriba su respuesta, o dígala", send: "Enviar", pause: "Pausar" },
+  fr: { title: "Créer mon entreprise", question: "Question", answer: "Écrivez votre réponse, ou dites-la", send: "Envoyer", pause: "Mettre en pause" },
+  pt: { title: "Criar meu negócio", question: "Pergunta", answer: "Escreva sua resposta, ou diga", send: "Enviar", pause: "Pausar" },
+  sw: { title: "Anzisha biashara yangu", question: "Swali", answer: "Andika jibu lako hapa, au sema", send: "Tuma", pause: "Simamisha kwa sasa" },
+  ha: { title: "Kafa kasuwancina", question: "Tambaya", answer: "Rubuta amsarka a nan, ko ka faɗa", send: "Aika", pause: "Dakata" },
+  yo: { title: "Dá òwò mi sílẹ̀", question: "Ìbéèrè", answer: "Kọ ìdáhùn rẹ síbí, tàbí sọ ọ́", send: "Fi ránṣẹ́", pause: "Dúró díẹ̀" },
+  ig: { title: "Malite azụmahịa m", question: "Ajụjụ", answer: "Dee azịza gị ebe a, ma ọ bụ kwuo ya", send: "Zipu", pause: "Kwụsịtụ" },
+  ar: { title: "ابنِ مشروعي", question: "سؤال", answer: "اكتب إجابتك هنا أو قلها", send: "إرسال", pause: "إيقاف مؤقت" },
+  am: { title: "ንግዴን ማቋቋም", question: "ጥያቄ", answer: "መልስዎን እዚህ ይጻፉ ወይም ይናገሩ", send: "ላክ", pause: "ለጊዜው አቁም" }
+});
+function kyroBuildCardWords() {
+  try { return KYRO_BUILD_CARD_WORDS[languageCode()] || KYRO_BUILD_CARD_WORDS.en; } catch { return KYRO_BUILD_CARD_WORDS.en; }
 }
 // The name of a day of the week (0 = Sunday) in the person's language. The browser has no Hausa, Igbo or Yoruba day names (it gave "Saturday"), so those three are written here,
 // from the same calendar data the server uses (nexus/i18n/date-words.js); the others come from the browser; English when nothing else is known.
@@ -64289,6 +64346,8 @@ async function processNexusAuthoritativeBehaviorResult(result, text, options = {
   // (the answer is on the screen, so the card window the renderer opened for the same result -- "Live Knowledge Research" behind a checklist, a raw card behind a web answer -- is closed: it would sit behind the answer and show when the answer is closed)
   if (answerOnScreen) { try { if (document.querySelector("#nexus-workspace")) closeNexusFunctionWindow({ command: "" }); } catch { /* nothing to close */ } }
   if (answerOnScreen && result.plan?.walkthrough && kyroWalkthroughOpening) { message = kyroWalkthroughOpening; kyroWalkthroughOpening = ""; }
+  // (a long step of Build My Business is on the screen; what is said aloud is its short form: nexus/business/builder/journey.js)
+  if (typeof result.plan?.spoken === "string" && result.plan.spoken.trim()) message = result.plan.spoken;
   // (a checked guide's answer ends by saying what Kyro can do next, as the buttons on the screen offer)
   if (answerOnScreen && result.plan?.offerLine && !result.plan?.walkthrough) message = `${message} ${result.plan.offerLine}`;
   // (a guided checklist, lesson or course question is open when the answer is a long one that is neither a guide nor a guardrail answer: the short replies that follow are for it)
@@ -64575,6 +64634,9 @@ async function handleNexusUnifiedBrainRuntimeCommand(command = "", options = {})
   // These explicit requests remain available even when the durable runtime is unavailable.
   if (handleNexusMentalHealthBehavioralWellnessCommand(text, { ...options, source: "unified-brain-mental-health-priority" })) return true;
   if (handleKyroDismissCommand(text, { source: options.source || "unified-brain-dismiss" })) return true;
+  // Build My Business owns its start phrases and its answers: none of the local claims below (forms, interviews, the player, the map) may take them. They go straight to the server.
+  const kyroBuildTurn = typeof kyroBuildBusinessClaim === "function" && kyroBuildBusinessClaim(text);
+  if (!kyroBuildTurn) {
   // A plain "open health" / "open agriculture help" / "open workforce" / "open learning", typed or said, shows that card at once (the planner route would hand it to the AI model). Every typed entry point
   // ends here, so this is the one place for it (see kyroExplicitOpenCard).
   const explicitOpenCard = kyroExplicitOpenCard(text);
@@ -64646,7 +64708,10 @@ async function handleNexusUnifiedBrainRuntimeCommand(command = "", options = {})
   if (handleNexusVisualProviderQuestionReportCommand(text, options)) return true;
   if (/\b(show the source|who published|source current|when was this verified|source blocked|conflicting guidelines|conflicting sources|professional version|clinician version)\b/i.test(text)
       && handleNexusEnterpriseHealthEvidenceTrustCommand(text, options)) return true;
+  }
   const routedText = normalizeNexusPresenceRoutableCommand(text) || text;
+  // (a Build My Business answer goes to the server as it was said, with no greeting or wake word trimmed off)
+  const turnText = kyroBuildTurn ? text : routedText;
   authoritativeGenesisTranscriptRoute = null;
   pendingAgentClarification = null;
   pendingNexusSpokenCommand = null;
@@ -64661,7 +64726,7 @@ async function handleNexusUnifiedBrainRuntimeCommand(command = "", options = {})
     const result = await kyroRequestWhileUpdating(() => requestWithTimeout("/api/nexus/runtime/behavior/turn", {
       method: "POST",
       body: {
-        text: routedText,
+        text: turnText,
         channel: options.source === "voice" || options.source === "voice_transcript" ? "voice" : "typed",
         locale: typeof voiceLanguageCode === "function" ? voiceLanguageCode() : languageCode(),
         conversationId: nexusAuthoritativeConversationId(),

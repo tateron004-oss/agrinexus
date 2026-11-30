@@ -81,6 +81,8 @@ const { createRepeatReminderService } = require("../reminders/repeat-service.js"
 const { CommunityRepository } = require("../community/store.js");
 const { createLiveFeeds } = require("../knowledge/live-feeds.js");
 const { createKoachLearnCatalog } = require("../knowledge/koachlearn-courses.js");
+const { createBuildBusiness } = require("../business/builder/journey.js");
+const { createStorePages } = require("../business/builder/store-page.js");
 const { createKoachLearnSync } = require("../knowledge/koachlearn-sync.js");
 const { createCourseBilling } = require("../billing/course-billing.js");
 const { createKoachLearnInsights } = require("../knowledge/koachlearn-insights.js");
@@ -225,6 +227,8 @@ function createRuntime({ env = process.env, executors = {}, verifier, planningMo
     // The learner's Koach Learn certificates, read from Koach Learn's admin pages by an admin account made for Kyro (the owner sets KOACHLEARN_SYNC_EMAIL and KOACHLEARN_SYNC_PASSWORD in Render; off without them): see knowledge/koachlearn-sync.js.
     koachLearnSync: createKoachLearnSync({ email: env.KOACHLEARN_SYNC_EMAIL || "", password: env.KOACHLEARN_SYNC_PASSWORD || "" }),
     courseBilling,
+    // Build My Business: from an idea to a launched business in one saved conversation (business/builder/journey.js); its order page is written to the person's own business workspace.
+    buildBusiness: createBuildBusiness({ records, model, pages: createStorePages({ repository: businessRecords, access, consents, env }) }),
     // Learners' "this wording is confusing" reports and quick-check pass rates by language, for the owner (knowledge/koachlearn-insights.js).
     koachLearnInsights: createKoachLearnInsights({ records, env }),
     // The person's saved documents, so "Export it as a PDF" can find the latest one (see planner.js exportLatestDocumentPlan).
