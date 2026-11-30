@@ -123,8 +123,10 @@ function createBuildBusiness({ records = null, model = null, pages = null, now =
   const questionAt = state => content.QUESTIONS[Math.min(state.step, content.QUESTIONS.length - 1)];
   const askView = (state, lead = "") => {
     const question = questionAt(state);
-    const text = `Question ${state.step + 1} of ${content.QUESTIONS.length}. ${question.ask}`;
-    return { body: [lead, state.sub === "region" ? "Which U.S. state?" : state.sub === "country" ? "Which country is that in?" : state.sub === "skills" ? "Tell me what you are good at, or what people ask you for help with." : text].filter(Boolean).join("\n\n"), buttons: content.buttons(...(state.step > 0 ? ["back", "pause"] : ["pause"])) };
+    const follow = state.sub === "region" ? "Which U.S. state?" : state.sub === "country" ? "Which country is that in?" : state.sub === "skills" ? "Tell me what you are good at, or what people ask you for help with." : "";
+    // (a follow-up question carries its number too: said bare, "Which country is that in?" was answered by the voice instead of read aloud, live check of 29 November 2026)
+    const text = `Question ${state.step + 1} of ${content.QUESTIONS.length}. ${follow || question.ask}`;
+    return { body: [lead, text].filter(Boolean).join("\n\n"), buttons: content.buttons(...(state.step > 0 ? ["back", "pause"] : ["pause"])) };
   };
   async function view(command, state, lead = "") {
     if (state.stage === "ask") return reply(command, state, askView(state, lead));
