@@ -111,6 +111,36 @@ test("the voice model's tool call and the words heard send one turn, whichever c
   assert.match(app, /kyroBuildBusinessClaim\(command\)\) kyroBuildToolSentAt = Date\.now\(\);/);
 });
 
+test("\"save my plan\" and \"go to my plan\" are the journey's, not a question about paying for courses", async () => {
+  const { purchaseRequest } = require("../../public/kyro-koachlearn-study.js");
+  for (const text of ["Save my plan.", "save my plan", "Go to my plan.", "back to my plan", "open my plan", "read my plan"]) assert.equal(purchaseRequest(text), null, text);
+  for (const text of ["What is my plan?", "my plan", "show my plan", "What is my course plan?", "How many courses do I have left?"]) assert.equal(purchaseRequest(text)?.kind, "balance", text);
+  // in the planner, with course billing switched on, the journey gets these
+  const { OpenEndedPlanner } = require("../../nexus/brain/planner.js");
+  const kit = createBuildBusiness({ records: memoryRecords(), model: fakeModel() });
+  const planner = new OpenEndedPlanner({ model: { async plan() { throw new Error("not asked"); }, async respond() { return "x"; } }, tools: {}, applications: {}, courseBilling: {}, buildBusiness: kit });
+  const ask = text => planner.plan({ command: { tenantId: "t1", actorId: "u1", text, locale: "en-US" }, context: { tenantId: "t1", userId: "u1", permissions: [], tutorLessonOpen: true } });
+  await ask("Build my business"); for (const said of ANSWERS.slice(0, -1)) await ask(said);
+  await ask("Sunny, plate.");
+  await ask("go to my plan");
+  const saved = await ask("save my plan");
+  assert.equal(saved.steps[0]?.toolId, "documents.create");
+  assert.match(saved.steps[0].input.title, /Business plan: Sunny plate/, "a speech-to-text comma is not part of the name");
+});
+
+test("the card's own words follow the language the journey is in", async () => {
+  const kit = setup();
+  const start = await kit.say("Quiero crear mi negocio");
+  assert.equal(start.tutor.lang, "es");
+  assert.match(kit.model.calls.find(call => call.instructions.startsWith("Translate")).instructions, /same polite way in every sentence/);
+  const app = fs.readFileSync(path.join(root, "public/app.js"), "utf8");
+  const words = app.slice(app.indexOf("const KYRO_BUILD_CARD_WORDS"), app.indexOf("// The name of a day of the week (0 = Sunday)"));
+  const sandbox = {};
+  require("node:vm").runInNewContext(`const languageCode = () => "en"; ${words} this.of = kyroBuildCardWords;`, sandbox);
+  assert.equal(sandbox.of("es").pause, "Pausar"); assert.equal(sandbox.of(undefined).pause, "Pause for now"); assert.equal(sandbox.of("zz").send, "Send");
+  assert.match(app, /building \? kyroBuildCardWords\(tutor\.lang\) : null/);
+});
+
 test("the place: the country or U.S. state is read from what was said", () => {
   for (const [text, country, state] of [["Nakuru, Kenya", "ke", null], ["Lagos", "ng", null], ["Kumasi, Ghana", "gh", null], ["Addis Ababa", "et", null], ["Dar es Salaam", "tz", null], ["Soweto, South Africa", "za", null], ["Guadalajara, México", "mx", null], ["Medellín", "co", null], ["Santo Domingo", "do", null], ["Stockton, California", "us", "CA"], ["Santa Fe, New Mexico", "us", "NM"], ["somewhere in the United States", "us", null], ["a small town", null, null]]) assert.deepEqual(placeFrom(text), { country, state }, text);
 });

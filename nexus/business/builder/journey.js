@@ -78,7 +78,7 @@ function createBuildBusiness({ records = null, model = null, pages = null, now =
     if (!text || lang === "en" || !LANGUAGES[lang]) return text;
     const key = `${lang}|${text}`;
     if (cache.has(key)) return cache.get(key);
-    const out = await ask(command, `Translate the text in "question" from English into ${LANGUAGES[lang]}. Output only the translation. Keep every name, number, money amount, date, web address, bullet, check mark and line break, and the names Kyro and Koach Learn. Plain, warm, everyday words. Words the person is told to say (such as next, back, stop, yes, save, search) are translated too.`, text, maxOutputTokens);
+    const out = await ask(command, `Translate the text in "question" from English into ${LANGUAGES[lang]}. Output only the translation. Keep every name, number, money amount, date, web address, bullet, check mark and line break, and the names Kyro and Koach Learn. Plain, warm, everyday words. Speak to the person the same polite way in every sentence (in Spanish "usted", in French "vous"). Words the person is told to say (such as next, back, stop, yes, save, search) are translated too.`, text, maxOutputTokens);
     if (!out) return text;
     if (cache.size >= MAX_CACHE) cache.delete(cache.keys().next().value);
     cache.set(key, out);
@@ -99,7 +99,8 @@ function createBuildBusiness({ records = null, model = null, pages = null, now =
   const facts = state => JSON.stringify({ ...state.answers, name: state.name || state.answers.name || "", country: packFor(state.place.country)?.name || state.answers.place || "" });
 
   // ---- the plan the planner returns ----
-  const tutorOf = (state, active) => Object.freeze({ active, kind: "business", subject: "", turn: state.step + 1, step: state.stage === "ask" ? state.step + 1 : 0, total: content.QUESTIONS.length });
+  // (lang: the card's own words and buttons follow the language of the journey, which can differ from the app's)
+  const tutorOf = (state, active) => Object.freeze({ active, kind: "business", subject: "", lang: state.lang, turn: state.step + 1, step: state.stage === "ask" ? state.step + 1 : 0, total: content.QUESTIONS.length });
   const base = command => ({ goal: String(command.spokenText || command.text || "").trim() || "Build my business", riskTier: "low", clarification: null, planningAttempts: 0 });
   // body: text Kyro wrote in English (translated here); said: text already in the person's language (the model's), put first
   async function reply(command, state, { body = "", said = "", spoken = "", sources = [], buttons = [], active = true }) {
@@ -205,7 +206,8 @@ function createBuildBusiness({ records = null, model = null, pages = null, now =
       }
     }
     state.answers[question.id] = kept.text;
-    if (question.id === "name") state.name = kept.text.replace(/^(?:call it|name it|let'?s call it|i(?:'ll| will) call it|it is|it'?s)\s+/i, "").replace(/[.!?]+$/, "").slice(0, 60);
+    // (a speech-to-text comma inside the name would stop "the Sunny Plate page" being found by voice)
+    if (question.id === "name") state.name = kept.text.replace(/^(?:call it|name it|let'?s call it|i(?:'ll| will) call it|it is|it'?s)\s+/i, "").replace(/[.!?]+$/, "").replace(/\s*,\s*/g, " ").slice(0, 60);
     return advance(warning);
   }
 
