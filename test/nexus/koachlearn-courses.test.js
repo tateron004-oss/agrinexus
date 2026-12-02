@@ -111,6 +111,14 @@ test("no subject lists the topics in that language; nothing found says so with t
   assert.equal(empty.text, "Todavía no hay cursos de Koach Learn en español.");
 });
 
+test("a course filed under two topics is counted once (the owner, 2 Dec 2026: no number that makes Koach Learn look bigger than it is)", async () => {
+  const twice = { ...DATA, en: DATA.en.concat([{ ...DATA.en[0], i: 12, c: 43 }]) };
+  const fetchImpl = async url => { const file = String(url).split("/data/")[1]; return { ok: true, status: 200, json: async () => (file === "meta.json" ? META : twice[file.replace(/\.json$/, "")]) }; };
+  const result = await kl.findKoachLearnCourses(kl.createKoachLearnCatalog({ fetchImpl }), matcher.courseRequest("What courses do you have?"));
+  assert.equal(result.count, 2, "3 listings, 2 courses");
+  assert.match(kl.koachLearnAnswer(result).text, /^Koach Learn has 2 courses in English/);
+});
+
 test("the catalogue is read once an hour; when it does not answer the copy read earlier is used, and with no copy Kyro says it could not read the list", async () => {
   let clock = 0;
   const stub = stubFetch();

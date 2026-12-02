@@ -118,7 +118,8 @@ async function findKoachLearnCourses(catalog, request, { defaultLang = "en" } = 
     const meta = await catalog.meta().catch(() => ({ counts: {}, categories: [] }));
     if (!target.length) return { ...base, kind: "no-language" };
     const topicIds = [...new Set(target.map(course => course.c))];
-    if (!terms.length) return { ...base, kind: "topics", count: target.length, topicIds: orderTopics(topicIds, meta) };
+    // (a course filed under two topics is listed twice in the catalogue, but it is one course: 332 per language, not 631)
+    if (!terms.length) return { ...base, kind: "topics", count: new Set(target.map(course => course.g || course.n)).size, topicIds: orderTopics(topicIds, meta) };
     // the words are searched in the language they were said in (and in English, for words like "AI"); a course found there is shown in the language asked for
     const byId = new Map(target.map(course => [course.i, course]));
     const toTarget = course => (course.o && course.o[courseLang] ? byId.get(course.o[courseLang]) : null) || (byId.get(course.i) === course ? course : null);
