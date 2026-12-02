@@ -57,7 +57,8 @@ test("the place search and the route lookup both use that rule", () => {
   assert.match(fs.readFileSync(path.join(root, "nexus", "navigation", "service.js"), "utf8"), /place-rank\.js"\)\.rankPlaces\(found\)/);
   const provider = fs.readFileSync(path.join(root, "server", "providers", "googleMapsProvider.js"), "utf8");
   assert.match(provider, /place-rank\.js"\)\.bestPlace\(payload\)/);
-  assert.match(provider, /url\.searchParams\.set\("limit", "5"\)/);
+  assert.match(provider, /url\.searchParams\.set\("limit", "10"\)/);
+  assert.match(provider, /url\.searchParams\.set\("accept-language", "en"\)/);
 });
 
 // the page's own wording rules, taken from the page source

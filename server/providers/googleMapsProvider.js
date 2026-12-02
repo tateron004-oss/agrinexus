@@ -127,7 +127,10 @@ async function geocodeLocation(locationText, fetchImpl, env = process.env) {
   url.searchParams.set("q", locationText);
   url.searchParams.set("format", "jsonv2");
   // Five, not one: the first the search lists is not always the place meant ("Cairo" lists an Illinois village before Egypt's capital; see nexus/navigation/place-rank.js)
-  url.searchParams.set("limit", "5");
+  url.searchParams.set("limit", "10");
+  // In English, and ten not five (2 December 2026, live): without a language the search answered in each place's own (Cairo came back as "القاهرة, مصر"), and "Alexandria" listed four in Italy, the US and Romania before
+  // Egypt's, which was not among the first five at all, so the route from Cairo went to Alessandria in Italy (2,563 km). Asked in English, Egypt's Alexandria is listed first. Photon and Open-Meteo are asked in English too.
+  url.searchParams.set("accept-language", "en");
   // Found on 2 December 2026: on the live server every route failed ("The free map service did not answer for every place just now"), the same places worked from another computer: the main free place search
   // was refusing the live server's address. When it does not answer, a second free place search (Photon, built on the same OpenStreetMap data) is asked; a place it finds is as good.
   // (later the same day) the backup was refused there too, quickly (about two seconds for a whole route), so a third free search is asked: Open-Meteo's place names, which the weather already uses from the live server.
