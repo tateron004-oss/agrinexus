@@ -70,13 +70,17 @@ test("the register: added with its expiry, renewed, marked, read back; a paper w
   assert.match(await workspace.say("What licenses are expiring?"), /The register in "Hope Garden" is empty/);
   assert.match(await workspace.say("Add a license: food handler permit, expires March 3"), /I can add the food handler permit \(licence, expires \w+ 3 March\) to the register in "Hope Garden"\. Should I go ahead\?/);
   assert.match(await workspace.say("yes"), /Added the food handler permit to the register.* I will remind you before it expires/);
-  assert.match(await workspace.confirm("Add our liability insurance policy expiring December 1 with Acme Insurance, policy number 12345"), /Added the liability insurance policy/);
+  // (a date 30 days ahead: a fixed "December 1" stopped being "in the next 60 days" on 2 December 2026)
+  const soon = new Date(Date.now() + 30 * 86400000);
+  const soonWords = `${soon.toLocaleString("en-US", { month: "long" })} ${soon.getDate()}`;
+  const soonDay = `${String(soon.getMonth() + 1).padStart(2, "0")}-${String(soon.getDate()).padStart(2, "0")}`;
+  assert.match(await workspace.confirm(`Add our liability insurance policy expiring ${soonWords} with Acme Insurance, policy number 12345`), /Added the liability insurance policy/);
   const prompt = await workspace.say("Add a licence: business licence");
   assert.match(prompt, /You did not say when it expires, so I will not be able to remind you/);
   await workspace.say("yes");
   let register = (await workspace.editable()).compliance;
   assert.deepEqual(register.map(row => [row.item, row.kind, row.status]), [["food handler permit", "license", "active"], ["liability insurance policy", "insurance", "active"], ["business licence", "license", "active"]]);
-  assert.equal(register[0].expires.slice(5), "03-03"); assert.equal(register[1].expires.slice(5), "12-01");
+  assert.equal(register[0].expires.slice(5), "03-03"); assert.equal(register[1].expires.slice(5), soonDay);
   assert.deepEqual([register[1].issuer, register[1].number], ["Acme Insurance", "12345"]);
   assert.equal(register[2].expires, "");
   const due = await workspace.say("What is due for renewal?");
