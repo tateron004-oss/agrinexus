@@ -12,6 +12,7 @@ const {
 
 const NOMINATIM_SEARCH_URL = "https://nominatim.openstreetmap.org/search";
 const OSRM_ROUTE_URL = "https://router.project-osrm.org/route/v1/driving";
+const OSRM_BACKUP_ROUTE_URL = "https://routing.openstreetmap.de/routed-car/route/v1/driving"; // this service names every profile "driving"
 
 function status(env = process.env) {
   const googleMissing = missingEnv(["GOOGLE_MAPS_API_KEY"], env);
@@ -74,6 +75,29 @@ async function fetchJsonRetry(fetchImpl, url, headers, env = process.env) {
   }
 }
 
+// The backup place search. Its own order is used (it puts the capital before the village of the same name when asked for enough results in English: "Cairo" is Egypt's, not Illinois's), with one change: when it lists a
+// region first ("Nairobi" the county) and a city, town or village of the same name after it, the city is the place meant (the point a road route starts from).
+const PHOTON_SEARCH_URL = "https://photon.komoot.io/api/";
+const PHOTON_SETTLEMENTS = new Set(["city", "town", "village", "hamlet", "suburb", "municipality", "borough", "quarter", "neighbourhood", "locality"]);
+async function photonPlace(locationText, fetchImpl) {
+  const url = new URL(PHOTON_SEARCH_URL);
+  url.searchParams.set("q", locationText);
+  url.searchParams.set("limit", "15");
+  url.searchParams.set("lang", "en");
+  const payload = await fetchJson(fetchImpl, url, { accept: "application/json", "user-agent": "AgriNexus/1.0 route-readonly-validation" });
+  const features = (Array.isArray(payload?.features) ? payload.features : []).filter(feature => Array.isArray(feature?.geometry?.coordinates) && Number.isFinite(Number(feature.geometry.coordinates[0])) && Number.isFinite(Number(feature.geometry.coordinates[1])));
+  if (!features.length) return null;
+  const props = feature => feature.properties || {};
+  let pick = features[0];
+  if (props(pick).osm_key === "boundary") {
+    const name = String(props(pick).name || "").toLowerCase();
+    pick = features.find(feature => props(feature).osm_key === "place" && PHOTON_SETTLEMENTS.has(String(props(feature).osm_value || "")) && String(props(feature).name || "").toLowerCase() === name) || pick;
+  }
+  const p = props(pick);
+  const label = [p.name, p.city !== p.name ? p.city : null, p.state !== p.name ? p.state : null, p.country].filter(Boolean).join(", ");
+  return { display_name: label || locationText, lat: Number(pick.geometry.coordinates[1]), lon: Number(pick.geometry.coordinates[0]) };
+}
+
 async function geocodeLocation(locationText, fetchImpl, env = process.env) {
   // Only the real network is remembered and paced; a stand-in fetch (tests, previews) always gets asked.
   const real = fetchImpl === globalThis.fetch;
@@ -85,8 +109,18 @@ async function geocodeLocation(locationText, fetchImpl, env = process.env) {
   url.searchParams.set("format", "jsonv2");
   // Five, not one: the first the search lists is not always the place meant ("Cairo" lists an Illinois village before Egypt's capital; see nexus/navigation/place-rank.js)
   url.searchParams.set("limit", "5");
-  const payload = await fetchJsonRetry(fetchImpl, url, { accept: "application/json", "user-agent": "AgriNexus/1.0 route-readonly-validation" }, env);
-  const match = Array.isArray(payload) ? require("../../nexus/navigation/place-rank.js").bestPlace(payload) : null;
+  // Found on 2 December 2026: on the live server every route failed ("The free map service did not answer for every place just now"), the same places worked from another computer: the main free place search
+  // was refusing the live server's address. When it does not answer, a second free place search (Photon, built on the same OpenStreetMap data) is asked; a place it finds is as good.
+  let payload = null;
+  let firstError = null;
+  try { payload = await fetchJsonRetry(fetchImpl, url, { accept: "application/json", "user-agent": "AgriNexus/1.0 route-readonly-validation" }, env); } catch (error) { firstError = error; }
+  let match = Array.isArray(payload) ? require("../../nexus/navigation/place-rank.js").bestPlace(payload) : null;
+  if (!match || !match.lat || !match.lon) {
+    let backup = null;
+    try { backup = await photonPlace(locationText, fetchImpl); } catch (error) { console.warn(`[maps] place search failed for "${clean(locationText)}": ${firstError?.message || "nothing found"}; backup search: ${error?.message}`); if (firstError) throw firstError; }
+    if (backup) match = backup;
+    else if (firstError) { console.warn(`[maps] place search failed for "${clean(locationText)}": ${firstError.message}; backup search found nothing`); throw new Error(`location-not-found:${locationText}`); }
+  }
   if (!match || !match.lat || !match.lon) throw new Error(`location-not-found:${locationText}`);
   const value = { label: clean(match.display_name || locationText), lat: Number(match.lat), lon: Number(match.lon) };
   if (real) {
@@ -165,7 +199,15 @@ async function publicOsmRoute(origin, destination, fallbackUrl, env = process.en
   const real = fetchImpl === globalThis.fetch;
   const remembered = real ? ROUTE_CACHE.get(coordinatePath) : null;
   let payload;
-  try { payload = remembered && Date.now() - remembered.at < ROUTE_CACHE_MS ? remembered.payload : await fetchJsonRetry(fetchImpl, routeUrl, { accept: "application/json" }, env); } catch (error) { if (/no ?route|impossible|bad request|http-400/i.test(String(error?.message))) return airResponse(false); throw error; }
+  // When the main free road service does not answer, a second one (the OpenStreetMap community's own, the same road data) is asked before giving up (2 December 2026: the live server got no routes at all).
+  const askRoad = async () => {
+    try { return await fetchJsonRetry(fetchImpl, routeUrl, { accept: "application/json" }, env); } catch (error) {
+      if (/no ?route|impossible|bad request|http-400/i.test(String(error?.message))) throw error;
+      console.warn(`[maps] road route service failed: ${error?.message}; asking the backup road service`);
+      return fetchJson(fetchImpl, `${OSRM_BACKUP_ROUTE_URL}/${coordinatePath}?overview=full&geometries=geojson&alternatives=false&steps=false`, { accept: "application/json", "user-agent": "AgriNexus/1.0 route-readonly-validation" });
+    }
+  };
+  try { payload = remembered && Date.now() - remembered.at < ROUTE_CACHE_MS ? remembered.payload : await askRoad(); } catch (error) { if (/no ?route|impossible|bad request|http-400/i.test(String(error?.message))) return airResponse(false); throw error; }
   const route = Array.isArray(payload.routes) ? payload.routes[0] : null;
   if (real && route && payload !== remembered?.payload) {
     if (ROUTE_CACHE.size >= ROUTE_CACHE_MAX) ROUTE_CACHE.delete(ROUTE_CACHE.keys().next().value);
@@ -226,6 +268,7 @@ async function route(body = {}, env = process.env) {
     } catch (error) {
       // The free service was asked and could not answer for these places: say which place, or that it did not answer, instead of saying a setup is missing (nothing is missing: the free service is what is used without a key).
       const notFound = /^location-not-found:(.+)$/.exec(String(error?.message || ""));
+      if (!notFound) console.warn(`[maps] free route failed: ${error?.message}`);
       const reason = notFound
         ? `I could not find "${notFound[1]}" on the map. Try the town with its country, for example "${notFound[1]}, Kenya".`
         : "The free map service did not answer for every place just now. Try again in a moment.";
@@ -314,4 +357,4 @@ async function route(body = {}, env = process.env) {
   }
 }
 
-module.exports = { status, route, mapsUrl, publicOsmRoute, cleanWaypoints, geocodeLocation, mapsFetch, NOMINATIM_SEARCH_URL, OSRM_ROUTE_URL };
+module.exports = { status, route, mapsUrl, publicOsmRoute, cleanWaypoints, geocodeLocation, mapsFetch, NOMINATIM_SEARCH_URL, OSRM_ROUTE_URL, PHOTON_SEARCH_URL, OSRM_BACKUP_ROUTE_URL };
