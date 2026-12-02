@@ -117,7 +117,7 @@
     cero: "0", uno: "1", dos: "2", tres: "3", cuatro: "4", cinco: "5", seis: "6", siete: "7", ocho: "8", nueve: "9",
     deux: "2", trois: "3", quatre: "4", cinq: "5", sept: "7", huit: "8", neuf: "9", dois: "2", quatro: "4", sete: "7", oito: "8", nove: "9",
     sifuri: "0", moja: "1", mbili: "2", tatu: "3", nne: "4", tano: "5", sita: "6", saba: "7", nane: "8", tisa: "9" });
-  const RECORD_WORD = /\b(?:link|connect|sync|finish|finished|complete|completed|done|passed|earned|progress|record|records|vincula\w*|conecta\w*|terminado|terminados|termine|completado|progreso|registro|lie[rz]?|connecte[rz]?|termines?|progres|dossier|liga[rr]?|concluido|conclui|progresso|registo|unganisha|nimemaliza|nimemaliza nini|maendeleo|rekodi|hada|haɗa|gama|na gama|ci gaba|bayanai|so po|pari|ti pari|ilosiwaju|akosile|jikota|mechara|mụchaala|muchaala|ndeko)\b|ربط|انهيت|أنهيت|اكملت|أكملت|تقدم|سجل|አገናኝ|ጨረስኩ|ጨርሻለሁ|እድገት|መዝገብ/;
+  const RECORD_WORD = /\b(?:link|connect|sync|finish|finished|complete|completed|done|passed|earned|progress|record|records|vincula\w*|conecta\w*|terminado|terminados|termine|completado|progreso|registro|lie[rz]?|connecte[rz]?|termines?|progres|dossier|liga[rr]?|concluido|conclui|progresso|registo|unganisha|nimemaliza|nimemaliza nini|maendeleo|rekodi|hada|haɗa|gama|na gama|ci gaba|bayanai|so po|pari|ti pari|ilosiwaju|akosile|jikota|mechara|mụchaala|muchaala|ndeko)\b|ربط|انهيت|اكملت|تقدم|سجل|አገናኝ|ጨረስኩ|ጨርሻለሁ|እድገት|መዝገብ/;
   function recordRequest(text) {
     const said = String(text || "").trim();
     if (!said || said.length > 240) return null;
@@ -154,7 +154,7 @@
   // "how many courses do I have left?", "I paid" / "check my payment". -> null | { kind: "prices" | "buy" | "balance" | "check", plan }
   const BUY = /\b(?:buy|purchase|pay for|comprar|compra|compre|acheter|achete|achat|nunua|kununua|ninunue|saya|sayi|biya|ra|zuta|izuta|zụta)\b|اشتري|اشتر|شراء|ግዛ|መግዛት|ልግዛ|እገዛ/;
   const PRICE = /\b(?:how much|price|prices|cost|costs|cuanto|cuesta|precio|precios|combien|prix|tarif|quanto|preco|precos|bei gani|bei|nawa|kudin|farashi|elo ni|owo|ego ole|ego)\b|كم|سعر|اسعار|ዋጋ|ስንት/;
-  const PLAN_COURSE = /\b(?:courses?|curso|cursos|cours|kozi|kwas|kwasa\w*|eko|nkuzi|omumu ihe|ihe omumu|lessons?|classes?|koach ?learn)\b|ኮርስ|دورة|دورات|كورس/;
+  const PLAN_COURSE = /\b(?:courses?|curso|cursos|cours|kozi|kwas|kwasa\w*|eko|nkuzi|omumu ihe|ihe omumu|lessons?|classes?|koach ?learn)\b|ኮርስ|دوره|دورات|كورس/;
   const VOICE_MIN = /\b(?:voice minutes?|more minutes|minutes? of voice|minutos de voz|minutes de voix|minutos de voz|dakika za sauti|mintunan murya|iseju ohun|nkeji olu)\b|دقائق صوت|የድምፅ ደቂቃ/;
   const YEAR = /\b(?:every course|all (?:the )?courses|all courses|a year|for a year|todos los cursos|tous les cours|todos os cursos|kozi zote|duk kwasa|gbogbo eko|ihe omumu niile|ọmụmụ ihe niile)\b|كل الدورات|ሁሉንም ኮርሶች/;
   const COUNT_WORDS = { one: 1, a: 1, an: 1, uno: 1, un: 1, una: 1, um: 1, uma: 1, moja: 1, daya: 1, okan: 1, otu: 1, three: 3, tres: 3, trois: 3, tatu: 3, uku: 3, meta: 3, ato: 3, ten: 10, diez: 10, dix: 10, dez: 10, kumi: 10, goma: 10, mewa: 10, iri: 10, "واحد": 1, "ثلاث": 3, "ثلاثه": 3, "عشر": 10, "عشره": 10, "አንድ": 1, "ሶስት": 3, "ሦስት": 3, "አስር": 10, "አሥር": 10 };
@@ -185,9 +185,11 @@
 
   // Help inside a course lesson: "this wording is confusing" (a report, and the lesson again more simply), "explain it more simply" / "I don't understand", "show it in English".
   // -> null | { kind: "confusing" | "plain" | "english" }
-  const CONFUSING = /\b(?:(?:this |the )?wording is confusing|confusing|confused by|report (?:this|the) (?:wording|lesson|sentence)|hard to understand|redaccion es confusa|es confuso|confusa|formulation est confuse|c'est confus|texto esta confuso|esta confuso|yanachanganya|inachanganya|maneno haya|yana rikitarwa|rikitarwa|n dani laamu|n da mi laamu|ọrọ yii|oro yii|na-agbagwoju|agbagwoju)\b|مربك|مربكة|ግራ የሚያጋባ/;
-  const PLAIN = /\b(?:explain (?:it |that |this )?(?:again|more simply|simpler|in simple(?:r)? words)|more simply|simpler|i don'?t understand|i do not understand|say it more simply|explica(?:lo|melo)? (?:mas )?(?:facil|simple)|no entiendo|explique plus simplement|plus simplement|je ne comprends pas|explique de forma mais simples|mais simples|nao entendo|eleza kwa urahisi|sielewi|bayyana shi a saukake|ban gane ba|ban fahimta ba|salaye re ni ona to rorun|ko ye mi|kowaa ya n'uzo di mfe|aghotaghi m)\b|اشرحها بشكل أبسط|لم أفهم|لا أفهم|لم افهم|لا افهم|በቀላሉ አስረዳኝ|አልገባኝም/;
-  const ENGLISH = /\b(?:in english|english version|show (?:it )?in english|muestralo en ingles|en ingles|montre-le en anglais|en anglais|mostre em ingles|em ingles|onyesha kwa kiingereza|kwa kiingereza|nuna shi da turanci|da turanci|fi han ni ede geesi|ni ede geesi|gosi ya n'asusu bekee|asusu bekee)\b|بالإنجليزية|በእንግሊዝኛ/;
+  const CONFUSING = /\b(?:(?:this |the )?wording is confusing|confusing|confused by|report (?:this|the) (?:wording|lesson|sentence)|hard to understand|redaccion es confusa|es confuso|confusa|formulation est confuse|c'est confus|texto esta confuso|esta confuso|yanachanganya|inachanganya|maneno haya|yana rikitarwa|rikitarwa|n dani laamu|n da mi laamu|ọrọ yii|oro yii|na-agbagwoju|agbagwoju)\b|مربك|ግራ የሚያጋባ/;
+  // (The Arabic words in these patterns are written FOLDED, as fold() leaves them: ا for أ إ آ, ه for ة. Written with أ or ة they could never match: Kyro's own button words
+  // "اشرحها بشكل أبسط" and "اعرضها بالإنجليزية", said aloud, were not understood until 2 December 2026.)
+  const PLAIN = /\b(?:explain (?:it |that |this )?(?:again|more simply|simpler|in simple(?:r)? words)|more simply|simpler|i don'?t understand|i do not understand|say it more simply|explica(?:lo|melo)? (?:mas )?(?:facil|simple)|no entiendo|explique plus simplement|plus simplement|je ne comprends pas|explique de forma mais simples|mais simples|nao entendo|eleza kwa urahisi|sielewi|bayyana shi a saukake|ban gane ba|ban fahimta ba|salaye re ni ona to rorun|ko ye mi|kowaa ya n'uzo di mfe|aghotaghi m)\b|اشرحها بشكل ابسط|بشكل ابسط|بطريقه ابسط|لم افهم|لا افهم|በቀላሉ አስረዳኝ|አልገባኝም/;
+  const ENGLISH = /\b(?:in english|english version|show (?:it )?in english|muestralo en ingles|en ingles|montre-le en anglais|en anglais|mostre em ingles|em ingles|onyesha kwa kiingereza|kwa kiingereza|nuna shi da turanci|da turanci|fi han ni ede geesi|ni ede geesi|gosi ya n'asusu bekee|asusu bekee)\b|بالانجليزيه|بالانجليزي|بالانكليزي|በእንግሊዝኛ/;
   function lessonHelpRequest(text) {
     const said = String(text || "").trim();
     if (!said || said.length > 200) return null;
@@ -198,7 +200,7 @@
     return null;
   }
   // Signing up for Koach Learn: "how do I sign up for Koach Learn?", "create a Koach Learn account", "join Koach Learn". -> boolean
-  const SIGNUP = /\b(?:sign ?up|signup|register|registration|create (?:an? |my )?account|make (?:an? )?account|open (?:an? )?account|join|registrar(?:me|se)?|crear (?:una )?cuenta|inscribirme|s'inscrire|m'inscrire|inscription|creer un compte|cadastrar|inscrever|criar (?:uma )?conta|kujisajili|jisajili|fungua akaunti|yi rajista|rajista|bude asusu|forukosile|forukọsilẹ|debanye aha|mepee akaunti)\b|تسجيل|سجل|إنشاء حساب|መመዝገብ|ልመዝገብ|አካውንት/;
+  const SIGNUP = /\b(?:sign ?up|signup|register|registration|create (?:an? |my )?account|make (?:an? )?account|open (?:an? )?account|join|registrar(?:me|se)?|crear (?:una )?cuenta|inscribirme|s'inscrire|m'inscrire|inscription|creer un compte|cadastrar|inscrever|criar (?:uma )?conta|kujisajili|jisajili|fungua akaunti|yi rajista|rajista|bude asusu|forukosile|forukọsilẹ|debanye aha|mepee akaunti)\b|تسجيل|سجل|انشاء حساب|መመዝገብ|ልመዝገብ|አካውንት/;
   function signupRequest(text) {
     const said = String(text || "").trim();
     if (!said || said.length > 200) return false;
