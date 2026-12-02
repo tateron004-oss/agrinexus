@@ -98,6 +98,25 @@ async function photonPlace(locationText, fetchImpl) {
   return { display_name: label || locationText, lat: Number(pick.geometry.coordinates[1]), lon: Number(pick.geometry.coordinates[0]) };
 }
 
+// The third place search: Open-Meteo's list of named places (towns and cities; not street addresses). It searches a name only, so "Mombasa, Kenya" is searched as "Mombasa" and the one in Kenya is picked; it lists the biggest first.
+const OPEN_METEO_PLACE_URL = "https://geocoding-api.open-meteo.com/v1/search";
+async function openMeteoPlace(locationText, fetchImpl) {
+  const [name, ...rest] = String(locationText || "").split(",").map(part => part.trim()).filter(Boolean);
+  if (!name) return null;
+  const url = new URL(OPEN_METEO_PLACE_URL);
+  url.searchParams.set("name", name);
+  url.searchParams.set("count", "10");
+  url.searchParams.set("language", "en");
+  url.searchParams.set("format", "json");
+  const payload = await fetchJson(fetchImpl, url, { accept: "application/json" });
+  const results = (Array.isArray(payload?.results) ? payload.results : []).filter(place => Number.isFinite(Number(place?.latitude)) && Number.isFinite(Number(place?.longitude)));
+  if (!results.length) return null;
+  const wanted = rest.map(part => part.toLowerCase());
+  const fits = place => wanted.every(part => [place.country, place.country_code, place.admin1, place.admin2].some(field => String(field || "").toLowerCase() === part));
+  const pick = (wanted.length && results.find(fits)) || results[0];
+  return { display_name: [pick.name, pick.admin1 !== pick.name ? pick.admin1 : null, pick.country].filter(Boolean).join(", "), lat: Number(pick.latitude), lon: Number(pick.longitude) };
+}
+
 async function geocodeLocation(locationText, fetchImpl, env = process.env) {
   // Only the real network is remembered and paced; a stand-in fetch (tests, previews) always gets asked.
   const real = fetchImpl === globalThis.fetch;
@@ -111,15 +130,21 @@ async function geocodeLocation(locationText, fetchImpl, env = process.env) {
   url.searchParams.set("limit", "5");
   // Found on 2 December 2026: on the live server every route failed ("The free map service did not answer for every place just now"), the same places worked from another computer: the main free place search
   // was refusing the live server's address. When it does not answer, a second free place search (Photon, built on the same OpenStreetMap data) is asked; a place it finds is as good.
+  // (later the same day) the backup was refused there too, quickly (about two seconds for a whole route), so a third free search is asked: Open-Meteo's place names, which the weather already uses from the live server.
+  // Each search that fails says why, and the reasons go back with the answer (a service's name and its error only: never the person's words or a key), so the next failure can be read from the page.
+  const reasons = [];
+  const reason = (service, error) => reasons.push(`${service}: ${String(error?.cause?.code || error?.message || error || "failed").slice(0, 80)}`);
   let payload = null;
-  let firstError = null;
-  try { payload = await fetchJsonRetry(fetchImpl, url, { accept: "application/json", "user-agent": "AgriNexus/1.0 route-readonly-validation" }, env); } catch (error) { firstError = error; }
+  try { payload = await fetchJsonRetry(fetchImpl, url, { accept: "application/json", "user-agent": "AgriNexus/1.0 route-readonly-validation" }, env); } catch (error) { reason("place search", error); }
   let match = Array.isArray(payload) ? require("../../nexus/navigation/place-rank.js").bestPlace(payload) : null;
+  for (const [service, search] of [["backup place search", photonPlace], ["third place search", openMeteoPlace]]) {
+    if (match && match.lat && match.lon) break;
+    try { match = await search(locationText, fetchImpl); } catch (error) { reason(service, error); }
+  }
   if (!match || !match.lat || !match.lon) {
-    let backup = null;
-    try { backup = await photonPlace(locationText, fetchImpl); } catch (error) { console.warn(`[maps] place search failed for "${clean(locationText)}": ${firstError?.message || "nothing found"}; backup search: ${error?.message}`); if (firstError) throw firstError; }
-    if (backup) match = backup;
-    else if (firstError) { console.warn(`[maps] place search failed for "${clean(locationText)}": ${firstError.message}; backup search found nothing`); throw new Error(`location-not-found:${locationText}`); }
+    // the two full searches (addresses as well as towns) both failed to answer: the services were not reachable. Otherwise the searches that answered found nothing: the place is not found.
+    if (reasons.some(text => text.startsWith("place search:")) && reasons.some(text => text.startsWith("backup place search:"))) { console.warn(`[maps] no place search answered: ${reasons.join("; ")}`); const error = new Error("place-search-unreachable"); error.reasons = reasons; throw error; }
+    throw new Error(`location-not-found:${locationText}`);
   }
   if (!match || !match.lat || !match.lon) throw new Error(`location-not-found:${locationText}`);
   const value = { label: clean(match.display_name || locationText), lat: Number(match.lat), lon: Number(match.lon) };
@@ -273,7 +298,7 @@ async function route(body = {}, env = process.env) {
         ? `I could not find "${notFound[1]}" on the map. Try the town with its country, for example "${notFound[1]}, Kenya".`
         : "The free map service did not answer for every place just now. Try again in a moment.";
       const unavailable = failedResponse(provider, action, new Error(reason));
-      unavailable.body.data = { origin, destination, waypoints, routeUrl: fallbackUrl, noLocationPermissionRequested: true, providerError: true };
+      unavailable.body.data = { origin, destination, waypoints, routeUrl: fallbackUrl, noLocationPermissionRequested: true, providerError: true, ...(notFound ? {} : { serviceReasons: Array.isArray(error?.reasons) ? error.reasons : [String(error?.cause?.code || error?.message || "failed").slice(0, 80)] }) };
       return unavailable;
     }
     const response = missingConfigResponse(provider, action, missing);
@@ -357,4 +382,4 @@ async function route(body = {}, env = process.env) {
   }
 }
 
-module.exports = { status, route, mapsUrl, publicOsmRoute, cleanWaypoints, geocodeLocation, mapsFetch, NOMINATIM_SEARCH_URL, OSRM_ROUTE_URL, PHOTON_SEARCH_URL, OSRM_BACKUP_ROUTE_URL };
+module.exports = { status, route, mapsUrl, publicOsmRoute, cleanWaypoints, geocodeLocation, mapsFetch, NOMINATIM_SEARCH_URL, OSRM_ROUTE_URL, PHOTON_SEARCH_URL, OPEN_METEO_PLACE_URL, OSRM_BACKUP_ROUTE_URL };
