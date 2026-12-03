@@ -32,6 +32,19 @@ test("the words: help in a lesson, signing up, and the owner's report, in the 10
   for (const lang of Object.keys(help.TEXT)) for (const key of ["plain", "english", "confusing", "englishHeader", "thanks", "signupTitle", "signupSteps", "signupButton", "signupNote"]) assert.ok(help.TEXT[lang][key], `${lang} ${key}`);
 });
 
+test("Arabic: Kyro's own lesson-button words work when said aloud, and every Arabic word in the patterns is written the way fold() leaves it", () => {
+  // (2 Dec 2026: "اشرحها بشكل أبسط" and "اعرضها بالإنجليزية" are the Arabic labels of Kyro's own buttons, and the Koach Learn how-it-works video teaches them; said aloud, they were not understood)
+  for (const offer of help.lessonOffers("ar")) assert.equal(study.lessonHelpRequest(offer.label)?.kind, { "kl-plain": "plain", "kl-english": "english", "kl-confusing": "confusing" }[offer.id], offer.label);
+  for (const [say, kind] of [["لا أفهم", "plain"], ["اشرحها بطريقة أبسط", "plain"], ["اعرضها بالإنجليزية", "english"], ["بالإنكليزي من فضلك", "english"]]) assert.equal(study.lessonHelpRequest(say)?.kind, kind, say);
+  assert.equal(study.signupRequest("أريد إنشاء حساب في Koach Learn"), true);
+  // every lesson-button label, in all 10 languages, is understood when said
+  for (const lang of ["en", "es", "fr", "pt", "ar", "sw", "ha", "yo", "ig", "am"]) for (const offer of help.lessonOffers(lang)) assert.ok(study.lessonHelpRequest(offer.label), `${lang}: ${offer.label}`);
+  // the guard: an Arabic word with أ إ آ ة in a pattern of this file can never match folded text
+  const source = read("public/kyro-koachlearn-study.js");
+  const patterns = source.split("\n").filter(line => /^\s*const [A-Z_]+ = \//.test(line) || /^\s*\/.*\/,?$/.test(line));
+  for (const line of patterns) assert.doesNotMatch(line, /[أإآة]/, line.slice(0, 80));
+});
+
 test("the tutor's hidden CHECK line is taken off and read; the rules ask for it; a plain re-teach is asked for in the goal", () => {
   assert.deepEqual(insights.readCheck("Yes, that is right.\nCHECK: right"), { text: "Yes, that is right.", check: "right" });
   assert.deepEqual(insights.readCheck("Not quite.\nCHECK: wrong\nLESSON: next"), { text: "Not quite.\nLESSON: next", check: "wrong" });
