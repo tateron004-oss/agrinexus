@@ -117,6 +117,7 @@ test("Stripe takes dollars and Paystack takes naira and shillings; the price is 
   assert.match(us.url, /^https:\/\/checkout\.stripe\.com\//);
   const form = new URLSearchParams(p.calls[0].body);
   assert.equal(form.get("mode"), "payment");
+  assert.equal(form.get("managed_payments[enabled]"), "false", "Stripe's Managed Payments (+3.5% a sale) is off: the prices keep $3 a course on the normal card fee");
   assert.equal(form.get("line_items[0][price_data][unit_amount]"), "17900");
   assert.equal(form.get("metadata[userId]"), "u1");
   assert.equal(form.get("metadata[listKey]"), "1|any|USD");

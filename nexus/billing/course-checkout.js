@@ -37,6 +37,9 @@ function createCourseCheckout({ env = process.env, fetchImpl = globalThis.fetch,
       const form = new URLSearchParams({ mode: "payment", "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": "usd",
         "line_items[0][price_data][unit_amount]": String(plan.amount), "line_items[0][price_data][product_data][name]": PLAN_NAMES[plan.id],
         client_reference_id: userId, success_url: `${origin}/?koachlearn_paid=stripe&ref={CHECKOUT_SESSION_ID}`, cancel_url: `${origin}/?koachlearn_paid=cancelled` });
+      // Stripe's Managed Payments (Stripe as the seller of record) is on by default for new accounts and adds 3.5% to every sale, which the prices do not cover
+      // (each keeps $3 a course on the normal card fee). Off for each checkout here (owner, 3 Dec 2026: turn it off; ask an accountant about foreign VAT).
+      form.set("managed_payments[enabled]", "false");
       if (email) form.set("customer_email", email);
       for (const [k, v] of Object.entries(meta)) form.set(`metadata[${k}]`, String(v));
       const session = await call("https://api.stripe.com/v1/checkout/sessions", { method: "POST",
