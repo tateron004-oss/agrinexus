@@ -40,7 +40,10 @@ function levelOf(country) {
   const name = CODES[raw.toUpperCase()] || raw;
   return LEVEL_OF.get(fold(name)) || 1; // unknown or high-income: Level 1
 }
-function currencyOf(country, level) {
+// localCurrency: false while no provider can take naira and shillings (owner, 3 Dec 2026: Paystack takes only African-registered businesses, so until there is
+// one, Nigeria and Kenya pay by card through Stripe, in US dollars, on the Level 3 dollar list).
+function currencyOf(country, level, localCurrency = true) {
+  if (!localCurrency) return "USD";
   const raw = String(country || "").trim();
   const name = fold(CODES[raw.toUpperCase()] || raw);
   if (level === 3 && name === "nigeria") return "NGN";
@@ -78,9 +81,9 @@ function listKey(level, lang, currency) {
   return PRICE_LISTS[key] ? key : `${level}|${voiceClass}|USD`;
 }
 // The plans this person sees: { level, currency, voiceClass, plans: [{ id, amount, courses, voiceMinutes, months }] }
-function priceList({ country, lang } = {}) {
+function priceList({ country, lang, localCurrency = true } = {}) {
   const level = levelOf(country);
-  const currency = currencyOf(country, level);
+  const currency = currencyOf(country, level, localCurrency);
   const key = listKey(level, lang, currency);
   const list = PRICE_LISTS[key];
   const listCurrency = key.split("|")[2];

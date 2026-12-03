@@ -28,7 +28,7 @@ function createCourseCheckout({ env = process.env, fetchImpl = globalThis.fetch,
 
   // -> { provider, reference, url }
   async function start({ tenantId, userId, email, country, lang, planId }) {
-    const list = plans.priceList({ country, lang });
+    const list = plans.priceList({ country, lang, localCurrency: Boolean(paystackKey) });
     const plan = plans.planFrom(list, planId);
     if (!plan) throw new CheckoutError("unknown_plan", "That plan does not exist.");
     if (!ready(list.currency)) throw new CheckoutError("payments_not_set_up", "Payments are not set up yet.", 503);
@@ -105,7 +105,9 @@ function createCourseCheckout({ env = process.env, fetchImpl = globalThis.fetch,
     return purchaseFrom({ meta: s.metadata, amount: s.amount_total, currency: s.currency, provider: "stripe", reference: s.id });
   }
 
-  return Object.freeze({ start, confirm, stripeWebhook, purchaseFrom, ready, providerFor, origin });
+  // Naira and shillings only when a provider can take them (no Paystack key: Nigeria and Kenya pay in dollars through Stripe).
+  const localCurrency = () => Boolean(paystackKey);
+  return Object.freeze({ start, confirm, stripeWebhook, purchaseFrom, ready, providerFor, origin, localCurrency });
 }
 
 module.exports = Object.freeze({ createCourseCheckout, CheckoutError, PLAN_NAMES });
