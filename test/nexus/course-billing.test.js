@@ -117,6 +117,7 @@ test("Stripe takes dollars and Paystack takes naira and shillings; the price is 
   assert.match(us.url, /^https:\/\/checkout\.stripe\.com\//);
   const form = new URLSearchParams(p.calls[0].body);
   assert.equal(form.get("mode"), "payment");
+  assert.equal(form.get("managed_payments[enabled]"), "false", "Stripe's Managed Payments (+3.5% a sale) is off: the prices keep $3 a course on the normal card fee");
   assert.equal(form.get("line_items[0][price_data][unit_amount]"), "17900");
   assert.equal(form.get("metadata[userId]"), "u1");
   assert.equal(form.get("metadata[listKey]"), "1|any|USD");
@@ -145,6 +146,33 @@ test("Stripe takes dollars and Paystack takes naira and shillings; the price is 
   // not set up: no checkout
   const off = createCourseCheckout({ env: {}, fetchImpl: p.fetchImpl });
   await assert.rejects(() => off.start({ tenantId: "t", userId: "u1", email: "a@example.org", country: "Canada", lang: "en", planId: "course1" }), /not set up/);
+});
+
+test("with Stripe only (no Paystack key), Nigeria and Kenya see dollar prices and pay by card through Stripe", async () => {
+  // owner, 3 Dec 2026: "Yes, use Stripe" (Paystack takes only African-registered businesses)
+  const p = fakeProviders();
+  const env = { STRIPE_SECRET_KEY: "sk_test_x", KOACHLEARN_COURSES_PAID: "1" };
+  const co = createCourseCheckout({ env, fetchImpl: p.fetchImpl, randomId: () => "abc123def456" });
+  assert.equal(co.localCurrency(), false);
+  const ng = await co.start({ tenantId: "t", userId: "u2", email: "", country: "Nigeria", lang: "en", planId: "course1" });
+  assert.equal(ng.provider, "stripe");
+  let form = new URLSearchParams(p.calls.at(-1).body);
+  assert.deepEqual([form.get("line_items[0][price_data][currency]"), form.get("line_items[0][price_data][unit_amount]"), form.get("metadata[listKey]")], ["usd", "900", "3|mini|USD"]);
+  assert.equal((await co.confirm({ provider: "stripe", reference: ng.reference })).paid, true);
+  const ke = await co.start({ tenantId: "t", userId: "u3", email: "", country: "Kenya", lang: "sw", planId: "course3" });
+  form = new URLSearchParams(p.calls.at(-1).body);
+  assert.deepEqual([ke.provider, form.get("line_items[0][price_data][unit_amount]")], ["stripe", "2500"]);
+  const ha = await co.start({ tenantId: "t", userId: "u4", email: "", country: "Nigeria", lang: "ha", planId: "course1" });
+  form = new URLSearchParams(p.calls.at(-1).body);
+  assert.deepEqual([ha.provider, form.get("line_items[0][price_data][unit_amount]"), form.get("metadata[listKey]")], ["stripe", "1900", "3|full|USD"]);
+  // what Kyro says the price is matches what Stripe is asked for
+  const billing = createCourseBilling({ env, checkout: co });
+  const list = billing.prices({ country: "Nigeria", lang: "en" });
+  assert.equal(plans.formatPrice(plans.planFrom(list, "course1").amount, list.currency), "$9");
+  assert.equal(plans.formatPrice(plans.planFrom(billing.prices({ country: "Kenya", lang: "sw" }), "course1").amount, "USD"), "$9");
+  // with a Paystack key, naira and shillings again
+  const both = createCourseBilling({ env: ENV, checkout: createCourseCheckout({ env: ENV, fetchImpl: p.fetchImpl }) });
+  assert.equal(both.prices({ country: "Nigeria", lang: "en" }).currency, "NGN");
 });
 
 test("the Stripe webhook is taken only with a good signature and a fresh time", () => {

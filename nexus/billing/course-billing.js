@@ -77,7 +77,7 @@ function createCourseBilling({ env = process.env, records = null, checkout = nul
     return { granted };
   }
   return Object.freeze({ enforced, freeFirstLesson, summary, access, useVoice, start, confirm, confirmPending, grantFromWebhook, stripeWebhook: (raw, sig) => pay.stripeWebhook(raw, sig),
-    prices: ({ country, lang }) => plans.priceList({ country, lang }), ready: currency => pay.ready(currency) });
+    prices: ({ country, lang }) => plans.priceList({ country, lang, localCurrency: typeof pay.localCurrency === "function" ? pay.localCurrency() : true }), ready: currency => pay.ready(currency) });
 }
 
 module.exports = Object.freeze({ createCourseBilling, spokenMinutes, CheckoutError });

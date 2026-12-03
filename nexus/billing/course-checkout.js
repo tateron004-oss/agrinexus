@@ -28,7 +28,7 @@ function createCourseCheckout({ env = process.env, fetchImpl = globalThis.fetch,
 
   // -> { provider, reference, url }
   async function start({ tenantId, userId, email, country, lang, planId }) {
-    const list = plans.priceList({ country, lang });
+    const list = plans.priceList({ country, lang, localCurrency: Boolean(paystackKey) });
     const plan = plans.planFrom(list, planId);
     if (!plan) throw new CheckoutError("unknown_plan", "That plan does not exist.");
     if (!ready(list.currency)) throw new CheckoutError("payments_not_set_up", "Payments are not set up yet.", 503);
@@ -37,6 +37,9 @@ function createCourseCheckout({ env = process.env, fetchImpl = globalThis.fetch,
       const form = new URLSearchParams({ mode: "payment", "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": "usd",
         "line_items[0][price_data][unit_amount]": String(plan.amount), "line_items[0][price_data][product_data][name]": PLAN_NAMES[plan.id],
         client_reference_id: userId, success_url: `${origin}/?koachlearn_paid=stripe&ref={CHECKOUT_SESSION_ID}`, cancel_url: `${origin}/?koachlearn_paid=cancelled` });
+      // Stripe's Managed Payments (Stripe as the seller of record) is on by default for new accounts and adds 3.5% to every sale, which the prices do not cover
+      // (each keeps $3 a course on the normal card fee). Off for each checkout here (owner, 3 Dec 2026: turn it off; ask an accountant about foreign VAT).
+      form.set("managed_payments[enabled]", "false");
       if (email) form.set("customer_email", email);
       for (const [k, v] of Object.entries(meta)) form.set(`metadata[${k}]`, String(v));
       const session = await call("https://api.stripe.com/v1/checkout/sessions", { method: "POST",
@@ -105,7 +108,9 @@ function createCourseCheckout({ env = process.env, fetchImpl = globalThis.fetch,
     return purchaseFrom({ meta: s.metadata, amount: s.amount_total, currency: s.currency, provider: "stripe", reference: s.id });
   }
 
-  return Object.freeze({ start, confirm, stripeWebhook, purchaseFrom, ready, providerFor, origin });
+  // Naira and shillings only when a provider can take them (no Paystack key: Nigeria and Kenya pay in dollars through Stripe).
+  const localCurrency = () => Boolean(paystackKey);
+  return Object.freeze({ start, confirm, stripeWebhook, purchaseFrom, ready, providerFor, origin, localCurrency });
 }
 
 module.exports = Object.freeze({ createCourseCheckout, CheckoutError, PLAN_NAMES });
