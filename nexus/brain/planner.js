@@ -147,6 +147,16 @@ class OpenEndedPlanner {
     if (locale !== "en" && langs.includes(locale)) return locale;
     return langs.includes(request?.wordsLang) ? request.wordsLang : "en";
   }
+  // A guest (not signed in) may find courses and hear how a course works, but no lesson or final test is taken without an account; an admin is never held back
+  // (owner, 4 Dec 2026: "i dont want a lesson completed without signing up unless you are an admin").
+  koachLearnGuestHeld(context) {
+    const guest = Array.isArray(context?.permissions) && context.permissions.includes("guest:restricted");
+    const admin = Array.isArray(context?.roles) && context.roles.some(role => /admin/i.test(String(role)));
+    return guest && !admin;
+  }
+  signUpFirst(command, lang) {
+    return this.studyPlan(command, koachLearnStudy.studyText(lang, "signUp"), { knowledge: "koachlearn-study:sign-up" });
+  }
   studyPlan(command, response, extra = {}) {
     return Object.freeze({ goal: command.spokenText || command.text, application: "conversation", riskTier: "low", clarification: null, steps: [], response, sourceRequired: false, planningAttempts: 0, ...extra });
   }
@@ -235,6 +245,10 @@ class OpenEndedPlanner {
   async finalTestOpen({ command, context, session }) {
     const tenantId = command?.tenantId; const userId = command?.actorId;
     if (!tenantId || !userId || !this.courseMaterials) return null;
+    if (this.koachLearnGuestHeld(context)) {
+      if (session && session.course) this.tutorSessions.end(tenantId, userId);
+      return this.signUpFirst(command, (session && session.course && session.course.lang) || this.studyLanguage(command, {}));
+    }
     let course = session && session.course;
     if (!course) {
       // the course the learner is studying with Kyro (else they are asked to pick one)
@@ -457,6 +471,7 @@ class OpenEndedPlanner {
     // "Continue my course", "next lesson", "lesson 3" with no course named belong to a Koach Learn course only when the person is studying one with Kyro: otherwise they stay with
     // Kyro's own learning (the AI basics course, the learning workspace), which answered them before.
     if (!named && !(progress && progress.current)) return null;
+    if (this.koachLearnGuestHeld(context)) return this.signUpFirst(command, lang);
     const resolved = await koachLearnStudy.resolveCourse({ catalog: this.koachLearn, request: named ? request : { ...request, terms: [] }, lang, lastShown: this.shownCourses(command), progress });
     if (!resolved.course) {
       const key = resolved.ask === "which" ? "which" : resolved.ask === "nothing-saved" ? "nothingSaved" : "none";
@@ -516,6 +531,8 @@ class OpenEndedPlanner {
     const study = studyRequest(said);
     // (stop is understood in the learner's own language in a course: "kwụsị", "tsaya", "acha"...)
     const stopping = tutorMode.isStop(said) || Boolean(session && session.course && koachLearnStudy.isStudyStop(said));
+    // (a course lesson or test already open for someone who is not signed in, e.g. from before this rule: closed, with how to sign up)
+    if (session && !starting && session.course && !stopping && this.koachLearnGuestHeld(context)) { this.tutorSessions.end(tenantId, userId); return this.signUpFirst(command, session.course.lang); }
     if (session && !starting && session.course && session.course.test) return this.finalTestStep({ command, context, session, said, stopping });
     if (session && !starting && session.course && !stopping && finalTestRequest(said)) return this.finalTestOpen({ command, context, session });
     if (session && !starting && session.course && !stopping) {
@@ -1098,7 +1115,9 @@ class OpenEndedPlanner {
     // "How do I take a course?": the whole way through, in five steps (knowledge/koachlearn-how-to.js)
     if (this.koachLearn && context?.deterministicOnly !== true && !ownWorkspace && howToRequest(askText)) {
       const lang = this.studyLanguage(command, { wordsLang: koachLearnWordsLanguage(askText) });
-      return this.studyPlan(command, koachLearnHowTo.howToText(lang), { knowledge: "koachlearn-how-to" });
+      // (someone not signed in is told first that lessons need an account)
+      const howTo = koachLearnHowTo.howToText(lang);
+      return this.studyPlan(command, this.koachLearnGuestHeld(context) ? `${howTo}\n\n${koachLearnStudy.studyText(lang, "signUp")}` : howTo, { knowledge: "koachlearn-how-to" });
     }
     if (this.koachLearn && context?.deterministicOnly !== true && !ownWorkspace && signupRequest(askText)) {
       const lang = this.studyLanguage(command, { wordsLang: koachLearnWordsLanguage(askText) });

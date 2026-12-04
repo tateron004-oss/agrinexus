@@ -5,7 +5,7 @@
 // Writes: the guest's place in the course and one wording report owned by the guest (record store).
 const stop = { say: "Stop tutoring.", timeoutMs: 60000, expect: { text: "continue my course", notText: "could not open that course" } };
 module.exports = Object.freeze([
-  { id: "help-plain-english-confusing", area: "study", writes: true, say: "Find me a course on farming.", timeoutMs: 60000,
+  { id: "help-plain-english-confusing", area: "study", writes: true, needs: "account", say: "Find me a course on farming.", timeoutMs: 60000,
     expect: { screen: ["text", "list"], text: "help me study number 1", notText: "I cannot find|could not read the Koach Learn" },
     then: [
       { say: "Help me study number 1.", timeoutMs: 120000, expect: { screen: "text", text: "\\w{4,}", notText: "could not open that course|LESSON:|CHECK:" } },
@@ -15,7 +15,7 @@ module.exports = Object.freeze([
       { ...stop, expect: { text: "continue my course[\\s\\S]*remind me to study every day at 7 pm", notText: "could not open that course" } }
     ] },
   // Arabic (2 Dec 2026, PR #1299): Kyro's own Arabic button words, SAID, as the Arabic how-it-works video teaches them. Switches the account to Arabic and back to English.
-  { id: "help-arabic-spoken", area: "study", writes: true, say: "Switch to Arabic.", timeoutMs: 40000, expect: { language: "ar" },
+  { id: "help-arabic-spoken", area: "study", writes: true, needs: "account", say: "Switch to Arabic.", timeoutMs: 40000, expect: { language: "ar" },
     then: [
       { wait: 9000 },
       { say: "ابحث لي عن دورة عن الزراعة.", lang: "ar", timeoutMs: 60000, expect: { screen: ["text", "list"], text: "ساعدني في دراسة رقم 1|help me study number 1", notText: "I cannot find|could not read the Koach Learn" } },
