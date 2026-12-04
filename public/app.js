@@ -56144,6 +56144,10 @@ function kyroKoachLearnStudyQuestion(text) {
     // ("how do I sign up for Koach Learn?": the steps from the live sign-up page; "pass rates by language": the owner's report, which the server shows the owner only)
     if (window.KyroKoachLearnStudy && typeof window.KyroKoachLearnStudy.signupRequest === "function" && window.KyroKoachLearnStudy.signupRequest(text)) return true;
     if (window.KyroKoachLearnStudy && typeof window.KyroKoachLearnStudy.insightsRequest === "function" && window.KyroKoachLearnStudy.insightsRequest(text)) return true;
+    // ("how do I take a course?": the five steps, from the server)
+    if (window.KyroKoachLearnStudy && typeof window.KyroKoachLearnStudy.howToRequest === "function" && window.KyroKoachLearnStudy.howToRequest(text)) return true;
+    // ("start the final test", "anza mtihani wa mwisho": the course's final test with Kyro)
+    if (window.KyroKoachLearnStudy && typeof window.KyroKoachLearnStudy.finalTestRequest === "function" && window.KyroKoachLearnStudy.finalTestRequest(text)) return true;
     const asked = window.KyroKoachLearnStudy && typeof window.KyroKoachLearnStudy.studyRequest === "function" ? window.KyroKoachLearnStudy.studyRequest(text) : null;
     if (!asked) return false;
     const named = asked.slug || asked.ordinal || (asked.terms && asked.terms.length);
@@ -57140,11 +57144,13 @@ function kyroShowTypedResult(result, text, message) {
     const shown = kyroShowResultScreen("typed", text, { ok: true, status: "completed", ...answer });
     if (shown && wantsButtons) kyroAddConfirmButtons();
     if (shown && tutor && tutor.active === true) {
-      kyroTutorLast = { response: String(message || ""), tutor: { active: true, subject: String(tutor.subject || ""), step: Number(tutor.step) || 0, media: tutor.media || null }, items: null };
+      kyroTutorLast = { response: String(message || ""), tutor: { active: true, subject: String(tutor.subject || ""), step: Number(tutor.step) || 0, media: tutor.media || null, course: tutor.course || null }, items: null };
       kyroAddTutorBox(tutor);
       // (a Build My Business card that comes back after a picture or a close keeps its own words and question number)
       if (tutor.kind === "business") Object.assign(kyroTutorLast.tutor, { kind: "business", lang: tutor.lang, title: kyroBuildCardWords(tutor.lang).title, total: Number(tutor.total) || 0 });
     }
+    // (the course's certificate, just given: a button that opens it)
+    if (shown && tutor && tutor.active !== true && tutor.course && tutor.course.certificate) { try { kyroDrawTestButtons(document.querySelector("[data-kyro-result]"), null, tutor); } catch { /* the number is in the words */ } }
     if (shown && typeof kyroAddResumeButtons === "function" && /^show my r[e\u00e9]sum[e\u00e9]s?$/i.test(String(text || "").trim())) void kyroAddResumeButtons();
     // a list of notes, reminders, documents or checklists has a form under it to write in
     const writable = shown ? kyroWritableListKind(text) : "";
@@ -57153,6 +57159,89 @@ function kyroShowTypedResult(result, text, message) {
   } catch { return false; }
 }
 // Under a tutoring turn: a box to type the answer in (Enter sends it), a Send button, and a Stop tutoring button. Typing and saying it are the same turn.
+// ---- a Koach Learn lesson's own video and slides (owner, 3 Dec 2026: "we need videos and slides and any other supporting tool to support the learners, especially the really weak ones") ----
+// The server sends tutor.course.media = { video: { embedUrl, poster }, slides: [{ n, url }], slide } (nexus/knowledge/koachlearn-materials.js): the lesson video from Koach Learn, and each slide as a
+// small picture of that video. The slide Kyro is teaching is shown big; the learner can step back and forward through the slides, or play the whole video (it uses more data, so the slides come first).
+const KYRO_LESSON_MEDIA_WORDS = Object.freeze({
+  en: { slide: "Slide", back: "Back", next: "Next", video: "Watch the video", slides: "Back to the slides" },
+  es: { slide: "Diapositiva", back: "Atrás", next: "Siguiente", video: "Ver el video", slides: "Volver a las diapositivas" },
+  fr: { slide: "Diapositive", back: "Retour", next: "Suivante", video: "Regarder la vidéo", slides: "Revenir aux diapositives" },
+  pt: { slide: "Slide", back: "Voltar", next: "Próximo", video: "Ver o vídeo", slides: "Voltar aos slides" },
+  sw: { slide: "Slaidi", back: "Rudi", next: "Inayofuata", video: "Tazama video", slides: "Rudi kwenye slaidi" },
+  ar: { slide: "شريحة", back: "السابق", next: "التالي", video: "شاهد الفيديو", slides: "العودة إلى الشرائح" },
+  ha: { slide: "Hoto", back: "Baya", next: "Na gaba", video: "Kalli bidiyon", slides: "Koma ga hotunan" },
+  yo: { slide: "Àwòrán", back: "Padà", next: "Èyí tó kàn", video: "Wo fídíò náà", slides: "Padà sí àwọn àwòrán" },
+  ig: { slide: "Foto", back: "Azụ", next: "Nke ọzọ", video: "Lee vidiyo ahụ", slides: "Laghachi na foto ndị ahụ" },
+  am: { slide: "ስላይድ", back: "ተመለስ", next: "ቀጣይ", video: "ቪዲዮውን ይመልከቱ", slides: "ወደ ስላይዶቹ ተመለስ" }
+});
+function kyroDrawLessonMedia(screen, before, tutor) {
+  try {
+    const media = tutor && tutor.course && tutor.course.media;
+    if (!screen || !media || !media.video) return false;
+    const words = KYRO_LESSON_MEDIA_WORDS[tutor.course.lang] || KYRO_LESSON_MEDIA_WORDS.en;
+    const slides = (Array.isArray(media.slides) ? media.slides : []).filter(item => item && kyroTutorSafeUrl(item.url));
+    const embedUrl = /^https:\/\/iframe\.videodelivery\.net\/[a-f0-9]{32}$/.test(String(media.video.embedUrl || "")) ? media.video.embedUrl : "";
+    const box = kyroMake("div", { "data-kyro-lesson-media": "true", dir: tutor.course.lang === "ar" ? "rtl" : "ltr", style: "display:flex;flex-direction:column;gap:10px;width:100%;max-width:34em;position:relative;z-index:1" });
+    const stage = kyroMake("div", { style: "width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#0f172a" });
+    const controls = kyroMake("div", { style: "display:flex;gap:10px;flex-wrap:wrap;align-items:center" });
+    const big = KYRO_BUTTON_STYLE.replace("#06a77d", "#1e5f8a");
+    let at = Math.min(Math.max((Number(media.slide) || 1) - 1, 0), Math.max(slides.length - 1, 0));
+    let showingVideo = !slides.length;
+    const count = kyroMake("span", { style: "color:#cbd5e1;font-size:1.05rem;font-weight:600" });
+    const back = kyroMake("button", { type: "button", "data-kyro-slide-back": "true", style: big }, words.back);
+    const next = kyroMake("button", { type: "button", "data-kyro-slide-next": "true", style: big }, words.next);
+    const swap = kyroMake("button", { type: "button", "data-kyro-lesson-video": "true", style: KYRO_BUTTON_STYLE }, words.video);
+    const draw = () => {
+      stage.textContent = "";
+      if (showingVideo && embedUrl) {
+        stage.append(kyroMake("iframe", { src: embedUrl, title: tutor.course.name || words.video, loading: "lazy", allowfullscreen: "true", allow: "encrypted-media; picture-in-picture; fullscreen", style: "width:100%;height:100%;border:0" }));
+      } else if (slides.length) {
+        const slide = slides[at];
+        stage.append(kyroMake("img", { src: slide.url, alt: `${words.slide} ${at + 1} / ${slides.length}`, referrerpolicy: "no-referrer", style: "display:block;width:100%;height:100%;object-fit:contain" }));
+      }
+      count.textContent = slides.length && !showingVideo ? `${words.slide} ${at + 1} / ${slides.length}` : "";
+      back.hidden = showingVideo || at <= 0; next.hidden = showingVideo || at >= slides.length - 1;
+      swap.textContent = showingVideo ? words.slides : words.video;
+      swap.hidden = !embedUrl || (showingVideo && !slides.length);
+    };
+    back.addEventListener("click", () => { if (at > 0) { at -= 1; draw(); } });
+    next.addEventListener("click", () => { if (at < slides.length - 1) { at += 1; draw(); } });
+    swap.addEventListener("click", () => { showingVideo = !showingVideo; draw(); });
+    controls.append(back, count, next, swap);
+    box.append(stage, controls);
+    draw();
+    if (before && before.parentNode === screen) screen.insertBefore(box, before); else screen.append(box);
+    return true;
+  } catch { return false; }
+}
+// The final test (nexus/knowledge/koachlearn-final-test.js): each answer is a big numbered button, the same as saying its number; while missed questions are gone over, a big "Next";
+// and when the certificate is given, a button that opens it. The page is never told which answer is right.
+function kyroDrawTestButtons(screen, before, tutor) {
+  try {
+    const course = tutor && tutor.course;
+    if (!screen || !course) return false;
+    const words = KYRO_LESSON_MEDIA_WORDS[course.lang] || KYRO_LESSON_MEDIA_WORDS.en;
+    const box = kyroMake("div", { "data-kyro-test": "true", dir: course.lang === "ar" ? "rtl" : "ltr", style: "display:flex;flex-direction:column;gap:10px;width:100%;max-width:34em;position:relative;z-index:1" });
+    const send = said => { void handleNexusUnifiedBrainRuntimeCommand(said, { source: "typed", kyroDirect: true }); };
+    const test = course.test;
+    if (test && Array.isArray(test.options)) {
+      test.options.forEach((option, n) => {
+        const button = kyroMake("button", { type: "button", "data-kyro-test-answer": String(n + 1), style: `${KYRO_BUTTON_STYLE.replace("#06a77d", "#1e3a5f")};white-space:normal;text-align:start;font-size:1.15rem;padding:14px 18px` }, `${n + 1}. ${String(option)}`);
+        button.addEventListener("click", () => { box.querySelectorAll("button").forEach(other => { other.disabled = true; }); send(String(n + 1)); });
+        box.append(button);
+      });
+    } else if (course.review) {
+      const next = kyroMake("button", { type: "button", "data-kyro-test-next": "true", style: KYRO_BUTTON_STYLE }, words.next);
+      next.addEventListener("click", () => send(words.next));
+      box.append(next);
+    } else if (course.certificate && kyroTutorSafeUrl(course.certificate.url)) {
+      box.append(kyroMake("a", { href: course.certificate.url, target: "_blank", rel: "noopener", "data-kyro-certificate": "true", style: `${KYRO_BUTTON_STYLE};text-decoration:none;text-align:center` }, `${course.certificate.number}`));
+    }
+    if (!box.childNodes.length) return false;
+    if (before && before.parentNode === screen) screen.insertBefore(box, before); else screen.append(box);
+    return true;
+  } catch { return false; }
+}
 function kyroAddTutorBox(tutor = null, cachedMedia = null) {
   try {
     const screen = document.querySelector("[data-kyro-result]");
@@ -57180,7 +57269,8 @@ function kyroAddTutorBox(tutor = null, cachedMedia = null) {
     row.append(send, stop);
     // with a subject, two more buttons: the same as saying "show me a picture" or "show me a video" (the lesson comes back when the picture or video is closed)
     const subject = String((tutor && tutor.subject) || "").trim();
-    if (subject) {
+    // (not in a Koach Learn lesson that has its own video and slides: those are the lesson's pictures, and a web search beside them only confuses)
+    if (subject && !(tutor && tutor.course && tutor.course.media)) {
       const demo = (label, command) => {
         const button = kyroMake("button", { type: "button", "data-kyro-tutor-demo": "true", style: KYRO_BUTTON_STYLE.replace("#06a77d", "#1e5f8a") }, label);
         button.addEventListener("click", () => { void handleNexusUnifiedBrainRuntimeCommand(command, { source: "typed", kyroDirect: true }); });
@@ -57190,6 +57280,8 @@ function kyroAddTutorBox(tutor = null, cachedMedia = null) {
       demo(sw ? "Onyesha video" : "Show a video", `Show me videos about ${subject}`);
     }
     form.append(box, row); screen.append(form);
+    if (tutor && tutor.course && tutor.course.media) kyroDrawLessonMedia(screen, form, tutor);
+    if (tutor && tutor.course) kyroDrawTestButtons(screen, form, tutor);
     if (holder) {
       screen.insertBefore(holder, form);
       if (cachedMedia) kyroDrawTutorMedia(holder, cachedMedia, tutor);

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Koach Learn certificate</title>
+<!-- A Kyro certificate for a Koach Learn course, checked by its number: /certificate.html#<number>. It asks /api/nexus/runtime/koachlearn/certificate/<number> (no sign-in) and shows
+     only what the certificate says: the name on it, the course, the score and the date. Big and plain, so it reads well on a phone, and prints on one page. -->
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; font-family: system-ui, "Segoe UI", "Noto Sans", "Noto Sans Ethiopic", "Noto Sans Arabic", Arial, sans-serif; background: #f4f1ea; color: #1f2937; }
+  main { max-width: 760px; margin: 24px auto; padding: 0 16px; }
+  .card { background: #fff; border: 10px solid #1e3a5f; border-radius: 18px; padding: 36px 28px; text-align: center; box-shadow: 0 6px 24px rgba(0,0,0,.08); }
+  .brand { font-weight: 800; letter-spacing: .06em; color: #c8102e; font-size: 1.1rem; }
+  h1 { font-size: 2rem; margin: 10px 0 18px; color: #1e3a5f; }
+  .name { font-size: 2.2rem; font-weight: 700; margin: 12px 0; overflow-wrap: anywhere; }
+  .course { font-size: 1.4rem; font-weight: 600; margin: 10px 0 22px; overflow-wrap: anywhere; }
+  .facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 28px; font-size: 1.05rem; color: #374151; }
+  .facts b { display: block; font-size: .85rem; color: #6b7280; font-weight: 600; }
+  .issuer { margin-top: 24px; color: #6b7280; }
+  .tools { text-align: center; margin: 18px 0; }
+  button, input { font: inherit; font-size: 1.1rem; }
+  button { padding: 12px 22px; border: 0; border-radius: 12px; background: #06a77d; color: #fff; font-weight: 600; cursor: pointer; }
+  form { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 20px 0; }
+  input { padding: 12px; border: 2px solid #94a3b8; border-radius: 12px; text-transform: uppercase; width: 12em; }
+  .missing { text-align: center; font-size: 1.2rem; margin: 30px 0; }
+  @media print { body { background: #fff; } .tools, form { display: none; } main { margin: 0; } .card { box-shadow: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div id="view"></div>
+  <form id="ask"><input id="number" maxlength="8" autocomplete="off" aria-label="Certificate number"><button type="submit" id="check">Check</button></form>
+</main>
+<script>
+(function () {
+  "use strict";
+  var WORDS = {
+    en: { title: "Certificate of completion", certifies: "This certifies that", passed: "has passed the final test of", score: "Score", date: "Date", number: "Certificate number", issuer: "Issued by Koach Learn, with Kyro", print: "Print", check: "Check", missing: "No certificate has that number. Check the number and try again.", ask: "Type the certificate number", error: "Certificates cannot be checked right now. Please try again later." },
+    es: { title: "Certificado de finalización", certifies: "Se certifica que", passed: "aprobó el examen final de", score: "Puntuación", date: "Fecha", number: "Número de certificado", issuer: "Emitido por Koach Learn, con Kyro", print: "Imprimir", check: "Comprobar", missing: "Ningún certificado tiene ese número. Revisa el número e inténtalo de nuevo.", ask: "Escribe el número del certificado", error: "Ahora no se pueden comprobar certificados. Inténtalo más tarde." },
+    fr: { title: "Certificat de réussite", certifies: "Ce certificat atteste que", passed: "a réussi le test final de", score: "Score", date: "Date", number: "Numéro du certificat", issuer: "Délivré par Koach Learn, avec Kyro", print: "Imprimer", check: "Vérifier", missing: "Aucun certificat ne porte ce numéro. Vérifiez le numéro et réessayez.", ask: "Tapez le numéro du certificat", error: "Les certificats ne peuvent pas être vérifiés pour le moment. Réessayez plus tard." },
+    pt: { title: "Certificado de conclusão", certifies: "Certificamos que", passed: "passou no teste final de", score: "Pontuação", date: "Data", number: "Número do certificado", issuer: "Emitido pela Koach Learn, com o Kyro", print: "Imprimir", check: "Conferir", missing: "Nenhum certificado tem esse número. Confira o número e tente de novo.", ask: "Digite o número do certificado", error: "Não é possível conferir certificados agora. Tente mais tarde." },
+    sw: { title: "Cheti cha kuhitimu", certifies: "Hiki ni cheti kwamba", passed: "amefaulu mtihani wa mwisho wa", score: "Alama", date: "Tarehe", number: "Namba ya cheti", issuer: "Kimetolewa na Koach Learn, pamoja na Kyro", print: "Chapisha", check: "Hakiki", missing: "Hakuna cheti chenye namba hiyo. Angalia namba na ujaribu tena.", ask: "Andika namba ya cheti", error: "Vyeti haviwezi kuhakikiwa sasa hivi. Tafadhali jaribu tena baadaye." },
+    ar: { title: "شهادة إتمام", certifies: "تشهد هذه الشهادة بأن", passed: "قد نجح في الاختبار النهائي لدورة", score: "النتيجة", date: "التاريخ", number: "رقم الشهادة", issuer: "صادرة عن Koach Learn، مع Kyro", print: "طباعة", check: "تحقق", missing: "لا توجد شهادة بهذا الرقم. تحقق من الرقم وحاول مرة أخرى.", ask: "اكتب رقم الشهادة", error: "لا يمكن التحقق من الشهادات الآن. حاول لاحقًا." },
+    ha: { title: "Takardar shaidar kammalawa", certifies: "Wannan takarda ta tabbatar da cewa", passed: "ya ci jarabawar ƙarshe ta", score: "Maki", date: "Kwanan wata", number: "Lambar takardar shaida", issuer: "Koach Learn ce ta bayar, tare da Kyro", print: "Buga", check: "Duba", missing: "Babu takardar shaida mai wannan lambar. Ku duba lambar ku sake gwadawa.", ask: "Rubuta lambar takardar shaidar", error: "Ba za a iya duba takardun shaida yanzu ba. Ku sake gwadawa nan gaba." },
+    yo: { title: "Ìwé ẹ̀rí ìparí ẹ̀kọ́", certifies: "Ìwé yìí jẹ́rìí pé", passed: "ti yege nínú ìdánwò ìkẹyìn ti", score: "Máàkì", date: "Ọjọ́", number: "Nọ́mbà ìwé ẹ̀rí", issuer: "Koach Learn ló fún un, pẹ̀lú Kyro", print: "Tẹ̀ ẹ́ jáde", check: "Ṣàyẹ̀wò", missing: "Kò sí ìwé ẹ̀rí tó ní nọ́mbà yẹn. Yẹ nọ́mbà náà wò kí o tún gbìyànjú.", ask: "Kọ nọ́mbà ìwé ẹ̀rí náà", error: "A kò lè ṣàyẹ̀wò ìwé ẹ̀rí báyìí. Jọ̀wọ́ tún gbìyànjú lẹ́yìn náà." },
+    ig: { title: "Asambodo mmecha ọmụmụ", certifies: "Asambodo a na-egosi na", passed: "agafeela ule ikpeazụ nke", score: "Akara", date: "Ụbọchị", number: "Nọmba asambodo", issuer: "Koach Learn nyere ya, ya na Kyro", print: "Bipụta", check: "Lelee", missing: "Enweghị asambodo nwere nọmba ahụ. Lelee nọmba ahụ ma nwalee ọzọ.", ask: "Dee nọmba asambodo ahụ", error: "Enweghị ike ilele asambodo ugbu a. Biko nwalee ọzọ ma emechaa." },
+    am: { title: "የማጠናቀቂያ ሰርተፊኬት", certifies: "ይህ ሰርተፊኬት የሚያረጋግጠው", passed: "የሚከተለውን ኮርስ የመጨረሻ ፈተና ማለፉን/ማለፏን ነው፦", score: "ውጤት", date: "ቀን", number: "የሰርተፊኬት ቁጥር", issuer: "በKoach Learn የተሰጠ፣ ከKyro ጋር", print: "አትም", check: "አረጋግጥ", missing: "ይህ ቁጥር ያለው ሰርተፊኬት የለም። ቁጥሩን አረጋግጠው እንደገና ይሞክሩ።", ask: "የሰርተፊኬቱን ቁጥር ይጻፉ", error: "አሁን ሰርተፊኬቶችን ማረጋገጥ አይቻልም። እባክዎ ቆይተው ይሞክሩ።" }
+  };
+  var view = document.getElementById("view"), form = document.getElementById("ask"), input = document.getElementById("number"), check = document.getElementById("check");
+  function words(lang) { return WORDS[lang] || WORDS.en; }
+  function el(tag, cls, text) { var node = document.createElement(tag); if (cls) node.className = cls; if (text !== undefined) node.textContent = text; return node; }
+  function browserLang() { var code = String((navigator.language || "en")).slice(0, 2).toLowerCase(); return WORDS[code] ? code : "en"; }
+  function show(c) {
+    var w = words(c.lang); view.textContent = "";
+    document.documentElement.lang = c.lang || "en"; document.documentElement.dir = c.lang === "ar" ? "rtl" : "ltr";
+    var card = el("div", "card");
+    card.appendChild(el("div", "brand", "KOACH LEARN"));
+    card.appendChild(el("h1", "", w.title));
+    card.appendChild(el("div", "", w.certifies));
+    card.appendChild(el("div", "name", c.name));
+    card.appendChild(el("div", "", w.passed));
+    card.appendChild(el("div", "course", c.course));
+    var facts = el("div", "facts"), when = "";
+    try { when = new Intl.DateTimeFormat(c.lang || "en", { year: "numeric", month: "long", day: "numeric" }).format(new Date(c.issuedAt)); } catch (e) { when = String(c.issuedAt || "").slice(0, 10); }
+    [[w.score, c.right + " / " + c.total], [w.date, when], [w.number, c.number]].forEach(function (pair) { var f = el("div"); f.appendChild(el("b", "", pair[0])); f.appendChild(document.createTextNode(pair[1])); facts.appendChild(f); });
+    card.appendChild(facts);
+    card.appendChild(el("div", "issuer", w.issuer));
+    view.appendChild(card);
+    var tools = el("div", "tools"), print = el("button", "", w.print); print.type = "button"; print.addEventListener("click", function () { window.print(); }); tools.appendChild(print); view.appendChild(tools);
+    document.title = w.title + " - " + c.name;
+  }
+  function message(text) { view.textContent = ""; view.appendChild(el("p", "missing", text)); }
+  function load(number) {
+    var n = String(number || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    var w = words(browserLang()); input.placeholder = w.ask; check.textContent = w.check;
+    if (n.length !== 8) { view.textContent = ""; return; }
+    input.value = n;
+    fetch("/api/nexus/runtime/koachlearn/certificate/" + n, { headers: { accept: "application/json" } }).then(function (r) { return r.json().then(function (b) { return { status: r.status, body: b }; }); })
+      .then(function (r) { if (r.body && r.body.ok && r.body.certificate) show(r.body.certificate); else message(r.status === 404 ? w.missing : w.error); })
+      .catch(function () { message(w.error); });
+  }
+  form.addEventListener("submit", function (e) { e.preventDefault(); location.hash = input.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); });
+  window.addEventListener("hashchange", function () { load(location.hash.slice(1)); });
+  load(location.hash.slice(1));
+})();
+</script>
+</body>
+</html>

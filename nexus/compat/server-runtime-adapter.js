@@ -572,6 +572,16 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
       } catch (error) { send(res, error.status || 400, { code: error.code || "course_webhook_invalid", error: error.status ? error.message : "Invalid webhook." }); }
       return true;
     }
+    // A Kyro certificate, checked by its number (public, no sign-in: public/certificate.html asks this). Only what the certificate itself says: the name on it, the course, the score and the date.
+    const certificateAsk = /^\/api\/nexus\/runtime\/koachlearn\/certificate\/([A-Za-z0-9]{8})$/.exec(url.pathname);
+    if (certificateAsk && req.method === "GET") {
+      try {
+        const active = await runtime(); await active.ready;
+        const found = await require("../knowledge/koachlearn-certificate.js").findCertificate(active.records, {}, certificateAsk[1]);
+        send(res, found ? 200 : 404, found ? { ok: true, certificate: found } : { ok: false, code: "certificate_not_found", error: "No certificate has that number." });
+      } catch { send(res, 503, { ok: false, code: "certificate_unavailable", error: "Certificates cannot be checked right now." }); }
+      return true;
+    }
     if (url.pathname === "/api/nexus/runtime/business/webhooks/stripe" && req.method === "POST") {
       if (env.NEXUS_REAL_PROVIDER_EXECUTION_ENABLED !== "true" || env.NEXUS_BUSINESS_BILLING_ENABLED !== "true" || !env.STRIPE_WEBHOOK_SECRET) {
         send(res, 503, { code: "business_provider_unavailable", error: "Business billing webhooks are disabled or unconfigured." }); return true;

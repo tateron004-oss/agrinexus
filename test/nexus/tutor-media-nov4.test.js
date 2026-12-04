@@ -138,7 +138,7 @@ test("only https addresses are used, up to three pictures and one video, whateve
 test("the lesson card shows the step, holds a media area above the answer box (not in low-bandwidth mode), fills it when the search comes back, and drops what arrives after the learner moved on", () => {
   assert.match(app, /const stepNumber = Number\(tutor && tutor\.step\) \|\| 0;\s+if \(stepNumber >= 1 && !screen\.querySelector\("\[data-kyro-tutor-step\]"\)\) \{[\s\S]*?sw \? `Hatua ya \$\{stepNumber\}` : `Step \$\{stepNumber\}`/);
   assert.match(app, /const holder = tutor && tutor\.media && !nexusLowBandwidthMode\s+\? kyroMake\("div", \{ "data-kyro-tutor-media": "true"/);
-  assert.match(app, /form\.append\(box, row\); screen\.append\(form\);\s+if \(holder\) \{\s+screen\.insertBefore\(holder, form\);\s+if \(cachedMedia\) kyroDrawTutorMedia\(holder, cachedMedia, tutor\);\s+else void kyroLoadTutorMedia\(holder, tutor\);\s+\}/);
+  assert.match(app, /form\.append\(box, row\); screen\.append\(form\);\s+if \(tutor && tutor\.course && tutor\.course\.media\) kyroDrawLessonMedia\(screen, form, tutor\);\s+if \(tutor && tutor\.course\) kyroDrawTestButtons\(screen, form, tutor\);\s+if \(holder\) \{\s+screen\.insertBefore\(holder, form\);\s+if \(cachedMedia\) kyroDrawTutorMedia\(holder, cachedMedia, tutor\);\s+else void kyroLoadTutorMedia\(holder, tutor\);\s+\}/);
   const loader = app.slice(app.indexOf("async function kyroLoadTutorMedia(holder, tutor) {"), app.indexOf("async function kyroLoadTutorMedia(holder, tutor) {") + 1800);
   assert.match(loader, /const stillHere = \(\) => holder\.isConnected && kyroTutorOpen\(\) && Boolean\(kyroTutorLast && kyroTutorLast\.tutor && kyroTutorLast\.tutor\.step === step\);/);
   assert.match(loader, /kyroSilentTurn\(`Show me pictures of \$\{media\.picture\}`\)[\s\S]*?if \(!stillHere\(\)\) return;[\s\S]*?kyroSilentTurn\(`Show me videos about \$\{media\.video\}`\)[\s\S]*?if \(!stillHere\(\)\) return;/);
@@ -154,7 +154,7 @@ test("the lesson card shows the step, holds a media area above the answer box (n
 });
 
 test("the lesson that comes back after a picture or video is closed uses the media already fetched, and the on-demand buttons and 'show me a picture' stay", () => {
-  assert.match(app, /kyroTutorLast = \{ response: String\(message \|\| ""\), tutor: \{ active: true, subject: String\(tutor\.subject \|\| ""\), step: Number\(tutor\.step\) \|\| 0, media: tutor\.media \|\| null \}, items: null \};/);
+  assert.match(app, /kyroTutorLast = \{ response: String\(message \|\| ""\), tutor: \{ active: true, subject: String\(tutor\.subject \|\| ""\), step: Number\(tutor\.step\) \|\| 0, media: tutor\.media \|\| null, course: tutor\.course \|\| null \}, items: null \};/);
   assert.match(app, /if \(shown\) kyroAddTutorBox\(kyroTutorLast\.tutor, kyroTutorLast\.items \|\| null\);/);
   assert.match(app, /demo\(sw \? "Onyesha picha" : "Show a picture", `Show me pictures of \$\{subject\}`\);\s+demo\(sw \? "Onyesha video" : "Show a video", `Show me videos about \$\{subject\}`\);/);
   assert.match(app, /const tutorDemo = kyroTutorDemoCommand\(said\);/);

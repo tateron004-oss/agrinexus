@@ -213,5 +213,23 @@
     return /\b(?:(?:show|read|give) (?:me )?(?:the )?(?:learner|learners'?|wording|koach learn) reports?|pass rates? (?:by|per|for each) language|(?:quiz|quick.check|learners?'?) pass rates?|koach learn report|how are (?:the )?learners doing)\b/.test(folded);
   }
 
-  return Object.freeze({ studyRequest, recordRequest, purchaseRequest, lessonHelpRequest, signupRequest, insightsRequest });
+  // The course's FINAL TEST with Kyro (nexus/knowledge/koachlearn-final-test.js): "start the final test", "take the final quiz", "I want to try the test again", "anza mtihani wa mwisho",
+  // "fara jarabawar ƙarshe", "የመጨረሻውን ፈተና ጀምር". The words are written folded, as fold() leaves them (Arabic ي for ئ, ا for أ). -> boolean
+  const FINAL_TEST = /\b(?:final (?:test|quiz|exam)|(?:re ?take|redo|try) (?:the |my )?(?:test|quiz|exam)(?: again)?|(?:test|quiz|exam) again|examen final|prueba final|test final|quiz final|teste final|prova final|exame final|mtihani wa mwisho|jaribio la mwisho|jarabawar karshe|jarrabawar karshe|idanwo ikeyin|ule ikpeazu|ule ikpe azu)\b|(?:الاختبار|الامتحان) النهايي|የመጨረሻ(?:ውን|ው)? ፈተና/;
+  function finalTestRequest(text) {
+    const said = String(text || "").trim();
+    if (!said || said.length > 160) return false;
+    return FINAL_TEST.test(fold(said));
+  }
+
+  // "How do I take a course?", "how does Koach Learn work?", "¿cómo hago un curso?", "nitasomaje kozi?", "ኮርስ እንዴት እማራለሁ?": the whole way through a course with Kyro
+  // (nexus/knowledge/koachlearn-how-to.js). A course, class or lesson word is needed, or Koach Learn / Kyro named: "how do I take my medicine" is not this. -> boolean
+  const HOW_TO = /\b(?:how (?:do|can|should|would) (?:i|we|you|someone|people) (?:take|start|do|use|study|follow|begin|learn with) (?:a |an |the |my |this |one )?(?:koach learn )?(?:course|class|lesson)s?\b|how (?:does|do) (?:koach learn|kyro|this|the courses?|a course) work\b|how (?:to|do i|can i|should i|do we|can we) use (?:koach learn|kyro)\b|como (?:hago|tomo|empiezo|estudio|sigo|hacer|tomar|estudiar) (?:un |el |los |mi )?curso|como funciona (?:koach learn|kyro|el curso)|comment (?:suivre|faire|prendre|commencer|etudier) (?:un |le |mon )?cours|comment (?:ca|marche|fonctionne) (?:koach learn|kyro)|como (?:faco|fazer|comeco|estudo|sigo) (?:um |o |meu )?curso|(?:nitasomaje|ninasomaje|nisomeje|nitafanyaje) kozi|jinsi ya (?:kusoma|kufanya|kuanza) kozi|yaya (?:zan|ake|zan iya) (?:karanta|yi|fara|koyi) (?:kwas|darasi)|bawo ni mo se (?:le )?(?:ko|kekoo|bere) (?:eko|ekoo)|kedu ka m ga.?esi (?:muo|mu|malite) (?:omumu ihe|nkuzi))|كيف (?:ادرس|اخذ|ابدا|اتعلم) (?:دوره|الدوره|درس)|ኮርስ እንዴት (?:እወስዳለሁ|እማራለሁ|እጀምራለሁ)/;
+  function howToRequest(text) {
+    const said = String(text || "").trim();
+    if (!said || said.length > 160) return false;
+    return HOW_TO.test(fold(said).replace(/\b[kc]oa?t?ch[ -]?learn(?:ing)?\b/g, "koach learn"));
+  }
+
+  return Object.freeze({ studyRequest, recordRequest, purchaseRequest, lessonHelpRequest, signupRequest, insightsRequest, finalTestRequest, howToRequest });
 });

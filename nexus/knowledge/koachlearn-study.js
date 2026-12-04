@@ -50,7 +50,8 @@ function createStudyPacks({ fetchImpl = (...args) => fetch(...args), dir = proce
 function lessonsOf(pack) {
   const out = [];
   for (const chapter of (pack && pack.chapters) || []) for (const lesson of chapter.lessons || []) {
-    if (lesson && lesson.text) out.push({ chapter: String(chapter.name || ""), title: String(lesson.title || ""), text: String(lesson.text), check: Array.isArray(lesson.check) ? lesson.check : [] });
+    if (lesson && lesson.text) out.push({ chapter: String(chapter.name || ""), title: String(lesson.title || ""), text: String(lesson.text), check: Array.isArray(lesson.check) ? lesson.check : [],
+      slides: Array.isArray(lesson.slides) ? lesson.slides : null });
   }
   return out;
 }
@@ -142,7 +143,10 @@ async function readProgress(records, { tenantId, userId }) {
 async function saveProgress(records, { tenantId, userId }, entry, previous = null) {
   if (!records?.upsertSingleton || !tenantId || !userId || !entry?.slug) return false;
   const courses = { ...((previous && previous.courses) || {}) };
-  courses[entry.slug] = { lang: entry.lang, name: entry.name, courseId: entry.courseId || null, lesson: entry.lesson, total: entry.total, done: Boolean(entry.done), at: new Date().toISOString() };
+  const before = courses[entry.slug] || {};
+  // (the final test's record, attempts, best score and certificate, is kept when a lesson is saved again)
+  const final = entry.final || before.final;
+  courses[entry.slug] = { lang: entry.lang, name: entry.name, courseId: entry.courseId || null, lesson: entry.lesson, total: entry.total, done: Boolean(entry.done), at: new Date().toISOString(), ...(final ? { final } : {}) };
   const data = { current: entry.slug, courses };
   await records.upsertSingleton({ tenantId, ownerId: userId, workspaceId: PROGRESS.workspace(userId), recordType: PROGRESS.recordType, classification: "standard",
     data, provenance: { source: "kyro-course-tutor" }, actorId: userId }).catch(() => null);
