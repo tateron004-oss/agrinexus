@@ -597,6 +597,14 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
       const body = ["POST", "PUT", "PATCH"].includes(req.method) ? await readJson(req) : {};
       const request = { context, body, channel: body.channel || "api", locale: body.locale || user.language || "en", params: {},
         query: Object.fromEntries(url.searchParams.entries()) };
+      // The learning dashboard: a learner's own progress and study time, and learning groups for organizations (nexus/knowledge/koachlearn-dashboard.js).
+      const learning = url.pathname.startsWith("/api/nexus/runtime/koachlearn/") ? await require("../knowledge/koachlearn-dashboard.js").handleDashboard({ records: active.records, method: req.method,
+        pathname: url.pathname, query: request.query, body, context, name: String(user.name || user.displayName || "") }) : null;
+      if (learning) {
+        if (learning.csv) send(res, learning.status, learning.csv, { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="${learning.filename}"`, "cache-control": "no-store" });
+        else send(res, learning.status, learning.json, { "cache-control": "no-store" });
+        return true;
+      }
       let result = null;
       if (url.pathname.startsWith("/api/nexus/runtime/business/")) {
         // Found live (business/marketplace audit): nexus/business's own authorize() only checks
@@ -1284,7 +1292,7 @@ function requestContext(req, user, isRestrictedFrom = () => false) {
   // handling), but this context -- the one built for every real live user request -- did not. Harmless
   // today (authoritativeRuntimeUser() only ever grants an explicit permission list, never "*"), but kept
   // consistent so a future admin/superuser permission model doesn't silently fail under this context.
-  return Object.freeze({ requestId, correlationId: requestId, tenantId: String(user.tenantId || user.organizationId || "tenant_default"), userId: String(user.id), country: String(user.country || ""), email: String(user.email || ""), ...(userClockZone(user) ? { timeZone: userClockZone(user) } : {}), roles: [...roles], permissions: [...permissions], hasRole: role => roles.has(role), can: permission => permissions.has("*") || permissions.has(permission), isRestrictedFrom: restriction => isRestrictedFrom(user, restriction) });
+  return Object.freeze({ requestId, correlationId: requestId, tenantId: String(user.tenantId || user.organizationId || "tenant_default"), userId: String(user.id), name: String(user.name || user.displayName || "").slice(0, 80), country: String(user.country || ""), email: String(user.email || ""), ...(userClockZone(user) ? { timeZone: userClockZone(user) } : {}), roles: [...roles], permissions: [...permissions], hasRole: role => roles.has(role), can: permission => permissions.has("*") || permissions.has(permission), isRestrictedFrom: restriction => isRestrictedFrom(user, restriction) });
 }
 
 function acceptanceContext(principal, values = {}) {

@@ -149,8 +149,8 @@ test("through the planner: pick a course from the list, learn it lesson by lesso
   assert.deepEqual(first.sources.map(source => source.url), [`${kl.CATALOG}/#lang=en&c=101`], "the course's own page");
   assert.match(asked[0].goal, /^Course: Farm Records\. Lesson 1 of 4: Lesson 1: Keeping records/);
   assert.match(asked[0].instructions, /in English only/);
-  assert.deepEqual(saved.at(-1).data.courses["agri-farm-records"].lesson, 0, "where the learner is, saved");
-  assert.equal(saved.at(-1).classification, "standard");
+  assert.deepEqual(saved.filter(row => row.record_type === "koachlearn-study-progress").at(-1).data.courses["agri-farm-records"].lesson, 0, "where the learner is, saved");
+  assert.equal(saved.filter(row => row.record_type === "koachlearn-study-progress").at(-1).classification, "standard");
 
   const answer = await ask("We write money in and money out");
   assert.match(asked[1].goal, /Lesson 1 of 4/);
@@ -163,7 +163,7 @@ test("through the planner: pick a course from the list, learn it lesson by lesso
   assert.match(asked[3].goal, /^Course: Farm Records\. Lesson 2 of 4: Lesson 2: Gross margin/, "the next lesson is started in the same turn");
   assert.doesNotMatch(moved.response, /LESSON:/, "the marker is never shown or spoken");
   assert.equal(moved.tutor.course.lesson, 2);
-  assert.equal(saved.at(-1).data.courses["agri-farm-records"].lesson, 1);
+  assert.equal(saved.filter(row => row.record_type === "koachlearn-study-progress").at(-1).data.courses["agri-farm-records"].lesson, 1);
 
   const jump = await ask("lesson 4");
   assert.equal(jump.tutor.course.lesson, 4);
@@ -179,7 +179,7 @@ test("through the planner: pick a course from the list, learn it lesson by lesso
   const done = await ask("next lesson");
   assert.match(done.response, /^You have finished every lesson of Farm Records\. Well done! Take the course's final quiz on Koach Learn for your certificate\.$/);
   assert.equal(done.tutor.active, false);
-  assert.equal(saved.at(-1).data.courses["agri-farm-records"].done, true);
+  assert.equal(saved.filter(row => row.record_type === "koachlearn-study-progress").at(-1).data.courses["agri-farm-records"].done, true);
 });
 
 test("by name, in the learner's language; a pick from a list in another language; the catalogue's link; and what is asked when nothing is named", async () => {
