@@ -267,7 +267,7 @@ test("spoken lessons count voice minutes, and Kyro keeps talking when they are u
 
   const g = setup({ guest: true });
   assert.match((await g.ask("Buy one course")).response, /^Please sign in or create an account to buy courses/);
-  assert.match((await g.ask("Study course agri-farm-records en")).response, /sign in or create an account/);
+  assert.match((await g.ask("Study course agri-farm-records en")).response, /sign in or create your free account first/, "(since 4 Dec 2026: no lesson without an account)");
 });
 
 test("switches: courses are free to study until KOACHLEARN_COURSES_PAID=1; the free first lesson stops at its end; no payments set up means no payment page", async () => {

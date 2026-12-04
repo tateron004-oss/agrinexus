@@ -76,7 +76,7 @@ test("a certificate: a number of 8 clear letters and digits, kept with the learn
 });
 
 // ---- through the planner: a learner who does not pass, goes over what was missed, tries again, passes, and gets a certificate ----
-function setup() {
+function setup({ context = {} } = {}) {
   const asked = [];
   const model = { plan: async () => { throw new Error("the planning model must not be asked"); }, respond: async request => { asked.push(request); return `Because the lesson says so (${asked.length}).`; } };
   const rows = [];
@@ -89,7 +89,7 @@ function setup() {
   const materials = { forCourse: async ({ categoryId, courseId }) => (categoryId === 46 && courseId === 101 ? { lessons: [], finalQuiz: QUIZ, checks: [] } : null) };
   const planner = new OpenEndedPlanner({ model, tools: { list: async () => [] }, applications: { list: () => [] }, memory: Object.assign(fakeMemory(), { search: async () => [] }),
     koachLearn: catalog, studyPacks: { load: async () => pack }, courseMaterials: materials, automationRecords: records, tutorSessions: require("../../nexus/tutor/tutor.js").createTutorSessions() });
-  const ask = text => planner.plan({ command: { text, tenantId: "t1", actorId: "u1", locale: "en" }, context: { timeZone: "Africa/Lagos" } });
+  const ask = text => planner.plan({ command: { text, tenantId: "t1", actorId: "u1", locale: "en" }, context: { timeZone: "Africa/Lagos", ...context } });
   return { ask, asked, rows };
 }
 
@@ -157,4 +157,29 @@ test("during the final test the page shows only the answers: no web picture or v
   const planner = fs.readFileSync(path.join(root, "nexus", "brain", "planner.js"), "utf8");
   assert.ok(planner.includes("total: course.total, finalTest: true, ...extra })"), "every final-test turn is marked for the page");
   assert.ok(app.includes("if (subject && !(tutor && tutor.course && (tutor.course.media || tutor.course.finalTest))) {"));
+});
+
+test("no lesson or final test without signing up, unless an admin (owner, 4 Dec 2026): a guest is asked to sign in or make a free account, and nothing is saved", async () => {
+  const saved = { workspaceId: "koachlearn-study:u1", recordType: "koachlearn-study-progress", ownerId: "u1", data: { current: "agri-farm-records", courses: { "agri-farm-records": { lang: "en", name: "Farm Records", courseId: 101, lesson: 1, total: 2, done: true } } } };
+  const guest = setup({ context: { permissions: ["tasks:create", "guest:restricted"], roles: ["standard-user"] } });
+  guest.rows.push(saved);
+  const before = guest.rows.length;
+  for (const say of ["Continue my course", "Start the final test", "Lesson 2"]) {
+    const reply = await guest.ask(say);
+    assert.equal(reply.response, kls.studyText("en", "signUp"), say);
+    assert.equal(reply.tutor, undefined, `${say}: no lesson or test is opened`);
+  }
+  assert.ok((await guest.ask("How do I take a course?")).response.endsWith(`\n\n${kls.studyText("en", "signUp")}`), "a guest asking how is told up front that lessons need an account");
+  assert.equal(guest.rows.length, before, "nothing is saved for a guest");
+  assert.equal(guest.asked.length, 0, "the tutor model is never asked for a guest");
+  // an admin is never held back
+  const admin = setup({ context: { permissions: ["guest:restricted"], roles: ["admin"] } });
+  admin.rows.push(saved);
+  assert.match((await admin.ask("Start the final test")).response, /^The final test for Farm Records/);
+  // a signed-in learner goes straight in
+  const member = setup({ context: { permissions: ["tasks:create"], roles: ["standard-user"] } });
+  member.rows.push(saved);
+  assert.match((await member.ask("Start the final test")).response, /^The final test for Farm Records/);
+  // the sign-up sentence is in all 10 languages, each in its own words
+  for (const [lang, words] of Object.entries(kls.TEXT)) assert.ok(words.signUp && (lang === "en" || words.signUp !== kls.TEXT.en.signUp), lang);
 });
