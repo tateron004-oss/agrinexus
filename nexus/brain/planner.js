@@ -76,6 +76,9 @@ const coursePlans = require("../billing/course-plans.js");
 const koachLearnRecord = require("../knowledge/koachlearn-sync.js");
 const { wordsLanguage: koachLearnWordsLanguage } = require("../../public/kyro-koachlearn-courses.js");
 const koachLearnStudy = require("../knowledge/koachlearn-study.js");
+const koachLearnActivity = require("../knowledge/koachlearn-activity.js");
+const koachLearnGroups = require("../knowledge/koachlearn-groups.js");
+const koachLearnDashboardVoice = require("../knowledge/koachlearn-dashboard-voice.js");
 const koachLearnMaterials = require("../knowledge/koachlearn-materials.js");
 const koachLearnFinalTest = require("../knowledge/koachlearn-final-test.js");
 const koachLearnCertificate = require("../knowledge/koachlearn-certificate.js");
@@ -154,6 +157,12 @@ class OpenEndedPlanner {
     const admin = Array.isArray(context?.roles) && context.roles.some(role => /admin/i.test(String(role)));
     return guest && !admin;
   }
+  // A lesson or final-test turn is noted for the learner's study time (knowledge/koachlearn-activity.js): never waited on, never in the way of the lesson.
+  noteLearning(command, course, kind = "lesson") {
+    const log = koachLearnActivity.activityLogFor(this.automationRecords);
+    if (!log || !command?.tenantId || !command?.actorId) return;
+    log.note({ tenantId: command.tenantId, userId: command.actorId }, { course: course && course.name, kind }).catch(() => null);
+  }
   signUpFirst(command, lang) {
     return this.studyPlan(command, koachLearnStudy.studyText(lang, "signUp"), { knowledge: "koachlearn-study:sign-up" });
   }
@@ -205,6 +214,7 @@ class OpenEndedPlanner {
       return this.studyPlan(command, tutorMode.failedLine(session.lang), { tutor: Object.freeze({ active: true, subject: study.name, kind: "course", turn: session.count, step: session.count }) });
     }
     this.tutorSessions.record(session, said, reply);
+    this.noteLearning(command, study, "lesson");
     session.course.introduced = true;
     const now = session.course;
     if (first || moved) {
@@ -272,6 +282,7 @@ class OpenEndedPlanner {
     const state = materials && materials.finalQuiz ? koachLearnFinalTest.startTest(materials.finalQuiz, { attempt }) : null;
     if (!state) return this.studyPlan(command, koachLearnFinalTest.testText(course.lang, "none", { course: course.name }), { knowledge: "koachlearn-test:none", sources: course.sources });
     course.test = state; session.turns = [];
+    this.noteLearning(command, course, "test");
     const opening = koachLearnFinalTest.testText(course.lang, attempt > 1 ? "again" : "start", { course: course.name, total: state.questions.length, attempt });
     return this.studyPlan(command, `${opening}\n\n${koachLearnFinalTest.questionText(course.lang, state)}`, { knowledge: "koachlearn-test:question", sources: course.sources,
       tutor: this.testTutor(course, { test: koachLearnFinalTest.questionForPage(state) }) });
@@ -284,6 +295,7 @@ class OpenEndedPlanner {
       course.test = null; this.tutorSessions.end(tenantId, userId);
       return this.studyPlan(command, say("paused"), { knowledge: "koachlearn-test:paused", tutor: Object.freeze({ active: false, subject: course.name, kind: "course", turn: session.count }) });
     }
+    this.noteLearning(command, course, "test");
     if (state.phase === "asking") {
       const question = koachLearnFinalTest.current(state);
       const picked = koachLearnFinalTest.answerFrom(said, question.options);
@@ -401,6 +413,74 @@ class OpenEndedPlanner {
     // (each course its own sentence: "a; b" was taken by the screen as a list with the rest of the answer inside its last item)
     const middle = finished.length ? `${heading} ${finished.map(row => `${named(row)}.`).join(" ")}` : say("none");
     return this.studyPlan(command, [...lines, middle, kyroLine, say("next")].filter(Boolean).join(" "), { knowledge: "koachlearn-record:shown" });
+  }
+  // The learning dashboard by voice (owner, 4 Dec 2026: "a completion dashboard where we could track progress and see when students logged on and how long they were on the site learning ... for orgs ... or even
+  // their own"): the learner's own study time and progress said aloud, with a button to the My learning page (public/learning.html); and learning groups: start one (its join code is said), join one (only after Kyro
+  // has said what the group's leaders will see and the learner says "I agree"), leave one, list one's groups. A guest is asked to sign in first.
+  async koachLearnDashboardTurn({ command, context, request, askText }) {
+    const tenantId = command?.tenantId; const userId = command?.actorId;
+    if (!tenantId || !userId || !this.automationRecords) return null;
+    // (the language of the words, without a join code)
+    const words = String(askText || "").split(/\s+/).filter(word => !/\d/.test(word) && !/^[A-Za-z][.,!?]?$/.test(word)).join(" ");
+    const lang = this.studyLanguage(command, { wordsLang: koachLearnDashboardVoice.langHint(askText) || koachLearnWordsLanguage(words) });
+    const say = (key, values) => koachLearnDashboardVoice.dashboardText(lang, key, values);
+    const page = [{ name: say("button"), publisher: "Koach Learn", title: say("button"), url: koachLearnDashboardVoice.dashboardUrl(process.env, lang) }];
+    const answer = (text, kind) => this.studyPlan(command, text, { knowledge: `koachlearn-dashboard:${kind}`, sources: page });
+    if (this.koachLearnGuestHeld(context)) return answer(koachLearnStudy.studyText(lang, "signUp"), "sign-up");
+    const records = this.automationRecords;
+    if (request.kind === "show") {
+      const progress = await koachLearnStudy.readProgress(records, { tenantId, userId });
+      const log = koachLearnActivity.activityLogFor(records);
+      const view = koachLearnActivity.dashboardView(progress, log ? await log.read({ tenantId, userId }) : null);
+      if (!view.minutes.total && !view.coursesStarted) return answer(`${say("nothing")} ${say("page")}`, "empty");
+      return answer(`${say("summary", { week: koachLearnDashboardVoice.minutesText(lang, view.minutes.last7), total: koachLearnDashboardVoice.minutesText(lang, view.minutes.total), started: view.coursesStarted, finished: view.lessonsFinished, certs: view.certificates })} ${say("page")}`, "shown");
+    }
+    // A group's progress, for its leaders: from each member's own records, read now (a member who has left is no longer counted)
+    if (request.kind === "report") {
+      const led = (await koachLearnGroups.groupsOf(records, userId)).filter(group => group.role === "leader" && (!request.code || group.code === koachLearnGroups.normalCode(request.code)));
+      if (!led.length) return answer(say("notLeader"), "not-leader");
+      const { personView } = require("../knowledge/koachlearn-dashboard.js");
+      const lines = [];
+      for (const group of led.slice(0, 3)) {
+        const views = [];
+        for (let pageNumber = 0; ; pageNumber += 1) {
+          const page = await koachLearnGroups.groupPage(records, group.code, userId, pageNumber);
+          if (!page.ok) break;
+          for (const member of page.members) views.push({ name: member.name || member.email || "?", view: await personView(records, { tenantId: member.tenantId, userId: member.userId }, new Date()) });
+          if (pageNumber + 1 >= page.pages || views.length >= 1000) break;
+        }
+        if (!views.length) { lines.push(say("emptyGroup", { name: group.name, code: group.code })); continue; }
+        const active = views.filter(item => item.view.minutes.last7 > 0);
+        const quiet = views.filter(item => !(item.view.minutes.last7 > 0)).map(item => item.name);
+        lines.push(say("report", { name: group.name, members: views.length, active: active.length, minutes: koachLearnDashboardVoice.minutesText(lang, active.reduce((sum, item) => sum + item.view.minutes.last7, 0)),
+          finished: views.filter(item => item.view.lessonsFinished > 0).length, certs: views.reduce((sum, item) => sum + item.view.certificates, 0) }));
+        lines.push(quiet.length ? say("quiet", { names: quiet.slice(0, 5).join(", ") + (quiet.length > 5 ? ` ${say("more", { n: quiet.length - 5 })}` : "") }) : say("allActive"));
+      }
+      return answer(lines.join(" "), "report");
+    }
+    if (request.kind === "groups") {
+      const mine = await koachLearnGroups.groupsOf(records, userId);
+      if (!mine.length) return answer(say("noGroups"), "no-groups");
+      return answer(say("groups", { list: mine.map(group => `${group.name} (${group.code}, ${say(group.role === "leader" ? "lead" : "member")})`).join("; ") }), "groups");
+    }
+    if (request.kind === "create") {
+      if (!request.name || request.name.length < 2) return answer(say("askName"), "ask-name");
+      const made = await koachLearnGroups.createGroup(records, { userId, name: context?.name || "" }, { name: request.name });
+      if (!made.ok) return answer(say("askName"), "ask-name");
+      return answer(say("made", { name: made.group.name, code: made.group.code }), "made");
+    }
+    if (!request.code) return answer(say("askCode"), "ask-code");
+    if (request.kind === "leave") {
+      const left = await koachLearnGroups.leaveGroup(records, { userId }, request.code);
+      return answer(left.ok ? say("left", { name: left.group.name }) : say("notMember"), left.ok ? "left" : "not-member");
+    }
+    // joining: first what the group will see; joined only once the learner has agreed to it
+    const group = await koachLearnGroups.readGroup(records, request.code);
+    if (!group) return answer(say("noCode"), "no-code");
+    if (!request.agreed) return answer(say("consent", { name: group.name, code: group.code }), "consent");
+    const joined = await koachLearnGroups.joinGroup(records, { userId, tenantId, name: context?.name || "", email: context?.email || "" }, group.code);
+    if (!joined.ok) return answer(say("noCode"), "no-code");
+    return answer(say(joined.already ? "already" : "joined", { name: joined.group.name, code: joined.group.code }), joined.already ? "already" : "joined");
   }
   // Paying for Koach Learn courses (nexus/billing; owner, 27 Nov 2026: every course is paid and keeps $3 for the company after what it costs): "how much are the courses?",
   // "buy ten courses", "how many courses do I have left?", "I paid". A purchase is made only on the provider's own checkout page, and granted only when the provider says it is paid.
@@ -1133,6 +1213,12 @@ class OpenEndedPlanner {
     if (purchaseAsk) {
       const billing = await this.koachLearnBillingTurn({ command, context, request: purchaseAsk, askText });
       if (billing) return billing;
+    }
+    // "Show my learning dashboard", "how long have I studied?", "create a learning group called Evening Class", "join group AB12CD34": the learning dashboard by voice (see koachLearnDashboardTurn).
+    const dashboardAsk = this.automationRecords && context?.deterministicOnly !== true && !ownWorkspace ? koachLearnDashboardVoice.dashboardRequest(askText) : null;
+    if (dashboardAsk) {
+      const dashboard = await this.koachLearnDashboardTurn({ command, context, request: dashboardAsk, askText });
+      if (dashboard) return dashboard;
     }
     const recordAsk = this.koachLearnSync && context?.deterministicOnly !== true && !ownWorkspace ? recordRequest(askText) : null;
     if (recordAsk) {
