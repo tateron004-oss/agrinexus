@@ -23,6 +23,7 @@ const spokenSweep = require("./spoken-sweep.js");
 const koachLearnCourses = require("./koachlearn-courses.js");
 const koachLearnStudy = require("./koachlearn-study.js");
 const koachLearnHelp = require("./koachlearn-help.js");
+const koachLearnClassroom = require("./koachlearn-classroom.js");
 const languageCases = require("./languages.js");
 const tutorCases = require("./tutor.js");
 const nov5Platform = require("./nov5-everyday-platform.js");
@@ -43,7 +44,7 @@ const businessPages = require("./business-pages.js");
 
 // Which cases run: by default the ones that change nothing on the account; --writes adds the ones that save something, --risky the emergency words,
 // --only a,b (ids) or --area documents,lists (areas) narrows it, and --no-sound leaves out the ones that need sound to start.
-const ALL = Object.freeze([...documentsAndLists, ...businessAndApps, ...mediaSearchHealthForms, ...resourcesForPeople, ...minorityAndStartupBusiness, ...spanishBusiness, ...automations, ...californiaBusiness, ...athletes, ...money, ...moneyAfrica, ...athleteDocuments, ...moneyDocuments, ...walkthroughs, ...walkthroughsGuides, ...safety, ...specialEd, ...reentry, ...trips, ...spokenDocuments, ...spokenSweep, ...tutorCases, ...typingCases, ...nov4Fixes, ...nov5Platform, ...nov5Business, ...documentPictures, ...businessFrontDesk, ...businessMarketing, ...businessContracts, ...businessCampaigns, ...doctorVisit, ...nov9Fixes, ...businessPipeline, ...businessSequences, ...businessPages, ...koachLearnCourses, ...koachLearnStudy, ...koachLearnHelp, ...languageCases]);
+const ALL = Object.freeze([...documentsAndLists, ...businessAndApps, ...mediaSearchHealthForms, ...resourcesForPeople, ...minorityAndStartupBusiness, ...spanishBusiness, ...automations, ...californiaBusiness, ...athletes, ...money, ...moneyAfrica, ...athleteDocuments, ...moneyDocuments, ...walkthroughs, ...walkthroughsGuides, ...safety, ...specialEd, ...reentry, ...trips, ...spokenDocuments, ...spokenSweep, ...tutorCases, ...typingCases, ...nov4Fixes, ...nov5Platform, ...nov5Business, ...documentPictures, ...businessFrontDesk, ...businessMarketing, ...businessContracts, ...businessCampaigns, ...doctorVisit, ...nov9Fixes, ...businessPipeline, ...businessSequences, ...businessPages, ...koachLearnCourses, ...koachLearnStudy, ...koachLearnHelp, ...koachLearnClassroom, ...languageCases]);
 
 function select(options = {}) {
   const only = new Set(String(options.only || "").split(",").map(item => item.trim()).filter(Boolean));

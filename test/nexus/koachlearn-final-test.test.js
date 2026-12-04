@@ -149,3 +149,12 @@ test("the page: answers are big numbered buttons, a Next button while missed que
   assert.match(page, /\/api\/nexus\/runtime\/koachlearn\/certificate\//);
   for (const lang of ["en", "es", "fr", "pt", "sw", "ar", "ha", "yo", "ig", "am"]) assert.match(page, new RegExp(`\\b${lang}: \\{ title: `), lang);
 });
+
+test("during the final test the page shows only the answers: no web picture or video buttons (seen in the live voice run, 3 Dec 2026)", () => {
+  const fs = require("fs"); const path = require("path");
+  const root = path.join(__dirname, "..", "..");
+  const app = fs.readFileSync(path.join(root, "public", "app.js"), "utf8");
+  const planner = fs.readFileSync(path.join(root, "nexus", "brain", "planner.js"), "utf8");
+  assert.ok(planner.includes("total: course.total, finalTest: true, ...extra })"), "every final-test turn is marked for the page");
+  assert.ok(app.includes("if (subject && !(tutor && tutor.course && (tutor.course.media || tutor.course.finalTest))) {"));
+});
