@@ -170,3 +170,19 @@ test("the page takes a spoken sign-up or report request itself, the typed way", 
   assert.ok(app.includes('window.KyroKoachLearnStudy.signupRequest(text)) return true;'));
   assert.ok(app.includes('window.KyroKoachLearnStudy.insightsRequest(text)) return true;'));
 });
+
+test("\"how do I take a course?\": the five steps, in the learner's language, on a list screen; other how-questions are not taken for it", async () => {
+  const howTo = require("../../nexus/knowledge/koachlearn-how-to.js");
+  for (const say of ["How do I take a course?", "How does Koach Learn work?", "how can I use Kyro", "¿Cómo hago un curso?", "Comment suivre un cours ?", "Como faço um curso?", "Nitasomaje kozi?",
+    "Yaya zan karanta kwas?", "Báwo ni mo ṣe lè kọ́ ẹ̀kọ́?", "Kedu ka m ga-esi mụọ ọmụmụ ihe?", "كيف أدرس دورة؟", "ኮርስ እንዴት እማራለሁ?"]) assert.equal(study.howToRequest(say), true, say);
+  for (const say of ["How do I take my medicine?", "How do I sign up for Koach Learn?", "help me study number 1", "start the final test", "Find me a course on farming"]) assert.equal(study.howToRequest(say), false, say);
+  for (const lang of ["en", "es", "fr", "pt", "sw", "ar", "ha", "yo", "ig", "am"]) assert.equal((howTo.TEXT[lang].match(/\n[1-5]\. /g) || []).length, 5, lang);
+  const { ask } = setup();
+  const en = await ask("How do I take a course?");
+  assert.equal(en.knowledge, "koachlearn-how-to");
+  assert.equal(en.response, howTo.TEXT.en);
+  const m = R.buildModel({ ok: true, status: "completed", response: en.response }, { command: "x", lang: "en" });
+  assert.equal(m.kind, "list");
+  assert.equal((await ask("Nitasomaje kozi?", { locale: "sw" })).response, howTo.TEXT.sw);
+  assert.ok(read("public/app.js").includes("window.KyroKoachLearnStudy.howToRequest(text)) return true;"));
+});

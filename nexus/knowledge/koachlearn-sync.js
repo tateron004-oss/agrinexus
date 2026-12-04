@@ -177,6 +177,8 @@ function createKoachLearnSync({ fetchImpl = globalThis.fetch, email = "", passwo
       return near.length === 1 ? (wasPublished(near[0].number) ? PUBLISHED_ROW : near[0]) : null;
     },
     async forStudent(studentId) { const list = await certificates(); return list ? list.filter(row => row.studentId === Number(studentId)) : null; },
+    // (one course's admin page, read with the same sign-in: the course's own videos and quizzes, knowledge/koachlearn-materials.js; no other page)
+    page: path => (configured && /^\/dashboard\/admin\/categories\/\d{1,6}\/\d{1,7}$/.test(String(path)) ? page(path) : Promise.reject(new Error("koachlearn_page_not_allowed"))),
     status() { return Object.freeze({ configured, cachedAt: cachedAt ? new Date(cachedAt).toISOString() : null, certificates: cache ? cache.length : null, lastError }); }
   });
 }

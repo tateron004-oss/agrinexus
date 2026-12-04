@@ -181,7 +181,8 @@
     // A list written one item per line ("- Passport", "- Phone charger", as for "what should I pack for Kenya?"): each line is an item, a first line that is not an item is the title, and the other lines are the notes.
     // (clean() below joins every line into one paragraph, which showed such a list as "- Passport - Phone charger - Cash ...")
     const lines = String(result.response == null ? "" : result.response).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-    const isItem = line => /^[-•*]\s+\S/.test(line);
+    // ("1. Say ..." numbered steps too, such as the steps for taking a course: kept in their order, their numbers kept)
+    const isItem = line => /^(?:[-•*]|\d{1,2}[.)])\s+\S/.test(line);
     const itemLines = lines.filter(isItem);
     if (itemLines.length >= 3 && itemLines.length >= lines.length - 3) {
       const title = lines[0] && !isItem(lines[0]) ? clean(lines[0]) : "";

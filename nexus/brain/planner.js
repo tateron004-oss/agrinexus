@@ -66,7 +66,8 @@ const { offersFor, offerLine, checklistAsk } = require("../knowledge/offers.js")
 const { feedRequest, grantsAnswer, rulesAnswer } = require("../knowledge/live-feeds.js");
 const { courseRequest } = require("../../public/kyro-koachlearn-courses.js");
 const { findKoachLearnCourses, koachLearnAnswer } = require("../knowledge/koachlearn-courses.js");
-const { studyRequest, recordRequest, purchaseRequest, lessonHelpRequest, signupRequest, insightsRequest } = require("../../public/kyro-koachlearn-study.js");
+const { studyRequest, recordRequest, purchaseRequest, lessonHelpRequest, signupRequest, insightsRequest, finalTestRequest, howToRequest } = require("../../public/kyro-koachlearn-study.js");
+const koachLearnHowTo = require("../knowledge/koachlearn-how-to.js");
 const koachLearnHelp = require("../knowledge/koachlearn-help-text.js");
 const { readCheck: readCourseCheck } = require("../knowledge/koachlearn-insights.js");
 const { spokenMinutes: courseSpokenMinutes } = require("../billing/course-billing.js");
@@ -75,6 +76,9 @@ const coursePlans = require("../billing/course-plans.js");
 const koachLearnRecord = require("../knowledge/koachlearn-sync.js");
 const { wordsLanguage: koachLearnWordsLanguage } = require("../../public/kyro-koachlearn-courses.js");
 const koachLearnStudy = require("../knowledge/koachlearn-study.js");
+const koachLearnMaterials = require("../knowledge/koachlearn-materials.js");
+const koachLearnFinalTest = require("../knowledge/koachlearn-final-test.js");
+const koachLearnCertificate = require("../knowledge/koachlearn-certificate.js");
 const { CATALOG: KOACHLEARN_CATALOG } = require("../knowledge/koachlearn-courses.js");
 const sharedStudyPacks = koachLearnStudy.createStudyPacks();
 // The Koach Learn courses each person was just shown, so "help me study number 2" picks the right one (two hours, in memory: a list is only ever picked from soon after it is shown).
@@ -112,9 +116,11 @@ const { normaliseSpoken } = require("../speech/normalise.js");
 const { parseSwahiliReminder, parseSwahiliRepeating, parseSwahiliStop, parseSwahiliList, parseSwahiliCalendar, NEED_TIME_SW, NEED_TASK_SW, NEED_DAY_SW, UNSUPPORTED_REPEAT_SW, NEED_EVENT_DAY_SW, NEED_EVENT_TITLE_SW, stoppedReplySw } = require("../reminders/swahili-reminder.js");
 
 class OpenEndedPlanner {
-  constructor({ model, tools, applications, memory, brief, alerts, weekly, companion, wellnessStore, repeatReminders, community, farmWork, healthWork, healthReadings, businessWorkspaces, documents, automationRecords, liveFeeds, koachLearn, koachLearnSync = null, courseBilling = null, koachLearnInsights = null, studyPacks = sharedStudyPacks, tutorSessions = sharedTutorSessions, buildBusiness = null, maxRepairAttempts = 2 }) {
+  constructor({ model, tools, applications, memory, brief, alerts, weekly, companion, wellnessStore, repeatReminders, community, farmWork, healthWork, healthReadings, businessWorkspaces, documents, automationRecords, liveFeeds, koachLearn, koachLearnSync = null, courseMaterials = null, courseBilling = null, koachLearnInsights = null, studyPacks = sharedStudyPacks, tutorSessions = sharedTutorSessions, buildBusiness = null, maxRepairAttempts = 2 }) {
     if (!model?.plan) throw new Error("A planning model is required.");
     Object.assign(this, { model, tools, applications, memory, brief, alerts, weekly, companion, wellnessStore, repeatReminders, community, farmWork, healthWork, healthReadings, businessWorkspaces, documents, automationRecords, liveFeeds, koachLearn, koachLearnSync, courseBilling, koachLearnInsights, studyPacks, tutorSessions, buildBusiness, maxRepairAttempts });
+    // (the course's own lesson videos and slides, read from Koach Learn with the same admin sign-in: knowledge/koachlearn-materials.js)
+    this.courseMaterials = courseMaterials || (koachLearnSync ? koachLearnMaterials.createCourseMaterials({ sync: koachLearnSync }) : null);
   }
 
   // ---- Kyro as a tutor alongside a Koach Learn course (see knowledge/koachlearn-study.js) ----
@@ -169,7 +175,7 @@ class OpenEndedPlanner {
         session.course = { ...study, done: true };
         await koachLearnStudy.saveProgress(this.automationRecords, { tenantId: command.tenantId, userId: command.actorId }, { slug: study.slug, lang: study.lang, name: study.name, courseId: study.courseId, lesson: study.total - 1, total: study.total, done: true }, study.progress);
         this.tutorSessions.end(command.tenantId, command.actorId);
-        return this.studyPlan(command, `${answer.text ? `${answer.text}\n\n` : ""}${koachLearnStudy.studyText(study.lang, "finished", { course: study.name })}`, { modelAnswered: true, sources: study.sources,
+        return this.studyPlan(command, `${answer.text ? `${answer.text}\n\n` : ""}${this.finishedLine(study)}`, { modelAnswered: true, sources: study.sources,
           tutor: Object.freeze({ active: false, subject: study.name, kind: "course", turn: session.count, course: Object.freeze({ name: study.name, lesson: study.total, total: study.total, done: true }) }) });
       }
       if (freeOnly && target > 0) {
@@ -199,8 +205,142 @@ class OpenEndedPlanner {
     if (this.courseBilling && this.courseBilling.enforced && context?.voiceOn === true && !(now.billing && now.billing.why === "free-lesson")) {
       await this.courseBilling.useVoice({ tenantId: command.tenantId, userId: command.actorId }, courseSpokenMinutes(reply, said)).catch(() => null);
     }
+    // the lesson's own video and slides (the slide shown follows the step of the lesson: one slide a step, the last one kept)
+    const media = await this.lessonMediaFor(now);
+    const lessonStep = Math.max(0, Math.floor(session.turns.length / 2) - 1);
     return this.studyPlan(command, reply, { modelAnswered: true, sources: now.sources, offers: koachLearnHelp.lessonOffers(now.lang),
-      tutor: Object.freeze({ active: true, subject: now.name, kind: "course", turn: session.count, step: session.count, course: Object.freeze({ name: now.name, lesson: now.lesson + 1, total: now.total }) }) });
+      tutor: Object.freeze({ active: true, subject: now.name, kind: "course", turn: session.count, step: session.count, course: Object.freeze({ name: now.name, lang: now.lang, lesson: now.lesson + 1, total: now.total,
+        ...(media ? { media: Object.freeze({ ...media, slide: media.slides.length ? Math.min(lessonStep, media.slides.length - 1) + 1 : 0 }) } : {}) }) }) });
+  }
+  // The open lesson's video and slides from Koach Learn (null when Kyro is not signed in to Koach Learn, the course page is slow, or the lesson has no video). Never longer than 6 seconds:
+  // the lesson is taught without them rather than late.
+  async lessonMediaFor(study) {
+    try {
+      if (!this.courseMaterials || !study || !study.categoryId || !study.courseId) return null;
+      const lesson = koachLearnStudy.lessonsOf(study.pack)[study.lesson];
+      if (!lesson) return null;
+      const materials = await Promise.race([this.courseMaterials.forCourse({ categoryId: study.categoryId, courseId: study.courseId }), new Promise(resolve => setTimeout(() => resolve(null), 6000).unref?.())]);
+      return koachLearnMaterials.lessonMedia({ materials, index: study.lesson, title: lesson.title, slides: lesson.slides });
+    } catch { return null; }
+  }
+  // "You have finished every lesson": with the final test offered, when Kyro can read the course's final quiz from Koach Learn.
+  finishedLine(study) {
+    const done = koachLearnStudy.studyText(study.lang, "finished", { course: study.name });
+    return this.courseMaterials && study.categoryId ? `${done} ${koachLearnFinalTest.testText(study.lang, "offer", { course: study.name })}` : done;
+  }
+  // ---- the course's FINAL TEST (knowledge/koachlearn-final-test.js): one question at a time; 70% passes and gives Kyro's certificate; "not yet" goes over each missed question, then the test can be taken again, free ----
+  testTutor(course, extra = {}) {
+    return Object.freeze({ active: true, subject: course.name, kind: "course", turn: 0, step: 0, course: Object.freeze({ name: course.name, lang: course.lang, lesson: course.lesson + 1, total: course.total, ...extra }) });
+  }
+  async finalTestOpen({ command, context, session }) {
+    const tenantId = command?.tenantId; const userId = command?.actorId;
+    if (!tenantId || !userId || !this.courseMaterials) return null;
+    let course = session && session.course;
+    if (!course) {
+      // the course the learner is studying with Kyro (else they are asked to pick one)
+      const progress = await koachLearnStudy.readProgress(this.automationRecords, { tenantId, userId });
+      const slug = progress && progress.current; const saved = slug && progress.courses && progress.courses[slug];
+      const lang = (saved && saved.lang) || this.studyLanguage(command, {});
+      if (!saved) return this.studyPlan(command, koachLearnFinalTest.testText(lang, "noCourse"), { knowledge: "koachlearn-test:no-course" });
+      const found = (await this.koachLearn.courses(saved.lang).catch(() => [])).find(item => item.g === slug) || null;
+      const pack = await this.studyPacks.load(saved.lang, slug);
+      if (!found || !pack) return this.studyPlan(command, koachLearnFinalTest.testText(lang, "none", { course: saved.name || "" }), { knowledge: "koachlearn-test:none" });
+      session = this.tutorSessions.start(tenantId, userId, { kind: "course", subject: pack.name, lang: saved.lang });
+      if (!session) return null;
+      const page = `${KOACHLEARN_CATALOG}/#lang=${saved.lang}&c=${found.i}`;
+      session.course = { slug, lang: saved.lang, name: pack.name, courseId: found.i, categoryId: Number(found.c) || null, pack, lesson: Math.max(0, Math.min(Number(saved.lesson) || 0, koachLearnStudy.lessonsOf(pack).length - 1)),
+        total: koachLearnStudy.lessonsOf(pack).length, sources: [{ name: pack.name, publisher: "Koach Learn", title: pack.name, url: page }], progress, billing: null };
+      course = session.course;
+    }
+    const materials = course.categoryId ? await this.courseMaterials.forCourse({ categoryId: course.categoryId, courseId: course.courseId }).catch(() => null) : null;
+    const saved = course.progress && course.progress.courses && course.progress.courses[course.slug];
+    const attempt = ((saved && saved.final && Number(saved.final.attempts)) || 0) + 1;
+    const state = materials && materials.finalQuiz ? koachLearnFinalTest.startTest(materials.finalQuiz, { attempt }) : null;
+    if (!state) return this.studyPlan(command, koachLearnFinalTest.testText(course.lang, "none", { course: course.name }), { knowledge: "koachlearn-test:none", sources: course.sources });
+    course.test = state; session.turns = [];
+    const opening = koachLearnFinalTest.testText(course.lang, attempt > 1 ? "again" : "start", { course: course.name, total: state.questions.length, attempt });
+    return this.studyPlan(command, `${opening}\n\n${koachLearnFinalTest.questionText(course.lang, state)}`, { knowledge: "koachlearn-test:question", sources: course.sources,
+      tutor: this.testTutor(course, { test: koachLearnFinalTest.questionForPage(state) }) });
+  }
+  async finalTestStep({ command, context, session, said, stopping }) {
+    const course = session.course; const state = course.test; const lang = course.lang;
+    const tenantId = command.tenantId; const userId = command.actorId;
+    const say = (key, values) => koachLearnFinalTest.testText(lang, key, values);
+    if (stopping) {
+      course.test = null; this.tutorSessions.end(tenantId, userId);
+      return this.studyPlan(command, say("paused"), { knowledge: "koachlearn-test:paused", tutor: Object.freeze({ active: false, subject: course.name, kind: "course", turn: session.count }) });
+    }
+    if (state.phase === "asking") {
+      const question = koachLearnFinalTest.current(state);
+      const picked = koachLearnFinalTest.answerFrom(said, question.options);
+      if (picked === null) {
+        return this.studyPlan(command, `${say("notHeard", { max: question.options.length })}\n\n${koachLearnFinalTest.questionText(lang, state)}`, { knowledge: "koachlearn-test:question",
+          tutor: this.testTutor(course, { test: koachLearnFinalTest.questionForPage(state) }) });
+      }
+      state.answers.push(picked); state.at += 1;
+      if (state.at < state.questions.length) {
+        return this.studyPlan(command, koachLearnFinalTest.questionText(lang, state), { knowledge: "koachlearn-test:question", tutor: this.testTutor(course, { test: koachLearnFinalTest.questionForPage(state) }) });
+      }
+      // the score, worked out here (never by the model), and kept: every try counts, the best score stays
+      const result = koachLearnFinalTest.grade(state);
+      const previous = (course.progress && course.progress.courses && course.progress.courses[course.slug] && course.progress.courses[course.slug].final) || {};
+      const final = { attempts: state.attempt, best: Math.max(Number(previous.best) || 0, result.right), total: result.total, passed: Boolean(previous.passed || result.passed), lastAt: new Date().toISOString(),
+        ...(previous.certificate ? { certificate: previous.certificate } : {}) };
+      course.progress = await koachLearnStudy.saveProgress(this.automationRecords, { tenantId, userId }, { slug: course.slug, lang, name: course.name, courseId: course.courseId, lesson: course.lesson, total: course.total, done: true, final }, course.progress) || course.progress;
+      if (this.koachLearnInsights && typeof this.koachLearnInsights.recordCheck === "function") await this.koachLearnInsights.recordCheck({ tenantId, userId }, { lang, slug: course.slug, check: result.passed ? "right" : "wrong" }).catch(() => null);
+      if (result.passed) {
+        state.phase = "name"; state.result = result;
+        return this.studyPlan(command, say("passed", result), { knowledge: "koachlearn-test:passed", tutor: this.testTutor(course, { askName: true }) });
+      }
+      state.phase = "review"; state.result = result; state.missed = result.missed; state.reviewAt = 0;
+      return this.studyPlan(command, `${say("notYet", result)}\n\n${await this.reviewLine(course, state, command)}`, { modelAnswered: true, knowledge: "koachlearn-test:review", tutor: this.testTutor(course, { review: true }) });
+    }
+    if (state.phase === "review") {
+      if (finalTestRequest(said)) return this.finalTestOpen({ command, context, session });
+      state.reviewAt += 1;
+      if (state.reviewAt < state.missed.length) return this.studyPlan(command, await this.reviewLine(course, state, command), { modelAnswered: true, knowledge: "koachlearn-test:review", tutor: this.testTutor(course, { review: true }) });
+      course.test = null; session.turns = [];
+      return this.studyPlan(command, say("reviewDone"), { knowledge: "koachlearn-test:review-done", tutor: this.testTutor(course) });
+    }
+    if (state.phase === "name") {
+      const name = koachLearnCertificate.cleanName(said);
+      if (!name) return this.studyPlan(command, say("nameAgain"), { knowledge: "koachlearn-test:name", tutor: this.testTutor(course, { askName: true }) });
+      const certificate = await koachLearnCertificate.issueCertificate(this.automationRecords, { userId }, { name, course: course.name, slug: course.slug, lang, right: state.result.right, total: state.result.total });
+      course.test = null;
+      if (!certificate) { this.tutorSessions.end(tenantId, userId); return this.studyPlan(command, say("none", { course: course.name }), { knowledge: "koachlearn-test:none" }); }
+      const saved = course.progress && course.progress.courses && course.progress.courses[course.slug];
+      const final = { ...((saved && saved.final) || {}), passed: true, certificate: certificate.number };
+      await koachLearnStudy.saveProgress(this.automationRecords, { tenantId, userId }, { slug: course.slug, lang, name: course.name, courseId: course.courseId, lesson: course.lesson, total: course.total, done: true, final }, course.progress).catch(() => null);
+      this.tutorSessions.end(tenantId, userId);
+      const url = koachLearnCertificate.certificateUrl(certificate.number);
+      return this.studyPlan(command, say("certificate", { name, course: course.name, number: certificate.number, url }), { knowledge: "koachlearn-test:certificate",
+        sources: [{ name: course.name, publisher: "Koach Learn", title: certificate.number, url }],
+        tutor: Object.freeze({ active: false, subject: course.name, kind: "course", turn: session.count, course: Object.freeze({ name: course.name, lang, done: true, certificate: Object.freeze({ number: certificate.number, url }) }) }) });
+    }
+    course.test = null;
+    return null;
+  }
+  // One missed question: the question, the right answer, and why, taught from the course's own lesson (the lesson sharing the most words with it). The why is left out if the model does not answer.
+  async reviewLine(course, state, command) {
+    const lang = course.lang;
+    const q = state.questions[state.missed[state.reviewAt]];
+    const answer = q.options[q.answer];
+    let line = koachLearnFinalTest.testText(lang, "review", { q: q.q, answer });
+    try {
+      const words = new Set(`${q.q} ${answer}`.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(word => word.length > 3));
+      const lessons = koachLearnStudy.lessonsOf(course.pack);
+      let best = null; let bestScore = 0;
+      for (const lesson of lessons) { const text = lesson.text.toLowerCase(); let score = 0; for (const word of words) if (text.includes(word)) score += 1; if (score > bestScore) { best = lesson; bestScore = score; } }
+      if (best && typeof this.model?.respond === "function") {
+        const languageName = koachLearnStudy.languageNameOf(lang);
+        const why = await Promise.race([this.model.respond({ goal: `Question: ${q.q}\nRight answer: ${answer}\n\nLESSON TEXT:\n${best.text.slice(0, 3000)}`,
+          instructions: `You are Kyro, helping a learner who missed this question on a course's final test. In ${languageName} only, in two or three very short, plain sentences, explain why the right answer is right, using ONLY the lesson text. Speak to the learner as "you". No lists, no symbols, no praise or blame, and do not repeat the question.`,
+          locale: lang, tenantId: command.tenantId, maxOutputTokens: 220, interactionProfile: createInteractionProfile({ locale: lang, userPreferences: {}, channel: command.channel }), conversationHistory: [], memories: [], capabilities: [] }), new Promise(resolve => setTimeout(() => resolve(null), 12000).unref?.())]).catch(() => null);
+        const text = typeof why === "string" ? why.trim() : "";
+        if (text && text.length < 900) line = `${line}\n${text}`;
+      }
+    } catch { /* the question and its right answer are enough */ }
+    return `${line}\n\n${koachLearnFinalTest.testText(lang, state.reviewAt + 1 < state.missed.length ? "reviewNext" : "reviewDone")}`;
   }
   // Starting (or coming back to) a course: which course, which lesson, the pack in the learner's language; then the first step.
   // The learner's Koach Learn record (knowledge/koachlearn-sync.js): "my certificate number is q4w7e2rt" links it (only Koach Learn's student id is kept), and "what have I finished on
@@ -353,7 +493,7 @@ class OpenEndedPlanner {
     }
     const session = this.tutorSessions.start(tenantId, userId, { kind: "course", subject: pack.name, lang });
     if (!session) return null;
-    session.course = { slug, lang, name: pack.name, courseId, pack, lesson, total, sources, progress, billing: billing ? { why: billing.why } : null };
+    session.course = { slug, lang, name: pack.name, courseId, categoryId: Number(course.c) || null, pack, lesson, total, sources, progress, billing: billing ? { why: billing.why } : null };
     const said = String(command.spokenText || command.text || "").trim();
     return this.teachCourseStep({ command, context, session, said, first: true });
   }
@@ -376,6 +516,8 @@ class OpenEndedPlanner {
     const study = studyRequest(said);
     // (stop is understood in the learner's own language in a course: "kwụsị", "tsaya", "acha"...)
     const stopping = tutorMode.isStop(said) || Boolean(session && session.course && koachLearnStudy.isStudyStop(said));
+    if (session && !starting && session.course && session.course.test) return this.finalTestStep({ command, context, session, said, stopping });
+    if (session && !starting && session.course && !stopping && finalTestRequest(said)) return this.finalTestOpen({ command, context, session });
     if (session && !starting && session.course && !stopping) {
       if (study && (study.kind === "next" || (study.kind === "lesson" && !study.terms.length && !study.ordinal && !study.slug))) {
         const target = study.kind === "next" ? session.course.lesson + 1 : study.lesson - 1;
@@ -383,7 +525,7 @@ class OpenEndedPlanner {
           const study = session.course;
           await koachLearnStudy.saveProgress(this.automationRecords, { tenantId: command.tenantId, userId: command.actorId }, { slug: study.slug, lang: study.lang, name: study.name, courseId: study.courseId, lesson: study.total - 1, total: study.total, done: true }, study.progress);
           this.tutorSessions.end(command.tenantId, command.actorId);
-          return this.studyPlan(command, koachLearnStudy.studyText(study.lang, "finished", { course: study.name }), { sources: study.sources,
+          return this.studyPlan(command, this.finishedLine(study), { sources: study.sources,
             tutor: Object.freeze({ active: false, subject: study.name, kind: "course", turn: session.count, course: Object.freeze({ name: study.name, lesson: study.total, total: study.total, done: true }) }) });
         }
         if (target >= 0) { session.course = { ...session.course, lesson: target }; session.turns = []; return this.teachCourseStep({ command, context, session, said, first: true }); }
@@ -953,6 +1095,11 @@ class OpenEndedPlanner {
     // instead of answering how to start one. Not for the spoken-only caller, which leaves live lookups to its own route.
     // "My certificate number is q4w7e2rt", "what have I finished on Koach Learn?": the learner's own Koach Learn record (see koachLearnRecordTurn).
     // "How do I sign up for Koach Learn?": the steps, read from the live sign-up page, with a button that opens it (Kyro never signs anyone up; see knowledge/koachlearn-help-text.js).
+    // "How do I take a course?": the whole way through, in five steps (knowledge/koachlearn-how-to.js)
+    if (this.koachLearn && context?.deterministicOnly !== true && !ownWorkspace && howToRequest(askText)) {
+      const lang = this.studyLanguage(command, { wordsLang: koachLearnWordsLanguage(askText) });
+      return this.studyPlan(command, koachLearnHowTo.howToText(lang), { knowledge: "koachlearn-how-to" });
+    }
     if (this.koachLearn && context?.deterministicOnly !== true && !ownWorkspace && signupRequest(askText)) {
       const lang = this.studyLanguage(command, { wordsLang: koachLearnWordsLanguage(askText) });
       const guide = koachLearnHelp.signupAnswer(lang);
@@ -972,6 +1119,10 @@ class OpenEndedPlanner {
     if (recordAsk) {
       const record = await this.koachLearnRecordTurn({ command, context, request: recordAsk, askText });
       if (record) return record;
+    }
+    if (this.koachLearn && context?.deterministicOnly !== true && !ownWorkspace && finalTestRequest(askText)) {
+      const testing = await this.finalTestOpen({ command, context, session: null });
+      if (testing) return testing;
     }
     const studyAsk = this.koachLearn && context?.deterministicOnly !== true && !ownWorkspace ? studyRequest(askText) : null;
     if (studyAsk) {

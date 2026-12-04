@@ -144,7 +144,7 @@ test("through the planner: pick a course from the list, learn it lesson by lesso
   assert.match(list.response, /Say "help me study number 1" and I will teach it with you, lesson by lesson, from the course itself\.$/);
 
   const first = await ask("Help me study number 1");
-  assert.deepEqual(first.tutor, { active: true, subject: "Farm Records", kind: "course", turn: 1, step: 1, course: { name: "Farm Records", lesson: 1, total: 4 } });
+  assert.deepEqual(first.tutor, { active: true, subject: "Farm Records", kind: "course", turn: 1, step: 1, course: { name: "Farm Records", lang: "en", lesson: 1, total: 4 } });
   assert.equal(first.response, "Taught step 1.");
   assert.deepEqual(first.sources.map(source => source.url), [`${kl.CATALOG}/#lang=en&c=101`], "the course's own page");
   assert.match(asked[0].goal, /^Course: Farm Records\. Lesson 1 of 4: Lesson 1: Keeping records/);
@@ -222,8 +222,8 @@ test("the spoken-only caller leaves it alone, and the general tutor and the cour
 test("the page takes a spoken study request itself, before the course finder, and the catalogue's 'Study with Kyro' link opens the course after sign-in", () => {
   const app = read("public/app.js");
   const html = read("public/index.html");
-  assert.ok(html.indexOf("/kyro-koachlearn-study.js?v=kyro-koachlearn-study-8") > html.indexOf("/kyro-koachlearn-courses.js"), "loaded after the course matcher it uses");
-  assert.ok(read("public/sw.js").includes("`/kyro-koachlearn-study.js?v=kyro-koachlearn-study-8`"));
+  assert.ok(html.indexOf("/kyro-koachlearn-study.js?v=kyro-koachlearn-study-9") > html.indexOf("/kyro-koachlearn-courses.js"), "loaded after the course matcher it uses");
+  assert.ok(read("public/sw.js").includes("`/kyro-koachlearn-study.js?v=kyro-koachlearn-study-9`"));
   assert.ok(app.includes('if (trimmed && ((typeof kyroKoachLearnStudyQuestion === "function" && kyroKoachLearnStudyQuestion(trimmed)) || (typeof kyroKoachLearnQuestion === "function" && kyroKoachLearnQuestion(trimmed)) ||'));
   // "continue my course" with nothing named: only once this person studied a Koach Learn course with Kyro on this device, or while a course lesson is open
   assert.ok(app.includes("return studied || (typeof kyroTutorOpen === \"function\" && kyroTutorOpen() && kyroTutorCourse === true);"));
