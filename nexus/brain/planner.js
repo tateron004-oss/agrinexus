@@ -230,7 +230,7 @@ class OpenEndedPlanner {
   }
   // ---- the course's FINAL TEST (knowledge/koachlearn-final-test.js): one question at a time; 70% passes and gives Kyro's certificate; "not yet" goes over each missed question, then the test can be taken again, free ----
   testTutor(course, extra = {}) {
-    return Object.freeze({ active: true, subject: course.name, kind: "course", turn: 0, step: 0, course: Object.freeze({ name: course.name, lang: course.lang, lesson: course.lesson + 1, total: course.total, ...extra }) });
+    return Object.freeze({ active: true, subject: course.name, kind: "course", turn: 0, step: 0, course: Object.freeze({ name: course.name, lang: course.lang, lesson: course.lesson + 1, total: course.total, finalTest: true, ...extra }) });
   }
   async finalTestOpen({ command, context, session }) {
     const tenantId = command?.tenantId; const userId = command?.actorId;

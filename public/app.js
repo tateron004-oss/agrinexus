@@ -57269,8 +57269,8 @@ function kyroAddTutorBox(tutor = null, cachedMedia = null) {
     row.append(send, stop);
     // with a subject, two more buttons: the same as saying "show me a picture" or "show me a video" (the lesson comes back when the picture or video is closed)
     const subject = String((tutor && tutor.subject) || "").trim();
-    // (not in a Koach Learn lesson that has its own video and slides: those are the lesson's pictures, and a web search beside them only confuses)
-    if (subject && !(tutor && tutor.course && tutor.course.media)) {
+    // (not in a Koach Learn lesson that has its own video and slides: those are the lesson's pictures, and a web search beside them only confuses; nor during the final test, where only the answers belong)
+    if (subject && !(tutor && tutor.course && (tutor.course.media || tutor.course.finalTest))) {
       const demo = (label, command) => {
         const button = kyroMake("button", { type: "button", "data-kyro-tutor-demo": "true", style: KYRO_BUTTON_STYLE.replace("#06a77d", "#1e5f8a") }, label);
         button.addEventListener("click", () => { void handleNexusUnifiedBrainRuntimeCommand(command, { source: "typed", kyroDirect: true }); });
