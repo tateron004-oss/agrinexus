@@ -1,6 +1,6 @@
 "use strict";
 // Free pilots for organizations (owner, 4 Dec 2026: "how do we set up a free pilot? ... how many students, courses ... so we dont get 50 people choosing mulitple courses"):
-// up to 25 learners, 1 to 3 courses with one course per learner (the first studied), 30 days, at most 3 pilots at once, made by Koach Learn's own team only.
+// up to 25 learners, 1 to 3 courses with one course per learner (the first studied), 14 days, at most 3 pilots at once, made by Koach Learn's own team only.
 // Every person, course, group and code here is MADE UP.
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -40,12 +40,12 @@ test("making a pilot: 1 to 3 courses, places and days kept within limits, at mos
 
   const made = await groups.makePilot(records, { userId: "admin1", name: "Team" }, code, { courses: COURSES3 }, { now: clock(0) });
   assert.equal(made.ok, true);
-  assert.deepEqual([made.pilot.seats, made.pilot.used, made.pilot.state, made.pilot.endsAt], [25, 0, "running", "2027-01-06T09:00:00.000Z"], "25 places, 30 days");
+  assert.deepEqual([made.pilot.seats, made.pilot.used, made.pilot.state, made.pilot.endsAt], [25, 0, "running", "2026-12-21T09:00:00.000Z"], "25 places, 14 days");
   assert.equal((await groups.makePilot(records, { userId: "admin1" }, code, { courses: COURSES3 }, { now: clock(1) })).why, "already");
   assert.ok((await groups.groupsOf(records, "admin1")).some(g => g.code === code && g.role === "leader" && g.pilot), "the admin follows it as a leader");
 
   const big = await groups.makePilot(records, { userId: "admin1" }, await newGroup(records, "Big"), { courses: COURSES3, seats: 500, days: 400 }, { now: clock(0) });
-  assert.deepEqual([big.pilot.seats, Date.parse(big.pilot.endsAt) - START], [100, 90 * DAY], "at most 100 places and 90 days");
+  assert.deepEqual([big.pilot.seats, Date.parse(big.pilot.endsAt) - START], [100, 30 * DAY], "at most 100 places and 30 days");
   assert.equal((await groups.makePilot(records, { userId: "admin1" }, await newGroup(records, "Third"), { courses: COURSES3.slice(0, 1) }, { now: clock(0) })).ok, true);
   const fourth = await groups.makePilot(records, { userId: "admin1" }, await newGroup(records, "Fourth"), { courses: COURSES3.slice(0, 1) }, { now: clock(2) });
   assert.deepEqual([fourth.ok, fourth.why, fourth.running], [false, "too-many", 3]);
