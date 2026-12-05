@@ -11,6 +11,12 @@
 //
 //   createGroup(records, person, { name }) / joinGroup(records, person, code) / leaveGroup(records, person, code)
 //   groupsOf(records, userId) / readGroup(records, code) / groupPage(records, code, viewerId, page)
+//
+// A free pilot (owner, 4 Dec 2026: "how many students, courses? ... so we dont get 50 people choosing multiple courses"): Koach Learn's team (an admin) makes a group a pilot,
+// with up to 25 places, up to 3 courses chosen with the organization, and 30 days. Each learner who joins takes one place (leaving does not give it back, so 25 places mean
+// 25 people), and the first pilot course they study becomes their one pilot course. At most 3 pilots run at once. While it runs, a pilot learner studies their pilot course free
+// and nothing else through the pilot; when it ends, their progress and certificates stay.
+//   makePilot(records, admin, code, { courses: [{ slug, name }], seats, days, startsAt }) / pilotAccess(records, userId, slug) / pilotOf(group)
 
 const crypto = require("crypto");
 const { CERTIFICATE_TENANT } = require("./koachlearn-certificate.js");
@@ -19,10 +25,12 @@ const GROUP_TENANT = process.env.KOACHLEARN_GROUP_TENANT_ID || CERTIFICATE_TENAN
 const PAGE_SIZE = 100;
 const MAX_MEMBERS = 20000;
 const MAX_GROUPS_LED = 25;
+const PILOT = Object.freeze({ seats: 25, maxSeats: 100, days: 30, maxDays: 90, maxCourses: 3, maxActive: Math.max(1, Number(process.env.KOACHLEARN_MAX_PILOTS) || 3) });
 const RECORD = Object.freeze({
   group: { recordType: "koachlearn-learning-group", workspace: code => `koachlearn-group:${code}` },
   page: { recordType: "koachlearn-learning-group-members", workspace: (code, n) => `koachlearn-group:${code}:members:${n}` },
-  mine: { recordType: "koachlearn-learning-groups-of", workspace: userId => `koachlearn-groups-of:${userId}` }
+  mine: { recordType: "koachlearn-learning-groups-of", workspace: userId => `koachlearn-groups-of:${userId}` },
+  pilots: { recordType: "koachlearn-learning-pilots", workspace: () => "koachlearn-pilots" }
 });
 const LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const newCode = (randomBytes = crypto.randomBytes) => [...randomBytes(8)].map(byte => LETTERS[byte % LETTERS.length]).join("");
@@ -57,7 +65,7 @@ async function groupsOf(records, userId) {
   const out = [];
   for (const entry of mine.groups || []) {
     const group = await readGroup(records, entry.code);
-    if (group) out.push({ code: group.code, name: group.name, role: entry.role, members: Number(group.count) || 0 });
+    if (group) out.push({ code: group.code, name: group.name, role: entry.role, members: Number(group.count) || 0, pilot: pilotOf(group) });
   }
   return out;
 }
@@ -91,18 +99,23 @@ async function joinGroup(records, { userId, tenantId, name = "", email = "" }, c
     const mine = await mineOf(records, userId);
     if ((mine.groups || []).some(entry => entry.code === wanted && entry.role === "member")) return { ok: true, already: true, group: { code: wanted, name: group.name } };
     if ((Number(group.count) || 0) >= MAX_MEMBERS) return { ok: false, why: "full" };
+    const pilot = group.pilot || null;
+    const holders = pilot ? (pilot.holders || []) : [];
+    if (pilot && now().getTime() >= Date.parse(pilot.endsAt)) return { ok: false, why: "ended", group: { code: wanted, name: group.name }, pilot: pilotOf(group, now().getTime()) };
+    if (pilot && !holders.includes(userId) && holders.length >= pilot.seats) return { ok: false, why: "full", group: { code: wanted, name: group.name }, pilot: pilotOf(group, now().getTime()) };
     // (the newest page, or a new one when it is full)
     let n = Math.max(0, (Number(group.pages) || 1) - 1);
     let page = (await readOne(records, RECORD.page.workspace(wanted, n), RECORD.page.recordType)) || { members: [] };
     if (page.members.length >= PAGE_SIZE) { n += 1; page = { members: [] }; }
     const member = { userId, tenantId, name: cleanText(name, 80), email: cleanText(email, 120), joinedAt: now().toISOString() };
     await write(records, userId, RECORD.page.workspace(wanted, n), RECORD.page.recordType, { members: [...page.members, member] });
-    await write(records, group.leaders[0].userId, RECORD.group.workspace(wanted), RECORD.group.recordType, { ...group, count: (Number(group.count) || 0) + 1, pages: Math.max(Number(group.pages) || 0, n + 1) });
+    await write(records, group.leaders[0].userId, RECORD.group.workspace(wanted), RECORD.group.recordType, { ...group, count: (Number(group.count) || 0) + 1, pages: Math.max(Number(group.pages) || 0, n + 1),
+      ...(pilot ? { pilot: { ...pilot, holders: holders.includes(userId) ? holders : [...holders, userId] } } : {}) });
     await oneAtATime(`mine:${userId}`, async () => {
       const fresh = await mineOf(records, userId);
       await write(records, userId, RECORD.mine.workspace(userId), RECORD.mine.recordType, { groups: [...(fresh.groups || []).filter(entry => !(entry.code === wanted && entry.role === "member")), { code: wanted, role: "member", page: n }] });
     });
-    return { ok: true, already: false, group: { code: wanted, name: group.name } };
+    return { ok: true, already: false, group: { code: wanted, name: group.name }, pilot: pilot ? pilotOf({ ...group, pilot: { ...pilot, holders: holders.includes(userId) ? holders : [...holders, userId] } }, now().getTime()) : null };
   });
 }
 
@@ -133,7 +146,95 @@ async function groupPage(records, code, viewerId, page = 0) {
   const pages = Number(group.pages) || 0;
   const n = Math.min(Math.max(Number(page) || 0, 0), Math.max(pages - 1, 0));
   const stored = pages ? await readOne(records, RECORD.page.workspace(group.code, n), RECORD.page.recordType) : null;
-  return { ok: true, group: { code: group.code, name: group.name, members: Number(group.count) || 0, createdAt: group.createdAt }, page: n, pages: Math.max(pages, 1), members: (stored && stored.members) || [] };
+  return { ok: true, group: { code: group.code, name: group.name, members: Number(group.count) || 0, createdAt: group.createdAt, pilot: pilotOf(group) }, page: n, pages: Math.max(pages, 1), members: (stored && stored.members) || [] };
 }
 
-module.exports = Object.freeze({ GROUP_TENANT, PAGE_SIZE, RECORD, createGroup, joinGroup, leaveGroup, groupsOf, readGroup, groupPage, normalCode, newCode });
+// ---- free pilots ----
+// What anyone shown a pilot may see of it (not who holds which place).
+function pilotOf(group, at = Date.now()) {
+  const pilot = group && group.pilot;
+  if (!pilot) return null;
+  const state = at < Date.parse(pilot.startsAt) ? "soon" : at < Date.parse(pilot.endsAt) ? "running" : "ended";
+  return { seats: pilot.seats, used: (pilot.holders || []).length, courses: (pilot.courses || []).map(course => ({ slug: course.slug, name: course.name })), startsAt: pilot.startsAt, endsAt: pilot.endsAt, state };
+}
+
+// An admin makes a group a pilot (and becomes one of its leaders, to follow it). -> { ok, group, pilot } | { ok: false, why: "code" | "courses" | "already" | "too-many" | "too-big" }
+async function makePilot(records, { userId, name: personName = "" }, code, { courses = [], seats = PILOT.seats, days = PILOT.days, startsAt = null } = {}, { now = () => new Date() } = {}) {
+  const wanted = normalCode(code);
+  if (!records?.upsertSingleton || !userId || !/^[A-Z0-9]{8}$/.test(wanted)) return { ok: false, why: "code" };
+  const list = [];
+  for (const course of Array.isArray(courses) ? courses : []) {
+    const slug = String(course && course.slug || "").trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]{1,100}$/.test(slug) || list.some(item => item.slug === slug)) continue;
+    list.push({ slug, name: cleanText(course.name || slug, 120) });
+  }
+  if (!list.length || list.length > PILOT.maxCourses) return { ok: false, why: "courses" };
+  const places = Math.min(Math.max(Math.round(Number(seats) || PILOT.seats), 1), PILOT.maxSeats);
+  const length = Math.min(Math.max(Math.round(Number(days) || PILOT.days), 1), PILOT.maxDays);
+  const at = now().getTime();
+  const start = startsAt && Number.isFinite(Date.parse(startsAt)) ? Date.parse(startsAt) : at;
+  return oneAtATime("pilots", () => oneAtATime(`group:${wanted}`, async () => {
+    const group = await readGroup(records, wanted);
+    if (!group) return { ok: false, why: "code" };
+    if (group.pilot && at < Date.parse(group.pilot.endsAt)) return { ok: false, why: "already", group: { code: wanted, name: group.name }, pilot: pilotOf(group, at) };
+    const index = (await readOne(records, RECORD.pilots.workspace(), RECORD.pilots.recordType)) || { pilots: [] };
+    const running = (index.pilots || []).filter(item => at < Date.parse(item.endsAt) && item.code !== wanted);
+    if (running.length >= PILOT.maxActive) return { ok: false, why: "too-many", running: running.length };
+    // (people already in the group hold places)
+    const holders = [];
+    for (let n = 0; n < (Number(group.pages) || 0); n += 1) {
+      const page = await readOne(records, RECORD.page.workspace(wanted, n), RECORD.page.recordType);
+      for (const member of (page && page.members) || []) if (!holders.includes(member.userId)) holders.push(member.userId);
+    }
+    if (holders.length > places) return { ok: false, why: "too-big", members: holders.length };
+    const pilot = { seats: places, courses: list, startsAt: new Date(start).toISOString(), endsAt: new Date(start + length * 86400000).toISOString(), createdBy: userId, holders, choices: {} };
+    const leaders = (group.leaders || []).some(leader => leader.userId === userId) ? group.leaders : [...(group.leaders || []), { userId, name: cleanText(personName, 80) }];
+    await write(records, group.leaders[0].userId, RECORD.group.workspace(wanted), RECORD.group.recordType, { ...group, leaders, pilot });
+    await write(records, userId, RECORD.pilots.workspace(), RECORD.pilots.recordType, { pilots: [...(index.pilots || []).filter(item => item.code !== wanted && Date.parse(item.endsAt) > at - 365 * 86400000), { code: wanted, endsAt: pilot.endsAt }] });
+    if (!(group.leaders || []).some(leader => leader.userId === userId)) await oneAtATime(`mine:${userId}`, async () => {
+      const fresh = await mineOf(records, userId);
+      if (!(fresh.groups || []).some(entry => entry.code === wanted && entry.role === "leader")) await write(records, userId, RECORD.mine.workspace(userId), RECORD.mine.recordType, { groups: [...(fresh.groups || []), { code: wanted, role: "leader" }] });
+    });
+    return { ok: true, group: { code: wanted, name: group.name }, pilot: pilotOf({ pilot }, at) };
+  }));
+}
+
+// May this learner study this course through a pilot? -> { ok: true, group } | { ok: false, limited, ended }
+//   limited: { why: "other-course" | "not-in-pilot" | "soon", group, course?, courses?, startsAt? }  (a running pilot they hold a place in, which does not cover this course)
+//   ended:   { group, endsAt }  (a pilot of theirs that has ended)
+async function pilotAccess(records, userId, slug, { now = () => new Date() } = {}) {
+  const wanted = String(slug || "").toLowerCase();
+  const mine = await mineOf(records, userId);
+  let limited = null; let ended = null;
+  for (const entry of mine.groups || []) {
+    if (entry.role !== "member") continue;
+    const group = await readGroup(records, entry.code);
+    const pilot = group && group.pilot;
+    if (!pilot || !(pilot.holders || []).includes(userId)) continue;
+    const at = now().getTime(); const named = { code: group.code, name: group.name };
+    if (at >= Date.parse(pilot.endsAt)) { ended = ended || { group: named, endsAt: pilot.endsAt }; continue; }
+    if (at < Date.parse(pilot.startsAt)) { limited = limited || { why: "soon", group: named, startsAt: pilot.startsAt }; continue; }
+    const nameOf = s => ((pilot.courses || []).find(course => course.slug === s) || {}).name || s;
+    const chosen = (pilot.choices || {})[userId];
+    if (chosen === wanted) return { ok: true, group: named };
+    if (!chosen && (pilot.courses || []).some(course => course.slug === wanted)) {
+      // (the first pilot course studied becomes theirs, one change at a time)
+      const kept = await oneAtATime(`group:${group.code}`, async () => {
+        const fresh = await readGroup(records, group.code);
+        const freshPilot = fresh && fresh.pilot;
+        if (!freshPilot) return null;
+        const already = (freshPilot.choices || {})[userId];
+        if (already) return already;
+        await write(records, fresh.leaders[0].userId, RECORD.group.workspace(fresh.code), RECORD.group.recordType, { ...fresh, pilot: { ...freshPilot, choices: { ...(freshPilot.choices || {}), [userId]: wanted } } });
+        return wanted;
+      });
+      if (kept === wanted) return { ok: true, group: named, first: true };
+      limited = { why: "other-course", group: named, course: nameOf(kept) };
+      continue;
+    }
+    limited = chosen ? { why: "other-course", group: named, course: nameOf(chosen) } : { why: "not-in-pilot", group: named, courses: (pilot.courses || []).map(course => course.name) };
+  }
+  return { ok: false, limited, ended };
+}
+
+module.exports = Object.freeze({ GROUP_TENANT, PAGE_SIZE, PILOT, RECORD, makePilot, pilotAccess, pilotOf, createGroup, joinGroup, leaveGroup, groupsOf, readGroup, groupPage, normalCode, newCode });

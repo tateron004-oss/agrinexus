@@ -2,7 +2,7 @@
 // The learning dashboard by voice (every tool is reached by voice too): "show my learning dashboard", "how long have I studied?", "create a learning group called Evening Class",
 // "join group AB12CD34" (Kyro first says what the group will see; "I agree, join group AB12CD34" joins), "leave group AB12CD34". Kyro's sentences are in all ten languages.
 //
-//   dashboardRequest(text) -> null | { kind: "show" } | { kind: "create", name } | { kind: "join", code, agreed } | { kind: "leave", code } | { kind: "groups" }
+//   dashboardRequest(text) -> null | { kind: "pilot", code, picks, seats, days } | { kind: "show" } | { kind: "create", name } | { kind: "join", code, agreed } | { kind: "leave", code } | { kind: "groups" }
 //   dashboardText(lang, key, values), minutesText(lang, n), dashboardUrl(env)
 
 const fold = text => String(text || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[ً-ٰٟ]/g, "").toLowerCase().replace(/ƙ/g, "k").replace(/ɗ/g, "d").replace(/ɓ/g, "b").replace(/ƴ/g, "y").replace(/[’`]/g, "'").replace(/\s+/g, " ").trim();
@@ -46,6 +46,8 @@ function dashboardRequest(text) {
   const said = String(text || "").trim();
   if (!said || said.length > 200) return null;
   const folded = fold(said);
+  // "Make group AB12CD34 a pilot with numbers 1, 2 and 3" (for Koach Learn's own team; the numbers are from the course list Kyro last showed). Optional: "for 15 learners", "for 20 days".
+  if (/\bpilot\b/.test(folded) && /\b(?:make|turn|set up|start|create)\b/.test(folded) && /\bgroup\b/.test(folded)) return pilotRequest(said, folded);
   // (only a learning group: "join group AB12CD34" with its code, or a group named as a learning or study group; never a food group, a WhatsApp group or a group chat)
   const learningGroup = /\b(?:learning|study|class|aprendizaje|estudio|apprentissage|aprendizagem|kujifunza|karatu|ikekoo|mmuta)\b|التعلم|تعلم|የትምህርት/.test(folded) || Boolean(codeIn(said));
   const notLearning = /\b(?:food|blood|age|whatsapp|facebook|support) groups?\b|\bgroup (?:chat|call|message|text)\b/.test(folded);
@@ -68,6 +70,20 @@ function dashboardRequest(text) {
   if (GROUP.test(folded) && JOIN.test(folded) && /^\W*(?:please )?(?:i want to |i'd like to |can i )?join (?:a |the |my )?(?:learning |study )?group\W*$/.test(folded)) return { kind: "join", code: null, agreed: false };
   if (SHOW.test(folded)) return { kind: "show" };
   return null;
+}
+
+const NUMBER_WORDS = Object.freeze({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, first: 1, second: 2, third: 3, fourth: 4, fifth: 5 });
+function pilotRequest(said, folded) {
+  const seats = /\bfor (\d{1,3}) (?:learners|students|people|places|seats)\b/.exec(folded);
+  const days = /\b(?:for )?(\d{1,2}) days\b/.exec(folded);
+  let rest = folded.replace(/\bfor \d{1,3} (?:learners|students|people|places|seats)\b/, " ").replace(/\b(?:for )?\d{1,2} days\b/, " ");
+  const at = rest.search(/\b(?:numbers?|courses?)\b/);
+  const picks = [];
+  if (at >= 0) for (const word of rest.slice(at).split(/[\s,.;:!?#]+/)) {
+    const n = /^\d{1,2}$/.test(word) ? Number(word) : NUMBER_WORDS[word];
+    if (n >= 1 && n <= 20 && !picks.includes(n)) picks.push(n);
+  }
+  return { kind: "pilot", code: codeIn(said), picks, seats: seats ? Number(seats[1]) : null, days: days ? Number(days[1]) : null };
 }
 
 const TEXT = Object.freeze({
@@ -137,9 +153,66 @@ const REPORT = Object.freeze({
   ig: { report: "{name} nwere ụmụ akwụkwọ {members}. N'ime ụbọchị 7 gara aga, {active} n'ime ha mụrụ ihe, {minutes} n'ozuzu. {finished} emechala ihe ọmụmụ niile nke otu kọọs, e nwetakwala asambodo {certs}.", quiet: "Ndị na-amụghị ihe n'ime ụbọchị 7 gara aga: {names}.", allActive: "Onye ọ bụla mụrụ ihe n'izu a.", emptyGroup: "Ọ dịbeghị onye sonyere na {name}. Kesaa koodu ya, {code}.", notLeader: "Ọ bụ naanị ndị ndu otu na-anụ ka otu ahụ si aga. Maka ọganihu nke gị, kwuo \"gosi m mmụta m\".", more: "na {n} ndị ọzọ" }
 });
 
+// A free pilot (koachlearn-groups.js): what a learner hears when joining one, when it is full or over, and when a course is not theirs in it; and the leader's report line.
+// pilotMade / pilotPick / pilotTooMany / pilotAlready / pilotTooBig / pilotNoGroup are said to Koach Learn's own team (an admin) only, in English.
+const PILOT_TEXT = Object.freeze({
+  en: { pilotConsent: "It is a free pilot until {date}, with {free} places left. Its courses: {courses}. The first of them you study becomes your pilot course.", pilotFull: "{name} is a free pilot, and all its {seats} places are taken.",
+    pilotEnded: "The free pilot of {name} ended on {date}. Your progress and certificates are kept.", pilotSoon: "The free pilot of {name} starts on {date}.",
+    pilotJoined: "Your free pilot runs until {date}. Choose one of its courses: {courses}.", pilotOther: "Your free pilot with {name} covers one course for you: {course}. Say \"continue my course\" to go on with it.",
+    pilotNotIn: "Your free pilot with {name} covers these courses: {courses}. The first of them you study becomes your pilot course.", pilotReport: "{name} is a free pilot: {used} of {seats} places taken, until {date}.",
+    pilotMade: "{name} ({code}) is now a free pilot: up to {seats} learners, until {date}, with these courses: {courses}. You are one of its leaders, so \"how is my group doing?\" covers it.",
+    pilotPick: "Which courses? First say \"find me courses on\" and a topic, then \"make group {code} a pilot with numbers 1, 2 and 3\". A pilot has 1 to 3 courses.",
+    pilotTooMany: "{running} pilots are already running, the most at one time. One has to end first.", pilotAlready: "{name} is already a pilot, until {date}.",
+    pilotTooBig: "{name} already has {members} members, more than a pilot's places.", pilotNoGroup: "No group has that code. Say \"make group\", its 8-letter code, \"a pilot\"." },
+  es: { pilotConsent: "Es un piloto gratuito hasta el {date}, con {free} plazas libres. Sus cursos: {courses}. El primero que estudies será tu curso del piloto.", pilotFull: "{name} es un piloto gratuito y sus {seats} plazas están ocupadas.",
+    pilotEnded: "El piloto gratuito de {name} terminó el {date}. Tu progreso y tus certificados se conservan.", pilotSoon: "El piloto gratuito de {name} empieza el {date}.",
+    pilotJoined: "Tu piloto gratuito dura hasta el {date}. Elige uno de sus cursos: {courses}.", pilotOther: "Tu piloto gratuito con {name} incluye un curso para ti: {course}. Di «continuar mi curso» para seguir con él.",
+    pilotNotIn: "Tu piloto gratuito con {name} incluye estos cursos: {courses}. El primero que estudies será tu curso del piloto.", pilotReport: "{name} es un piloto gratuito: {used} de {seats} plazas ocupadas, hasta el {date}." },
+  fr: { pilotConsent: "C'est un pilote gratuit jusqu'au {date}, avec {free} places libres. Ses cours : {courses}. Le premier que vous étudiez devient votre cours du pilote.", pilotFull: "{name} est un pilote gratuit et ses {seats} places sont prises.",
+    pilotEnded: "Le pilote gratuit de {name} s'est terminé le {date}. Vos progrès et vos certificats sont conservés.", pilotSoon: "Le pilote gratuit de {name} commence le {date}.",
+    pilotJoined: "Votre pilote gratuit dure jusqu'au {date}. Choisissez un de ses cours : {courses}.", pilotOther: "Votre pilote gratuit avec {name} comprend un cours pour vous : {course}. Dites « continuer mon cours » pour le poursuivre.",
+    pilotNotIn: "Votre pilote gratuit avec {name} comprend ces cours : {courses}. Le premier que vous étudiez devient votre cours du pilote.", pilotReport: "{name} est un pilote gratuit : {used} places prises sur {seats}, jusqu'au {date}." },
+  pt: { pilotConsent: "É um piloto gratuito até {date}, com {free} vagas livres. Seus cursos: {courses}. O primeiro que você estudar será o seu curso do piloto.", pilotFull: "{name} é um piloto gratuito e as suas {seats} vagas estão preenchidas.",
+    pilotEnded: "O piloto gratuito de {name} terminou em {date}. Seu progresso e seus certificados ficam guardados.", pilotSoon: "O piloto gratuito de {name} começa em {date}.",
+    pilotJoined: "Seu piloto gratuito vai até {date}. Escolha um dos cursos: {courses}.", pilotOther: "Seu piloto gratuito com {name} inclui um curso para você: {course}. Diga \"continuar meu curso\" para seguir com ele.",
+    pilotNotIn: "Seu piloto gratuito com {name} inclui estes cursos: {courses}. O primeiro que você estudar será o seu curso do piloto.", pilotReport: "{name} é um piloto gratuito: {used} de {seats} vagas preenchidas, até {date}." },
+  ar: { pilotConsent: "إنها تجربة مجانية حتى {date}، وبقي فيها {free} مقاعد. دوراتها: {courses}. أول دورة منها تدرسها تصبح دورتك في التجربة.", pilotFull: "{name} تجربة مجانية، وكل مقاعدها الـ{seats} مشغولة.",
+    pilotEnded: "انتهت التجربة المجانية لـ{name} في {date}. تقدّمك وشهاداتك محفوظة.", pilotSoon: "تبدأ التجربة المجانية لـ{name} في {date}.",
+    pilotJoined: "تجربتك المجانية مستمرة حتى {date}. اختر إحدى دوراتها: {courses}.", pilotOther: "تجربتك المجانية مع {name} تشمل دورة واحدة لك: {course}. قل \"تابع دورتي\" لتكمل فيها.",
+    pilotNotIn: "تجربتك المجانية مع {name} تشمل هذه الدورات: {courses}. أول دورة منها تدرسها تصبح دورتك في التجربة.", pilotReport: "{name} تجربة مجانية: {used} من {seats} مقاعد مشغولة، حتى {date}." },
+  sw: { pilotConsent: "Hili ni jaribio la bure hadi {date}, lenye nafasi {free} zilizobaki. Kozi zake: {courses}. Ya kwanza utakayosoma itakuwa kozi yako ya jaribio.", pilotFull: "{name} ni jaribio la bure, na nafasi zake zote {seats} zimejaa.",
+    pilotEnded: "Jaribio la bure la {name} liliisha tarehe {date}. Maendeleo yako na vyeti vyako vimehifadhiwa.", pilotSoon: "Jaribio la bure la {name} linaanza tarehe {date}.",
+    pilotJoined: "Jaribio lako la bure linaendelea hadi {date}. Chagua moja ya kozi zake: {courses}.", pilotOther: "Jaribio lako la bure na {name} lina kozi moja kwako: {course}. Sema \"endelea na kozi yangu\" kuendelea nayo.",
+    pilotNotIn: "Jaribio lako la bure na {name} lina kozi hizi: {courses}. Ya kwanza utakayosoma itakuwa kozi yako ya jaribio.", pilotReport: "{name} ni jaribio la bure: nafasi {used} kati ya {seats} zimechukuliwa, hadi {date}." },
+  ha: { pilotConsent: "Gwaji ne na kyauta har zuwa {date}, da sauran gurare {free}. Darussansa: {courses}. Na farko da ka karanta zai zama darasinka na gwajin.", pilotFull: "{name} gwaji ne na kyauta, kuma duk gurarensa {seats} sun cika.",
+    pilotEnded: "Gwajin kyauta na {name} ya ƙare a {date}. An ajiye ci gabanka da takardun shaidarka.", pilotSoon: "Gwajin kyauta na {name} zai fara a {date}.",
+    pilotJoined: "Gwajinka na kyauta zai ci gaba har zuwa {date}. Zaɓi ɗaya daga cikin darussansa: {courses}.", pilotOther: "Gwajinka na kyauta da {name} yana da darasi ɗaya a gare ka: {course}. Ka ce \"ci gaba da darasina\" don ci gaba da shi.",
+    pilotNotIn: "Gwajinka na kyauta da {name} yana da waɗannan darussan: {courses}. Na farko da ka karanta zai zama darasinka na gwajin.", pilotReport: "{name} gwaji ne na kyauta: gurare {used} daga {seats} sun cika, har zuwa {date}." },
+  am: { pilotConsent: "እስከ {date} ድረስ ነፃ ሙከራ ነው፣ {free} ቦታዎች ቀርተዋል። ኮርሶቹ፦ {courses}። መጀመሪያ የምታጠናው የሙከራ ኮርስህ ይሆናል።", pilotFull: "{name} ነፃ ሙከራ ነው፣ ሁሉም {seats} ቦታዎቹ ተይዘዋል።",
+    pilotEnded: "የ{name} ነፃ ሙከራ በ{date} አልቋል። እድገትህና የምስክር ወረቀቶችህ ተቀምጠዋል።", pilotSoon: "የ{name} ነፃ ሙከራ በ{date} ይጀምራል።",
+    pilotJoined: "ነፃ ሙከራህ እስከ {date} ይቆያል። ከኮርሶቹ አንዱን ምረጥ፦ {courses}።", pilotOther: "ከ{name} ጋር ያለህ ነፃ ሙከራ ለአንተ አንድ ኮርስ ይሸፍናል፦ {course}። ለመቀጠል \"ኮርሴን ቀጥል\" በል።",
+    pilotNotIn: "ከ{name} ጋር ያለህ ነፃ ሙከራ እነዚህን ኮርሶች ይሸፍናል፦ {courses}። መጀመሪያ የምታጠናው የሙከራ ኮርስህ ይሆናል።", pilotReport: "{name} ነፃ ሙከራ ነው፦ ከ{seats} ቦታዎች {used} ተይዘዋል፣ እስከ {date}።" },
+  yo: { pilotConsent: "Ìdánwò ọ̀fẹ́ ni títí di {date}, pẹ̀lú àyè {free} tó kù. Àwọn kọ́ọ̀sì rẹ̀: {courses}. Èyí àkọ́kọ́ tí o bá kọ́ ni yóò jẹ́ kọ́ọ̀sì ìdánwò rẹ.", pilotFull: "{name} jẹ́ ìdánwò ọ̀fẹ́, gbogbo àyè {seats} rẹ̀ sì ti kún.",
+    pilotEnded: "Ìdánwò ọ̀fẹ́ {name} parí ní {date}. A tọ́jú ìlọsíwájú rẹ àti àwọn ìwé-ẹ̀rí rẹ.", pilotSoon: "Ìdánwò ọ̀fẹ́ {name} yóò bẹ̀rẹ̀ ní {date}.",
+    pilotJoined: "Ìdánwò ọ̀fẹ́ rẹ yóò máa lọ títí di {date}. Yan ọ̀kan nínú àwọn kọ́ọ̀sì rẹ̀: {courses}.", pilotOther: "Ìdánwò ọ̀fẹ́ rẹ pẹ̀lú {name} ní kọ́ọ̀sì kan fún ọ: {course}. Sọ pé \"tẹ̀síwájú kọ́ọ̀sì mi\" láti máa bá a lọ.",
+    pilotNotIn: "Ìdánwò ọ̀fẹ́ rẹ pẹ̀lú {name} ní àwọn kọ́ọ̀sì wọ̀nyí: {courses}. Èyí àkọ́kọ́ tí o bá kọ́ ni yóò jẹ́ kọ́ọ̀sì ìdánwò rẹ.", pilotReport: "{name} jẹ́ ìdánwò ọ̀fẹ́: àyè {used} nínú {seats} ti kún, títí di {date}." },
+  ig: { pilotConsent: "Ọ bụ nnwale n'efu ruo {date}, ebe {free} fọdụrụ. Kọọs ya: {courses}. Nke mbụ ị mụrụ ga-abụ kọọs nnwale gị.", pilotFull: "{name} bụ nnwale n'efu, ebe {seats} ya niile ejupụtala.",
+    pilotEnded: "Nnwale n'efu nke {name} kwụsịrị na {date}. Edebere ọganihu gị na asambodo gị.", pilotSoon: "Nnwale n'efu nke {name} ga-amalite na {date}.",
+    pilotJoined: "Nnwale n'efu gị ga-aga ruo {date}. Họrọ otu n'ime kọọs ya: {courses}.", pilotOther: "Nnwale n'efu gị na {name} nwere otu kọọs maka gị: {course}. Kwuo \"gaa n'ihu na kọọs m\" ka ị gaa n'ihu na ya.",
+    pilotNotIn: "Nnwale n'efu gị na {name} nwere kọọs ndị a: {courses}. Nke mbụ ị mụrụ ga-abụ kọọs nnwale gị.", pilotReport: "{name} bụ nnwale n'efu: ebe {used} n'ime {seats} ejupụtala, ruo {date}." }
+});
+const LOCALES = Object.freeze({ en: "en-US", es: "es", fr: "fr", pt: "pt-BR", ar: "ar", sw: "sw", ha: "ha", am: "am", yo: "yo", ig: "ig" });
+// (a pilot's date, as a day and a month in the learner's language where the device knows it)
+function dateText(lang, iso) {
+  const when = new Date(iso);
+  if (!Number.isFinite(when.getTime())) return "";
+  try { return when.toLocaleDateString(LOCALES[lang] || "en-US", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }); } catch { return when.toISOString().slice(0, 10); }
+}
+
 function dashboardText(lang, key, values = {}) {
-  const table = { ...(TEXT[lang] || TEXT.en), ...(REPORT[lang] || REPORT.en) };
-  return String(table[key] != null ? table[key] : (TEXT.en[key] != null ? TEXT.en[key] : REPORT.en[key])).replace(/\{(\w+)\}/g, (all, name) => (values[name] != null ? String(values[name]) : all));
+  const table = { ...(TEXT[lang] || TEXT.en), ...(REPORT[lang] || REPORT.en), ...(PILOT_TEXT[lang] || PILOT_TEXT.en) };
+  const fallback = TEXT.en[key] != null ? TEXT.en[key] : REPORT.en[key] != null ? REPORT.en[key] : PILOT_TEXT.en[key];
+  return String(table[key] != null ? table[key] : fallback).replace(/\{(\w+)\}/g, (all, name) => (values[name] != null ? String(values[name]) : all));
 }
 function minutesText(lang, n) {
   const total = Math.max(0, Math.round(Number(n) || 0));
@@ -151,4 +224,4 @@ function dashboardUrl(env = process.env, lang = "en") {
   return `${origin}/learning.html?lang=${encodeURIComponent(lang)}`;
 }
 
-module.exports = Object.freeze({ dashboardRequest, langHint, dashboardText, minutesText, dashboardUrl, codeIn, TEXT, REPORT });
+module.exports = Object.freeze({ dashboardRequest, langHint, dashboardText, minutesText, dashboardUrl, dateText, codeIn, TEXT, REPORT, PILOT_TEXT });
