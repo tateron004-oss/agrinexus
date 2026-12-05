@@ -13,7 +13,7 @@
 //   groupsOf(records, userId) / readGroup(records, code) / groupPage(records, code, viewerId, page)
 //
 // A free pilot (owner, 4 Dec 2026: "how many students, courses? ... so we dont get 50 people choosing multiple courses"): Koach Learn's team (an admin) makes a group a pilot,
-// with up to 25 places, up to 3 courses chosen with the organization, and 30 days. Each learner who joins takes one place (leaving does not give it back, so 25 places mean
+// with up to 25 places, up to 3 courses chosen with the organization, and 14 days (owner, 5 Dec 2026: one course, up to 14 days to complete it). Each learner who joins takes one place (leaving does not give it back, so 25 places mean
 // 25 people), and the first pilot course they study becomes their one pilot course. At most 3 pilots run at once. While it runs, a pilot learner studies their pilot course free
 // and nothing else through the pilot; when it ends, their progress and certificates stay.
 //   makePilot(records, admin, code, { courses: [{ slug, name }], seats, days, startsAt }) / pilotAccess(records, userId, slug) / pilotOf(group)
@@ -25,7 +25,7 @@ const GROUP_TENANT = process.env.KOACHLEARN_GROUP_TENANT_ID || CERTIFICATE_TENAN
 const PAGE_SIZE = 100;
 const MAX_MEMBERS = 20000;
 const MAX_GROUPS_LED = 25;
-const PILOT = Object.freeze({ seats: 25, maxSeats: 100, days: 30, maxDays: 90, maxCourses: 3, maxActive: Math.max(1, Number(process.env.KOACHLEARN_MAX_PILOTS) || 3) });
+const PILOT = Object.freeze({ seats: 25, maxSeats: 100, days: 14, maxDays: 90, maxCourses: 3, maxActive: Math.max(1, Number(process.env.KOACHLEARN_MAX_PILOTS) || 3) });
 const RECORD = Object.freeze({
   group: { recordType: "koachlearn-learning-group", workspace: code => `koachlearn-group:${code}` },
   page: { recordType: "koachlearn-learning-group-members", workspace: (code, n) => `koachlearn-group:${code}:members:${n}` },
