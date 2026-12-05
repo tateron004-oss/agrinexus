@@ -45,7 +45,7 @@ test("making a pilot: 1 to 3 courses, places and days kept within limits, at mos
   assert.ok((await groups.groupsOf(records, "admin1")).some(g => g.code === code && g.role === "leader" && g.pilot), "the admin follows it as a leader");
 
   const big = await groups.makePilot(records, { userId: "admin1" }, await newGroup(records, "Big"), { courses: COURSES3, seats: 500, days: 400 }, { now: clock(0) });
-  assert.deepEqual([big.pilot.seats, Date.parse(big.pilot.endsAt) - START], [100, 90 * DAY], "at most 100 places and 90 days");
+  assert.deepEqual([big.pilot.seats, Date.parse(big.pilot.endsAt) - START], [100, 30 * DAY], "at most 100 places and 30 days");
   assert.equal((await groups.makePilot(records, { userId: "admin1" }, await newGroup(records, "Third"), { courses: COURSES3.slice(0, 1) }, { now: clock(0) })).ok, true);
   const fourth = await groups.makePilot(records, { userId: "admin1" }, await newGroup(records, "Fourth"), { courses: COURSES3.slice(0, 1) }, { now: clock(2) });
   assert.deepEqual([fourth.ok, fourth.why, fourth.running], [false, "too-many", 3]);
