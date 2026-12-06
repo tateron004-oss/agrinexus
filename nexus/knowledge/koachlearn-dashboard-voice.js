@@ -2,7 +2,7 @@
 // The learning dashboard by voice (every tool is reached by voice too): "show my learning dashboard", "how long have I studied?", "create a learning group called Evening Class",
 // "join group AB12CD34" (Kyro first says what the group will see; "I agree, join group AB12CD34" joins), "leave group AB12CD34". Kyro's sentences are in all ten languages.
 //
-//   dashboardRequest(text) -> null | { kind: "pilot", code, picks, seats, days } | { kind: "show" } | { kind: "create", name } | { kind: "join", code, agreed } | { kind: "leave", code } | { kind: "groups" }
+//   dashboardRequest(text) -> null | { kind: "seats", code, seats, days, perLearner } | { kind: "pilot", code, picks, seats, days } | { kind: "show" } | { kind: "create", name } | { kind: "join", code, agreed } | { kind: "leave", code } | { kind: "groups" }
 //   dashboardText(lang, key, values), minutesText(lang, n), dashboardUrl(env)
 
 const fold = text => String(text || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[ً-ٰٟ]/g, "").toLowerCase().replace(/ƙ/g, "k").replace(/ɗ/g, "d").replace(/ɓ/g, "b").replace(/ƴ/g, "y").replace(/[’`]/g, "'").replace(/\s+/g, " ").trim();
@@ -50,6 +50,8 @@ function dashboardRequest(text) {
   const folded = fold(said);
   // "Make group AB12CD34 a pilot with numbers 1, 2 and 3" (for Koach Learn's own team; the numbers are from the course list Kyro last showed). Optional: "for 15 learners", "for 20 days".
   if (/\bpilot\b/.test(folded) && /\b(?:make|turn|set up|start|create)\b/.test(folded) && /\bgroup\b/.test(folded)) return pilotRequest(said, folded);
+  // "Add 600 seats to group AB12CD34" (Koach Learn's own team, after an organization or a sponsor has paid). Optional: "for 365 days" / "for 2 years" / "for 6 months", "2 courses each".
+  if (/\bseats?\b/.test(folded) && /\b(?:add|give|put|top up)\b/.test(folded) && /\bgroup\b/.test(folded)) return seatsRequest(said, folded);
   // (only a learning group: "join group AB12CD34" with its code, or a group named as a learning or study group; never a food group, a WhatsApp group or a group chat)
   const learningGroup = /\b(?:learning|study|class|aprendizaje|estudio|apprentissage|aprendizagem|kujifunza|karatu|ikekoo|mmuta)\b|التعلم|تعلم|የትምህርት/.test(folded) || Boolean(codeIn(said));
   const notLearning = /\b(?:food|blood|age|whatsapp|facebook|support) groups?\b|\bgroup (?:chat|call|message|text)\b/.test(folded);
@@ -75,6 +77,15 @@ function dashboardRequest(text) {
   if (GROUP.test(folded) && JOIN.test(folded) && /^\W*(?:please )?(?:i want to |i'd like to |can i )?join (?:a |the |my )?(?:learning |study )?group\W*$/.test(folded)) return { kind: "join", code: null, agreed: false };
   if (SHOW.test(folded)) return { kind: "show" };
   return null;
+}
+
+function seatsRequest(said, folded) {
+  const seats = /\b(\d{1,3}(?:,\d{3})*|\d{1,6})\s+(?:more\s+)?(?:paid\s+)?(?:course\s+)?seats?\b/.exec(folded);
+  const days = /\bfor (\d{1,3}) days?\b/.exec(folded); const months = /\bfor (\d{1,2}) months?\b/.exec(folded); const years = /\bfor (one|two|1|2) years?\b|\bfor a year\b/.exec(folded);
+  const each = /\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten) courses? (?:each|per learner|per person|per student|a learner|a person)\b/.exec(folded);
+  const count = word => (/^\d+$/.test(word) ? Number(word) : NUMBER_WORDS[word]);
+  return { kind: "seats", code: codeIn(said), seats: seats ? Number(seats[1].replace(/,/g, "")) : null,
+    days: days ? Number(days[1]) : months ? Number(months[1]) * 30 : years ? (years[1] ? count(years[1]) : 1) * 365 : null, perLearner: each ? count(each[1]) : null };
 }
 
 const NUMBER_WORDS = Object.freeze({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, first: 1, second: 2, third: 3, fourth: 4, fifth: 5 });
@@ -206,6 +217,9 @@ const PILOT_TEXT = Object.freeze({
     pilotJoined: "Nnwale n'efu gị ga-aga ruo {date}. Họrọ otu n'ime kọọs ya: {courses}.", pilotOther: "Nnwale n'efu gị na {name} nwere otu kọọs maka gị: {course}. Kwuo \"gaa n'ihu na kọọs m\" ka ị gaa n'ihu na ya.",
     pilotNotIn: "Nnwale n'efu gị na {name} nwere kọọs ndị a: {courses}. Nke mbụ ị mụrụ ga-abụ kọọs nnwale gị.", pilotReport: "{name} bụ nnwale n'efu: ebe {used} n'ime {seats} ejupụtala, ruo {date}." }
 });
+// Paid course seats (koachlearn-groups.js addSeats): what a learner hears when the seats their group paid for are used up, already theirs, or over, and the leader's report line.
+// seatsMade / seatsToppedUp / seatsAsk / seatsNoGroup are said to Koach Learn's own team (an admin) only, in English. Machine-drafted in each language, like the rest of Kyro's sentences here.
+const SEATS_TEXT = Object.freeze({ "en": { "seatsUsedUp": "The course places {name} paid for are all used. Ask your group leader about more.", "seatsLimit": "Your place with {name} is already used for: {courses}. Ask your group leader about more.", "seatsEnded": "The course places {name} paid for ended on {date}. Your progress and certificates are kept.", "seatsReport": "{name} has paid course places: {used} of {seats} used, until {date}.", "seatsMade": "{name} ({code}) now has {seats} paid course seats, {used} used, up to {each} course(s) for each learner, until {date}. You are one of its leaders, so \"how is my group doing?\" covers it.", "seatsToppedUp": "Added {added} seats to {name} ({code}): {seats} in all, {used} used, up to {each} course(s) for each learner, until {date}.", "seatsAsk": "How many seats? Say, for example, \"add 600 seats to group AB12CD34\". You can add \"for 365 days\" and \"2 courses each\".", "seatsNoGroup": "No group has that code. Say \"add\", the number of seats, \"seats to group\" and its 8-letter code." }, "es": { "seatsUsedUp": "Las plazas de curso que pagó {name} ya están todas usadas. Pregunta a quien dirige tu grupo si hay más.", "seatsLimit": "Tu plaza con {name} ya se usó para: {courses}. Pregunta a quien dirige tu grupo si hay más.", "seatsEnded": "Las plazas de curso que pagó {name} terminaron el {date}. Tu progreso y tus certificados se conservan.", "seatsReport": "{name} tiene plazas de curso pagadas: {used} de {seats} usadas, hasta el {date}." }, "fr": { "seatsUsedUp": "Les places de cours payées par {name} sont toutes utilisées. Demandez au responsable de votre groupe s'il y en a d'autres.", "seatsLimit": "Votre place avec {name} a déjà servi pour : {courses}. Demandez au responsable de votre groupe s'il y en a d'autres.", "seatsEnded": "Les places de cours payées par {name} ont pris fin le {date}. Vos progrès et vos certificats sont conservés.", "seatsReport": "{name} a des places de cours payées : {used} utilisées sur {seats}, jusqu'au {date}." }, "pt": { "seatsUsedUp": "As vagas de curso pagas por {name} já foram todas usadas. Pergunte a quem lidera o seu grupo se há mais.", "seatsLimit": "A sua vaga com {name} já foi usada para: {courses}. Pergunte a quem lidera o seu grupo se há mais.", "seatsEnded": "As vagas de curso pagas por {name} terminaram em {date}. Seu progresso e seus certificados ficam guardados.", "seatsReport": "{name} tem vagas de curso pagas: {used} de {seats} usadas, até {date}." }, "ar": { "seatsUsedUp": "استُخدمت كل مقاعد الدورات المدفوعة لـ{name}. اسأل قائد مجموعتك عن مقاعد أخرى.", "seatsLimit": "مقعدك مع {name} استُخدم بالفعل لـ: {courses}. اسأل قائد مجموعتك عن مقاعد أخرى.", "seatsEnded": "انتهت مقاعد الدورات المدفوعة لـ{name} في {date}. تقدّمك وشهاداتك محفوظة.", "seatsReport": "لدى {name} مقاعد دورات مدفوعة: {used} من {seats} مستخدمة، حتى {date}." }, "sw": { "seatsUsedUp": "Nafasi za kozi zilizolipiwa na {name} zimetumika zote. Muulize kiongozi wa kikundi chako kuhusu nafasi zaidi.", "seatsLimit": "Nafasi yako na {name} imeshatumika kwa: {courses}. Muulize kiongozi wa kikundi chako kuhusu nafasi zaidi.", "seatsEnded": "Nafasi za kozi zilizolipiwa na {name} ziliisha tarehe {date}. Maendeleo yako na vyeti vyako vimehifadhiwa.", "seatsReport": "{name} ina nafasi za kozi zilizolipiwa: {used} kati ya {seats} zimetumika, hadi {date}." }, "ha": { "seatsUsedUp": "An yi amfani da duk guraren darussa da aka biya na {name}. Ka tambayi shugaban ƙungiyarka game da ƙarin gurare.", "seatsLimit": "An riga an yi amfani da gurbinka a {name} don: {courses}. Ka tambayi shugaban ƙungiyarka game da ƙarin gurare.", "seatsEnded": "Guraren darussa da aka biya na {name} sun ƙare a {date}. An ajiye ci gabanka da takardun shaidarka.", "seatsReport": "Akwai guraren darussa da aka biya a {name}: an yi amfani da {used} daga {seats}, har zuwa {date}." }, "am": { "seatsUsedUp": "{name} የከፈለባቸው የኮርስ ቦታዎች በሙሉ ተይዘዋል። ተጨማሪ ቦታ ካለ የቡድንህን መሪ ጠይቅ።", "seatsLimit": "ከ{name} ጋር ያለህ ቦታ አስቀድሞ ተይዟል፦ {courses}። ተጨማሪ ቦታ ካለ የቡድንህን መሪ ጠይቅ።", "seatsEnded": "{name} የከፈለባቸው የኮርስ ቦታዎች በ{date} አብቅተዋል። እድገትህና የምስክር ወረቀቶችህ ተቀምጠዋል።", "seatsReport": "{name} የተከፈለባቸው የኮርስ ቦታዎች አሉት፦ ከ{seats} {used} ተይዘዋል፣ እስከ {date}።" }, "yo": { "seatsUsedUp": "Gbogbo àyè kọ́ọ̀sì tí {name} sanwó fún ni a ti lò tán. Bi olórí ẹgbẹ́ rẹ nípa àyè míì.", "seatsLimit": "A ti lo àyè rẹ pẹ̀lú {name} fún: {courses}. Bi olórí ẹgbẹ́ rẹ nípa àyè míì.", "seatsEnded": "Àwọn àyè kọ́ọ̀sì tí {name} sanwó fún parí ní {date}. A tọ́jú ìlọsíwájú rẹ àti àwọn ìwé-ẹ̀rí rẹ.", "seatsReport": "{name} ní àyè kọ́ọ̀sì tí a sanwó fún: {used} nínú {seats} ni a ti lò, títí di {date}." }, "ig": { "seatsUsedUp": "Ejirila ebe kọọs niile {name} kwụrụ ụgwọ ha. Jụọ onye ndu otu gị maka ebe ndị ọzọ.", "seatsLimit": "Ejirila ebe gị na {name} mee: {courses}. Jụọ onye ndu otu gị maka ebe ndị ọzọ.", "seatsEnded": "Ebe kọọs {name} kwụrụ ụgwọ ha kwụsịrị na {date}. Edebere ọganihu gị na asambodo gị.", "seatsReport": "{name} nwere ebe kọọs a kwụrụ ụgwọ ha: ejirila {used} n'ime {seats}, ruo {date}." } });
 const LOCALES = Object.freeze({ en: "en-US", es: "es", fr: "fr", pt: "pt-BR", ar: "ar", sw: "sw", ha: "ha", am: "am", yo: "yo", ig: "ig" });
 // (a pilot's date, as a day and a month in the learner's language where the device knows it)
 function dateText(lang, iso) {
@@ -215,8 +229,8 @@ function dateText(lang, iso) {
 }
 
 function dashboardText(lang, key, values = {}) {
-  const table = { ...(TEXT[lang] || TEXT.en), ...(REPORT[lang] || REPORT.en), ...(PILOT_TEXT[lang] || PILOT_TEXT.en) };
-  const fallback = TEXT.en[key] != null ? TEXT.en[key] : REPORT.en[key] != null ? REPORT.en[key] : PILOT_TEXT.en[key];
+  const table = { ...(TEXT[lang] || TEXT.en), ...(REPORT[lang] || REPORT.en), ...(PILOT_TEXT[lang] || PILOT_TEXT.en), ...(SEATS_TEXT[lang] || SEATS_TEXT.en) };
+  const fallback = TEXT.en[key] != null ? TEXT.en[key] : REPORT.en[key] != null ? REPORT.en[key] : PILOT_TEXT.en[key] != null ? PILOT_TEXT.en[key] : SEATS_TEXT.en[key];
   return String(table[key] != null ? table[key] : fallback).replace(/\{(\w+)\}/g, (all, name) => (values[name] != null ? String(values[name]) : all));
 }
 function minutesText(lang, n) {
@@ -229,4 +243,4 @@ function dashboardUrl(env = process.env, lang = "en") {
   return `${origin}/learning.html?lang=${encodeURIComponent(lang)}`;
 }
 
-module.exports = Object.freeze({ dashboardRequest, langHint, dashboardText, minutesText, dashboardUrl, dateText, codeIn, TEXT, REPORT, PILOT_TEXT });
+module.exports = Object.freeze({ dashboardRequest, langHint, dashboardText, minutesText, dashboardUrl, dateText, codeIn, TEXT, REPORT, PILOT_TEXT, SEATS_TEXT });
