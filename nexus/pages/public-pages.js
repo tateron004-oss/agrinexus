@@ -14,6 +14,7 @@ const crypto = require("node:crypto");
 const scheduling = require("../business/scheduling-voice.js");
 const pagesVoice = require("../business/pages-voice.js");
 const chatAnswer = require("./chat-answer.js");
+const receptionist = require("./receptionist.js");
 const { localClock } = require("../brief/schedule.js");
 const { normalizeEditable } = require("../business/service.js");
 const { addDays, describeDay } = require("../personal/dates.js");
@@ -201,7 +202,8 @@ function applySubmission(editable, page, sub, form, now) {
 }
 
 // ---- the HTTP side ----
-function createPublicPages({ runtime, env = process.env, now = () => new Date(), notify = null, logger = null }) {
+// model: the AI model for the front desk (receptionist.js), or null for the owner's written answers only. Unset, it is the runtime planner's own model; KYRO_FRONT_DESK_AI=0 turns it off.
+function createPublicPages({ runtime, env = process.env, now = () => new Date(), notify = null, logger = null, model = undefined }) {
   if (typeof runtime !== "function") throw new Error("A way to reach the runtime is required.");
   const secret = env.PUBLIC_PAGES_SECRET || env.SESSION_SECRET || crypto.randomBytes(32).toString("hex");
   const hits = new Map();
@@ -257,7 +259,14 @@ function createPublicPages({ runtime, env = process.env, now = () => new Date(),
       const question = tidy(form.q, CHAT_QUESTION_MAX);
       const freshToken = tokenFor(secret, slug, String(at.getTime() - MIN_FILL_MS - 1));
       if (!question) return send(res, 422, renderPage(state.page, { token: freshToken, editable: state.editable, now: at }));
-      const answer = chatAnswer.answerFor(state.editable, question, String(state.record.data?.info?.businessName || state.page.title));
+      const businessName = String(state.record.data?.info?.businessName || state.page.title);
+      let answer = chatAnswer.answerFor(state.editable, question, businessName);
+      // (no written answer matched: the front desk answers from the same written facts, in the customer's language, or the page offers to take a message as before)
+      if (answer.kind === "none" && env.KYRO_FRONT_DESK_AI !== "0") {
+        let frontDesk = model;
+        if (frontDesk === undefined) frontDesk = state.active?.planner?.model || null;
+        answer = (await receptionist.receptionistAnswer({ model: frontDesk, editable: state.editable, businessName, question, tenantId: state.record.tenant_id })) || answer;
+      }
       return send(res, 200, renderChat(state.page, { token: freshToken, question, answer }));
     }
     if (state.page.kind === "chat" && form.act !== "leave") return send(res, 400, shell("Please try again", `<h1>Please load the page again</h1>`));
