@@ -22,11 +22,13 @@ function codeIn(text) {
   return null;
 }
 
-const GROUP = /\b(?:groups?|grupos?|groupes?|kikundi|vikundi|kungiya\w*|egbe|otu)\b|مجموع\S*|ቡድን\S*/;
-const CREATE = /\b(?:create|start|make|set up|crea|crear|cree|creer|creez|cria|criar|anzisha|unda|kafa|da sile|malite)\b|انشئ|أنشئ|ፍጠር/;
+// (Arabic here is written the way fold() leaves it: fold drops the hamza, so أوافق arrives as اوافق and أنشئ as انشي. A test checks every Arabic word in these patterns survives fold.)
+// (ቡድ[ንኑኔኖ]: "ቡድኔ", my group, is a different letter from "ቡድን", group, so both are listed)
+const GROUP = /\b(?:groups?|grupos?|groupes?|kikundi|vikundi|kungiya\w*|egbe|otu)\b|مجموع\S*|ቡድ[ንኑኔኖ]\S*/;
+const CREATE = /\b(?:create|start|make|set up|crea|crear|cree|creer|creez|cria|criar|crie|anzisha|unda|kafa|da sile|malite)\b|انشي|ፍጠር/;
 const JOIN = /\b(?:join|add me to|unirme|unete|rejoindre|rejoins|entrar|jiunge|nijiunge|shiga|darapo|sonye)\b|انضم|ተቀላቀል/;
 const LEAVE = /\b(?:leave|quit|exit|salir|quitter|sair|ondoka|fita|jade|puo)\b|غادر|ውጣ/;
-const AGREE = /\b(?:i agree|agree|acepto|j'accepte|concordo|nakubali|na yarda|mo gba|ekwenyere m)\b|أوافق|እስማማለሁ/;
+const AGREE = /\b(?:i agree|agree|acepto|j'accepte|concordo|nakubali|na yarda|mo gba|ekwenyere m)\b|اوافق|እስማማለሁ/;
 const NAMED = /\b(?:called|named|llamado|llamada|appele|appelee|chamado|chamada|inayoitwa|kinachoitwa|mai suna|ti a n pe ni|akpọrọ|akporo)\b|باسم|የሚባል/;
 const MY_GROUPS = /\b(?:my (?:learning |study )?groups?|mis grupos|mes groupes|meus grupos|vikundi vyangu|kungiyoyina|awon egbe mi|otu m)\b|مجموعاتي|ቡድኖቼ/;
 const SHOW = /\b(?:(?:learning|study|progress|my|kyro|koach learn) dashboard|my learning|study time|how long (?:have|did) i (?:study|studied|learn|learned)|how much (?:have|did) i (?:study|studied)|time (?:i )?(?:spent )?(?:studying|learning)|mi aprendizaje|tiempo de estudio|panel de aprendizaje|mon apprentissage|temps d'etude|mon tableau de bord|minha aprendizagem|tempo de estudo|meu painel|masomo yangu|muda wa kusoma|dashibodi|karatuna|lokacin karatu|eko mi|akoko ikekoo|mmuta m|oge omumu)\b|تعلمي|وقت الدراسة|لوحة التعلم|ትምህርቴ|የጥናት ጊዜ/;
@@ -61,7 +63,10 @@ function dashboardRequest(text) {
       const named = NAMED.exec(folded);
       // (the words after "called", as they were said: folding keeps the words, so they are counted)
       const skip = named ? folded.slice(0, named.index + named[0].length).split(" ").filter(Boolean).length : 0;
-      const name = named ? said.split(/\s+/).slice(skip).join(" ").replace(/^[\s:,"'“”«»]+|[\s."'“”«»!?]+$/g, "") : "";
+      // (Amharic puts the name BEFORE የሚባል: "የምሽት ክፍል የሚባል የትምህርት ቡድን ፍጠር")
+      const before = named && named[0] === "የሚባል" && said.includes("የሚባል");
+      const trimName = text => text.replace(/^[\s:,"'“”«»]+|[\s."'“”«»!?]+$/g, "");
+      const name = before ? trimName(said.slice(0, said.indexOf("የሚባል"))) : named ? trimName(said.split(/\s+/).slice(skip).join(" ")) : "";
       return { kind: "create", name: name.slice(0, 80) };
     }
     if (MY_GROUPS.test(folded)) return { kind: "groups" };
@@ -128,7 +133,7 @@ const TEXT = Object.freeze({
     noCode: "ይህ ኮድ ያለው ቡድን የለም። የመቀላቀያ ኮድ 8 ፊደላትና ቁጥሮች ነው፤ እባክዎ እንደገና ይናገሩት።", askCode: "የትኛው ቡድን? ባለ 8 ፊደል የመቀላቀያ ኮዱን ይናገሩ፣ ለምሳሌ «ቡድን AB12CD34 ተቀላቀል»።", left: "ከ{name} ወጥተዋል። መሪዎቹ ከእንግዲህ እድገትዎን አያዩም።", notMember: "ይህ ኮድ ባለው ቡድን ውስጥ አይደሉም።",
     groups: "የትምህርት ቡድኖችዎ፦ {list}።", noGroups: "ገና በትምህርት ቡድን ውስጥ አይደሉም። መሪ «… የሚባል የትምህርት ቡድን ፍጠር» ማለት ይችላል፤ ተማሪ በቡድኑ ኮድ ይቀላቀላል።", lead: "እርስዎ መሪ ነዎት", member: "እርስዎ አባል ነዎት", min: "{n} ደቂቃ", hours: "{h} ሰዓት ከ{m} ደቂቃ" },
   yo: { summary: "Ní ọjọ́ 7 sẹ́yìn, o kẹ́kọ̀ọ́ fún {week} pẹ̀lú Kyro, àti {total} lápapọ̀. O ti bẹ̀rẹ̀ kọ́ọ̀sì {started}, o parí gbogbo ẹ̀kọ́ kọ́ọ̀sì {finished}, o sì gba ìwé-ẹ̀rí {certs}.", nothing: "O kò tíì ní àkókò ìkẹ́kọ̀ọ́ pẹ̀lú Kyro. Sọ pé \"wá kọ́ọ̀sì kan fún mi nípa\" àti kókó kan, lẹ́yìn náà \"ràn mí lọ́wọ́ láti kẹ́kọ̀ọ́ nọ́ńbà 1\".", page: "Pátákó ẹ̀kọ́ rẹ ń fi kọ́ọ̀sì kọ̀ọ̀kan hàn, máàkì ìdánwò rẹ àti ìgbà tí o kẹ́kọ̀ọ́.", button: "Ẹ̀kọ́ mi",
-    made: "Ẹgbẹ́ ìkẹ́kọ̀ọ́ rẹ {name} ti ṣetán. Kóòdù ìdarapọ̀ rẹ̀ ni {code}. Àwọn akẹ́kọ̀ọ́ rẹ ń darapọ̀ nípa sísọ fún Kyro pé \"darapọ̀ mọ́ ẹgbẹ́ {code}\", tàbí lójú-ìwé Ẹ̀kọ́ mi, níbi tí o ti ń tẹ̀lé ìlọsíwájú wọn.", askName: "Kí ni orúkọ ẹgbẹ́ náà? Fún àpẹẹrẹ, sọ pé \"dá ẹgbẹ́ ìkẹ́kọ̀ọ́ tí a ń pè ní Kíláàsì Ìrọ̀lẹ́ sílẹ̀\".",
+    made: "Ẹgbẹ́ ìkẹ́kọ̀ọ́ rẹ {name} ti ṣetán. Kóòdù ìdarapọ̀ rẹ̀ ni {code}. Àwọn akẹ́kọ̀ọ́ rẹ ń darapọ̀ nípa sísọ fún Kyro pé \"darapọ̀ mọ́ ẹgbẹ́ {code}\", tàbí lójú-ìwé Ẹ̀kọ́ mi, níbi tí o ti ń tẹ̀lé ìlọsíwájú wọn.", askName: "Kí ni orúkọ ẹgbẹ́ náà? Fún àpẹẹrẹ, sọ pé \"dá sílẹ̀ ẹgbẹ́ ìkẹ́kọ̀ọ́ tí a ń pè ní Kíláàsì Ìrọ̀lẹ́\".",
     consent: "Kí o tó darapọ̀ mọ́ {name}: àwọn olórí rẹ̀ yóò rí orúkọ rẹ, ímeèlì rẹ, àwọn kọ́ọ̀sì rẹ, máàkì ìdánwò rẹ, àwọn ìwé-ẹ̀rí rẹ àti àkókò ìkẹ́kọ̀ọ́ rẹ. O lè jáde nígbàkígbà. Láti darapọ̀, sọ pé \"mo gbà, darapọ̀ mọ́ ẹgbẹ́ {code}\".", joined: "O ti darapọ̀ mọ́ {name}. Àwọn olórí rẹ̀ lè máa tẹ̀lé ìlọsíwájú rẹ báyìí. Sọ pé \"jáde kúrò nínú ẹgbẹ́ {code}\" nígbàkígbà láti jáde.", already: "O ti wà nínú {name} tẹ́lẹ̀.",
     noCode: "Kò sí ẹgbẹ́ tó ní kóòdù yẹn. Kóòdù ìdarapọ̀ jẹ́ lẹ́tà àti nọ́ńbà 8; jọ̀wọ́ tún un sọ.", askCode: "Ẹgbẹ́ wo? Sọ kóòdù ìdarapọ̀ rẹ̀ oní-lẹ́tà 8, fún àpẹẹrẹ \"darapọ̀ mọ́ ẹgbẹ́ AB12CD34\".", left: "O ti jáde kúrò nínú {name}. Àwọn olórí rẹ̀ kò rí ìlọsíwájú rẹ mọ́.", notMember: "O kò sí nínú ẹgbẹ́ tó ní kóòdù yẹn.",
     groups: "Àwọn ẹgbẹ́ ìkẹ́kọ̀ọ́ rẹ: {list}.", noGroups: "O kò tíì wà nínú ẹgbẹ́ ìkẹ́kọ̀ọ́ kankan. Olórí lè sọ pé \"dá ẹgbẹ́ ìkẹ́kọ̀ọ́ tí a ń pè ní\" àti orúkọ kan sílẹ̀; akẹ́kọ̀ọ́ ń darapọ̀ pẹ̀lú kóòdù ẹgbẹ́ náà.", lead: "ìwọ ni olórí", member: "ìwọ jẹ́ ọmọ ẹgbẹ́", min: "ìṣẹ́jú {n}", hours: "wákàtí {h} àti ìṣẹ́jú {m}" },

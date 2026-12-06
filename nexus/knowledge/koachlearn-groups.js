@@ -33,7 +33,15 @@ const RECORD = Object.freeze({
   pilots: { recordType: "koachlearn-learning-pilots", workspace: () => "koachlearn-pilots" }
 });
 const LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-const newCode = (randomBytes = crypto.randomBytes) => [...randomBytes(8)].map(byte => LETTERS[byte % LETTERS.length]).join("");
+// (every code has at least one letter AND one digit: Kyro reads a code back by those, so before 5 Dec 2026 about 1 code in 11, all letters, could never be said back to join)
+const newCode = (randomBytes = crypto.randomBytes) => {
+  const bytes = [...randomBytes(8)];
+  const code = bytes.map(byte => LETTERS[byte % LETTERS.length]);
+  const DIGITS = LETTERS.replace(/[A-Z]/g, ""), ALPHA = LETTERS.replace(/\d/g, "");
+  if (!code.some(ch => /\d/.test(ch))) code[7] = DIGITS[bytes[7] % DIGITS.length];
+  if (!code.some(ch => /[A-Z]/.test(ch))) code[0] = ALPHA[bytes[0] % ALPHA.length];
+  return code.join("");
+};
 const normalCode = value => String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 const cleanText = (value, max) => String(value || "").normalize("NFC").replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 

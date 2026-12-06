@@ -38,8 +38,8 @@
   const RESUME = [
     /\b(?:continue|resume|carry on|keep going|pick up|go on)(?: with)? (?:my|the|our) (?:course|lesson|lessons|studies|studying|koach ?learn course)\b|\bwhere (?:did i|was i|did we) (?:stop|leave off|get to)\b|\bback to my course\b/,
     /\b(?:continuar|seguir) (?:con )?(?:mi|el) (?:curso|leccion)\b/, /\b(?:continuer|reprendre) (?:mon|le) cours\b/, /\b(?:continuar|retomar) (?:o )?(?:meu )?(?:curso|aula)\b/,
-    /\b(?:endelea|tuendelee|nirudishe) (?:na )?(?:kozi|somo)\b/, /\bci gaba da (?:kwas|darasi)\w*\b/, /\b(?:tesiwaju|je ka tesiwaju) (?:pelu )?(?:eko|koosi)\b/, /\b(?:gaa n'?ihu|ka anyi gaa n'?ihu) (?:na )?(?:omumu ihe|ihe omumu|nkuzi)\b/,
-    /(?:ትምህርቱን|ኮርሱን) (?:ቀጥል|እንቀጥል)|(?:استمر|نكمل|اكمل) (?:في )?(?:الدوره|الدرس)/
+    /\b(?:endelea|tuendelee|nirudishe) (?:na )?(?:kozi|somo)\b/, /\bci gaba da (?:kwas|darasi)\w*\b/, /\b(?:tesiwaju|je ka tesiwaju) (?:pelu )?(?:eko|koosi)\b/, /\b(?:gaa n'?ihu|ka anyi gaa n'?ihu) (?:na )?(?:omumu ihe|ihe omumu|nkuzi|koos)\b/,
+    /(?:ትምህርቱን|ኮርሱን|ኮርሴን) (?:ቀጥል|እንቀጥል)|(?:استمر|نكمل|اكمل|تابع) (?:في )?(?:الدوره|الدرس|دورتي)/
   ];
   const NEXT = /\b(?:next lesson|siguiente leccion|proxima leccion|lecon suivante|prochaine lecon|proxima (?:licao|aula)|somo (?:linalofuata|lijalo)|darasi na gaba|eko (?:to kan|tokan|ti o kan)|ihe omumu (?:ozo|na-esote))\b|ቀጣዩ ትምህርት|الدرس التالي/;
   const LESSON_NO = /(?:\b(?:lesson|leccion|lecon|licao|aula|somo|darasi|ihe omumu|eko)|ትምህርት|الدرس|درس)\s*(?:no\.?\s*|number\s*|numero\s*|namba\s*|#)?(\d{1,2})\b/;
