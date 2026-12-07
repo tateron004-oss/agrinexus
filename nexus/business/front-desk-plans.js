@@ -16,6 +16,8 @@ const PLANS = Object.freeze({
 });
 const PLAN_IDS = Object.freeze(Object.keys(PLANS));
 const EXTRA_MINUTE_CENTS = 35;
+// the chamber of commerce offer (owner, 6 Dec 2026: "Yes, add an offer"): the first month free, once per business. Stripe takes the card at sign-up and charges nothing until the trial ends.
+const TRIAL_DAYS = 30;
 const HISTORY = 12;
 
 const dollars = cents => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
@@ -86,4 +88,4 @@ function describe(subscription, env = process.env, workspace = "your business") 
   return `${workspace} is on the ${planLine(plan)}. This month the phone front desk has used ${now.minutesUsed.toLocaleString("en-US")} of ${plan.minutes.toLocaleString("en-US")} minutes.${extra}${until}`;
 }
 
-module.exports = Object.freeze({ PLANS, PLAN_IDS, EXTRA_MINUTE_CENTS, billingOn, planOf, isActive, access, addSeconds, newPeriod, minutesOf, planNamed, planLine, describe, dollars, ALL_PLANS_LINE });
+module.exports = Object.freeze({ PLANS, PLAN_IDS, EXTRA_MINUTE_CENTS, TRIAL_DAYS, billingOn, planOf, isActive, access, addSeconds, newPeriod, minutesOf, planNamed, planLine, describe, dollars, ALL_PLANS_LINE });

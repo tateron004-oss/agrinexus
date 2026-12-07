@@ -82,7 +82,7 @@ function createBusinessProviders({ env = process.env, fetchFn = globalThis.fetch
         return { mode: "template-fallback", plan: fallback, executed: false, note: "The AI planner failed or returned an invalid outline. This is the deterministic draft plan." };
       }
     },
-    async checkout({ tenantId, ownerId, recordId, version, plan }) {
+    async checkout({ tenantId, ownerId, recordId, version, plan, trial = false }) {
       if (!billingEnabled) unavailable("Business billing is disabled or unconfigured; no checkout was created.");
       const priceId = priceIdFor(plan);
       const listed = frontDeskPlans.PLANS[plan] || null;
@@ -97,21 +97,22 @@ function createBusinessProviders({ env = process.env, fetchFn = globalThis.fetch
       const form = new URLSearchParams({ mode: "subscription", ...price, "line_items[0][quantity]": "1",
         client_reference_id: reference, "metadata[nexusTenantId]": tenantId, "metadata[nexusOwnerId]": ownerId,
         "metadata[nexusRecordId]": recordId, "metadata[nexusPlan]": plan, "subscription_data[metadata][nexusTenantId]": tenantId, "subscription_data[metadata][nexusOwnerId]": ownerId,
-        "subscription_data[metadata][nexusRecordId]": recordId, "subscription_data[metadata][nexusPlan]": plan, success_url: `${origin.origin}/business-services.html`, cancel_url: `${origin.origin}/business-services.html` });
-      const key = crypto.createHash("sha256").update(`business-checkout:${reference}:${version}:${plan}`).digest("hex");
+        "subscription_data[metadata][nexusRecordId]": recordId, "subscription_data[metadata][nexusPlan]": plan,
+        ...(trial === true ? { "subscription_data[trial_period_days]": String(frontDeskPlans.TRIAL_DAYS), payment_method_collection: "always" } : {}), success_url: `${origin.origin}/business-services.html`, cancel_url: `${origin.origin}/business-services.html` });
+      const key = crypto.createHash("sha256").update(`business-checkout:${reference}:${version}:${plan}${trial === true ? ":trial" : ""}`).digest("hex");
       const session = await request("https://api.stripe.com/v1/checkout/sessions", { method: "POST",
         headers: { authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, "content-type": "application/x-www-form-urlencoded", "idempotency-key": key }, body: form.toString() });
       let url; try { url = new URL(session.url); } catch { throw new NexusRuntimeError("business_checkout_invalid", "The provider returned no valid checkout URL.", 502); }
       if (!/^cs_[A-Za-z0-9_]+$/.test(String(session.id || "")) || url.protocol !== "https:" || url.hostname !== "checkout.stripe.com" || url.username || url.password) throw new NexusRuntimeError("business_checkout_invalid", "The provider returned an invalid checkout identity.", 502);
-      return { state: "checkout_created", provider: "stripe", sessionId: session.id, checkoutUrl: url.href, plan, paid: false };
+      return { state: "checkout_created", provider: "stripe", sessionId: session.id, checkoutUrl: url.href, plan, paid: false, ...(trial === true ? { trial: true } : {}) };
     },
     async refresh({ tenantId, ownerId, recordId, sessionId }) {
       if (!billingEnabled) unavailable("Business billing is disabled or unconfigured.");
       if (!/^cs_[A-Za-z0-9_]+$/.test(String(sessionId || ""))) throw new NexusRuntimeError("business_checkout_invalid", "No valid checkout session is stored.", 409);
       const session = await request(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`, { headers: { authorization: `Bearer ${env.STRIPE_SECRET_KEY}` } });
       if (session.id !== sessionId || session.client_reference_id !== `${tenantId}:${ownerId}:${recordId}`) throw new NexusRuntimeError("business_checkout_identity_mismatch", "Provider checkout identity does not match this workspace.", 502);
-      return { state: session.status === "complete" && session.payment_status === "paid" ? "active" : session.status === "expired" ? "expired" : "pending_payment",
-        paid: session.status === "complete" && session.payment_status === "paid", sessionId, providerVerified: true };
+      const started = session.status === "complete" && (session.payment_status === "paid" || session.payment_status === "no_payment_required");
+      return { state: started ? "active" : session.status === "expired" ? "expired" : "pending_payment", paid: started, sessionId, providerVerified: true };
     },
     async calendar({ title, start, end, notes }) {
       // calendarProvider.createEvent already has its own real/simulated-
