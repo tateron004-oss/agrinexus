@@ -15,6 +15,7 @@ const scheduling = require("../business/scheduling-voice.js");
 const pagesVoice = require("../business/pages-voice.js");
 const chatAnswer = require("./chat-answer.js");
 const receptionist = require("./receptionist.js");
+const frontDeskPlans = require("../business/front-desk-plans.js");
 const { localClock } = require("../brief/schedule.js");
 const { normalizeEditable } = require("../business/service.js");
 const { addDays, describeDay } = require("../personal/dates.js");
@@ -262,7 +263,8 @@ function createPublicPages({ runtime, env = process.env, now = () => new Date(),
       const businessName = String(state.record.data?.info?.businessName || state.page.title);
       let answer = chatAnswer.answerFor(state.editable, question, businessName);
       // (no written answer matched: the front desk answers from the same written facts, in the customer's language, or the page offers to take a message as before)
-      if (answer.kind === "none" && env.KYRO_FRONT_DESK_AI !== "0") {
+      // (once paid plans are on, the AI answers only for a business on a Kyro for Business plan; the owner's written answers always work)
+      if (answer.kind === "none" && env.KYRO_FRONT_DESK_AI !== "0" && frontDeskPlans.access(state.record.data?.subscription, env).chat) {
         let frontDesk = model;
         if (frontDesk === undefined) frontDesk = state.active?.planner?.model || null;
         answer = (await receptionist.receptionistAnswer({ model: frontDesk, editable: state.editable, businessName, question, tenantId: state.record.tenant_id })) || answer;
