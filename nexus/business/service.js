@@ -494,7 +494,11 @@ class BusinessService {
       fail("business_checkout_pending", "A checkout for this workspace is already pending. Use the existing checkout link, or refresh the subscription status once it has expired.", 409);
     }
     if (!this.providers.checkout) fail("business_provider_unavailable", "Business billing is unavailable.", 503);
-    const subscription = await this.providers.checkout({ tenantId: context.tenantId, ownerId: context.userId, recordId, version: record.version, plan: body.plan });
+    // the free first month is once per business (front-desk-plans.js TRIAL_DAYS)
+    const trial = body.trial === true;
+    if (trial && record.data.subscription?.trialUsed) fail("business_trial_used", "This business has already had its free first month.", 409);
+    const created = await this.providers.checkout({ tenantId: context.tenantId, ownerId: context.userId, recordId, version: record.version, plan: body.plan, trial });
+    const subscription = record.data.subscription?.trialUsed ? { ...created, trialUsed: true } : created;
     return this.repository.update({ tenantId: context.tenantId, recordId, actorId: context.userId, expectedVersion: record.version,
       data: { ...record.data, subscription }, provenance: { source: "stripe-checkout", paid: false } });
   }
@@ -534,12 +538,14 @@ class BusinessService {
     const current = record.data.subscription || {};
     if (current.sessionId !== session.id || session.client_reference_id !== [meta.nexusTenantId, meta.nexusOwnerId, meta.nexusRecordId].join(":")) fail("business_checkout_identity_mismatch", "Checkout does not belong to this record.", 409);
     if (current.eventId === event.id || (current.eventCreated || 0) > event.created) return { received: true, duplicateOrStale: true };
-    const paid = session.status === "complete" && session.payment_status === "paid";
+    // a free-first-month checkout completes with nothing to pay: Stripe has the card, and the plan starts now
+    const trialStart = current.trial === true && session.status === "complete" && session.payment_status === "no_payment_required";
+    const paid = (session.status === "complete" && session.payment_status === "paid") || trialStart;
     if (current.paid && !paid) return { received: true, ignored: true };
     const ids = typeof session.subscription === "string" && /^sub_[A-Za-z0-9_]+$/.test(session.subscription) ? { subscriptionId: session.subscription } : {};
     if (typeof session.customer === "string" && /^cus_[A-Za-z0-9_]+$/.test(session.customer)) ids.customerId = session.customer;
     const started = paid && !current.paid ? frontDeskPlans.newPeriod({ ...current, usage: null }, { periodStart: new Date(event.created * 1000).toISOString(), periodEnd: "" }) : current;
-    const subscription = { ...started, ...ids, paid, state: paid ? "active" : session.status === "expired" ? "expired" : "pending_payment",
+    const subscription = { ...started, ...ids, ...(trialStart ? { trialUsed: true } : {}), paid, state: paid ? "active" : session.status === "expired" ? "expired" : "pending_payment",
       providerVerified: true, eventId: event.id, eventCreated: event.created };
     await this.repository.update({ tenantId: meta.nexusTenantId, recordId: record.record_id, actorId: "stripe-webhook",
       expectedVersion: record.version, data: { ...record.data, subscription }, provenance: { source: "stripe-signed-event", eventId: event.id } });

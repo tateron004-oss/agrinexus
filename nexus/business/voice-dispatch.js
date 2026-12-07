@@ -1199,7 +1199,7 @@ async function run({ command = "", args = {}, confirmed, businessRequest, timeZo
     if (!isConfirmed) return { status: "needs-confirmation", requiresConfirmation: true, response: plan.prompt };
     let made;
     try {
-      made = await businessRequest({ method: "POST", pathname: `/api/nexus/runtime/business/clients/${resolved.client.record_id}/checkout`, body: { confirmed: true, consent: true, expectedVersion: resolved.client.version, plan: plan.plan } });
+      made = await businessRequest({ method: "POST", pathname: `/api/nexus/runtime/business/clients/${resolved.client.record_id}/checkout`, body: { confirmed: true, consent: true, expectedVersion: resolved.client.version, plan: plan.plan, ...(plan.trial ? { trial: true } : {}) } });
     } catch (error) {
       return { status: "needs-input", response: `I could not make the payment page, so nothing was charged. ${String(error?.message || "").replace(/\s+/g, " ").trim()}`.trim(), missingInformation: [] };
     }
