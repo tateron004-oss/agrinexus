@@ -14,6 +14,7 @@ const chatAnswer = require("../pages/chat-answer.js");
 const receptionist = require("../pages/receptionist.js");
 const { readSubmission, applySubmission } = require("../pages/public-pages.js");
 const { normalizeEditable } = require("./service.js");
+const frontDeskPlans = require("./front-desk-plans.js");
 
 const STEPS = Object.freeze(["start", "ask", "name", "message"]);
 const SAVE_ATTEMPTS = 4;
@@ -38,6 +39,8 @@ function createPhoneFrontDesk({ runtime, env = process.env, now = () => new Date
     const rows = await repository.list({ tenantId, workspaceId: "operations", recordType: "business-client", limit: 5 });
     const record = (rows || []).find(row => row && row.state !== "deleted" && !row.deleted_at && row.data);
     if (!record) return null;
+    // once paid plans are on, only a business on a plan with phone minutes has the phone front desk (front-desk-plans.js); the others keep the old decline
+    if (!frontDeskPlans.access(record.data.subscription, env).phone) return null;
     const editable = normalizeEditable(record.data.info || {}, record.data.editable || {});
     const name = tidy(record.data.info?.businessName, 120) || "this business";
     return { active, repository, record, editable, name };
@@ -82,9 +85,28 @@ function createPhoneFrontDesk({ runtime, env = process.env, now = () => new Date
     return true;
   }
 
-  async function turn({ tenantId, step = "start", speech = "", callerNumber = "", memo = {} } = {}) {
-    const found = await business(tenantId);
+  // the phone time since the last turn, added to the business's minutes this month (a call that ends without a goodbye loses only its last few seconds). Never stops the call.
+  async function countSeconds(found, seconds) {
+    if (!(Number(seconds) > 0)) return found;
+    let current = found;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const subscription = frontDeskPlans.addSeconds(current.record.data.subscription, seconds, now());
+        const updated = await current.repository.update({ tenantId: current.record.tenant_id, recordId: current.record.record_id, actorId: current.record.owner_id, expectedVersion: current.record.version, data: { ...current.record.data, subscription }, provenance: { source: "phone-front-desk-minutes" } });
+        const record = updated && updated.data ? { ...current.record, ...updated } : { ...current.record, version: current.record.version + 1, data: { ...current.record.data, subscription } };
+        return { ...current, record };
+      } catch (error) {
+        if (attempt === 1) { logger?.error?.("phone_front_desk.minutes_failed", { error: { code: error.code, message: error.message } }); return current; }
+        current = (await business(found.record.tenant_id)) || current;
+      }
+    }
+    return current;
+  }
+
+  async function turn({ tenantId, step = "start", speech = "", callerNumber = "", memo = {}, seconds = 0 } = {}) {
+    let found = await business(tenantId);
     if (!found) return null;
+    found = await countSeconds(found, seconds);
     const name = found.name;
     const said = tidy(speech, 400);
     const kept = { name: tidy(memo.name, 60), question: tidy(memo.question, 400) };

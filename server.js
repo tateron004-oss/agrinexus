@@ -19930,7 +19930,9 @@ async function phoneFrontDeskStep(db, body, startStep = "") {
   let turn = null;
   try {
     turn = await authoritativeNexusRuntime.phoneFrontDeskTurn({ tenantId: currentTenantId(), step: startStep || session.frontDeskStep || "start", speech: sanitizePilotText(body.SpeechResult || body.speechResult || "", 400),
-      callerNumber: phoneExternalPartyNumber(body), memo: session.frontDeskMemo || {} });
+      callerNumber: phoneExternalPartyNumber(body), memo: session.frontDeskMemo || {},
+      // the phone time since the last turn, counted against the business's monthly minutes (front-desk-plans.js)
+      seconds: startStep ? 0 : Math.max(0, Math.min(600, (Date.now() - (Date.parse(session.frontDeskLastAt || "") || Date.now())) / 1000)) });
   } catch (error) {
     logIntegration(db, { providerId: "phone-voice", module: "AI", action: "phone.front_desk_failed", status: "error", detail: "The phone front desk could not answer a turn.", metadata: { callSid: body.CallSid || body.callSid || null, code: error?.code || null } });
     turn = null;
@@ -19940,7 +19942,7 @@ async function phoneFrontDeskStep(db, body, startStep = "") {
     await writeDb(db);
     return goodbye("I'm sorry, I can't help with this call right now. Please try again later. Goodbye.");
   }
-  updatePhoneVoiceSession(db, session, { turnCount: turns, frontDeskStep: turn.next, frontDeskMemo: turn.hangup ? {} : turn.memo || {} });
+  updatePhoneVoiceSession(db, session, { turnCount: turns, frontDeskStep: turn.next, frontDeskMemo: turn.hangup ? {} : turn.memo || {}, frontDeskLastAt: new Date().toISOString() });
   if (startStep || turn.next === "end") logIntegration(db, { providerId: "phone-voice", module: "AI", action: startStep ? "phone.front_desk_started" : "phone.front_desk_ended", detail: startStep ? "A customer reached the business's phone front desk." : "A phone front desk call ended.", metadata: { from: redactPhoneNumber(phoneExternalPartyNumber(body)), callSid: body.CallSid || body.callSid || null } });
   await writeDb(db);
   if (turn.hangup) return goodbye(turn.say);

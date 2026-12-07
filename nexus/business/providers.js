@@ -3,6 +3,7 @@ const crypto = require("node:crypto");
 const { NexusRuntimeError } = require("../runtime/authoritative-task-engine");
 const { assistantStudioPrompt, agenticPlan } = require("./templates");
 const calendarProvider = require("../../server/providers/calendarProvider");
+const frontDeskPlans = require("./front-desk-plans");
 
 function unavailable(message) { throw new NexusRuntimeError("business_provider_unavailable", message, 503); }
 // Same clearly-approximate per-token rate used in nexus/brain/openai-planning-model.js
@@ -26,11 +27,12 @@ function createBusinessProviders({ env = process.env, fetchFn = globalThis.fetch
     if (!response.ok) throw new NexusRuntimeError("business_provider_failed", "The configured provider rejected the request; no successful outcome is claimed.", 502);
     return response.json();
   }
-  const plans = ["starter", "growth", "pro"].map(id => ({ id,
-    title: id[0].toUpperCase() + id.slice(1), configured: Boolean(env[`NEXUS_BUSINESS_${id.toUpperCase()}_PRICE_ID`]),
-    features: id === "starter" ? ["Client workspace", "Landing-page drafts", "Assistant package", "Social calendar"]
-      : id === "growth" ? ["Starter features", "CRM", "Phone workflow drafts", "Business workflow generation"]
-        : ["Growth features", "Assistant studio", "Communication preparation"] }));
+  // Kyro for Business plans (front-desk-plans.js, prices approved 6 Dec 2026). A plan's price is its own monthly amount unless an approved Stripe price id is set for it
+  // (NEXUS_BUSINESS_<PLAN>_PRICE_ID), so no Stripe dashboard step is needed to sell it. "growth" is the older plan name, kept only for a configured price id.
+  const priceIdFor = id => { const value = env[`NEXUS_BUSINESS_${String(id).toUpperCase()}_PRICE_ID`]; return /^price_[A-Za-z0-9]+$/.test(String(value || "")) ? value : ""; };
+  const plans = [...frontDeskPlans.PLAN_IDS.map(id => { const plan = frontDeskPlans.PLANS[id]; return { id, title: plan.name, configured: true, monthlyCents: plan.cents, phoneMinutes: plan.minutes,
+    features: plan.minutes ? ["AI web chat front desk", `Phone front desk, ${plan.minutes} minutes a month`, `${plan.numbers} business phone number${plan.numbers > 1 ? "s" : ""}`, "Messages saved to your customers"] : ["AI web chat front desk", "Messages saved to your customers"] }; }),
+    { id: "growth", title: "Growth", configured: Boolean(priceIdFor("growth")), features: ["Starter features", "CRM", "Phone workflow drafts", "Business workflow generation"] }];
   return Object.freeze({
     status() { return { aiConfigured: Boolean(aiEnabled), billingConfigured: Boolean(billingEnabled),
       liveCertified: false, templatesAvailable: true, plans }; },
@@ -82,15 +84,20 @@ function createBusinessProviders({ env = process.env, fetchFn = globalThis.fetch
     },
     async checkout({ tenantId, ownerId, recordId, version, plan }) {
       if (!billingEnabled) unavailable("Business billing is disabled or unconfigured; no checkout was created.");
-      const priceId = env[`NEXUS_BUSINESS_${String(plan).toUpperCase()}_PRICE_ID`];
-      if (!plans.some(item => item.id === plan) || !/^price_[A-Za-z0-9]+$/.test(String(priceId || ""))) unavailable("An approved provider price is required for this plan.");
+      const priceId = priceIdFor(plan);
+      const listed = frontDeskPlans.PLANS[plan] || null;
+      if (!plans.some(item => item.id === plan) || (!priceId && !listed)) unavailable("An approved provider price is required for this plan.");
       let origin;
       try { origin = new URL(env.NEXUS_BUSINESS_RETURN_ORIGIN); } catch { unavailable("The business checkout return origin is not configured."); }
       if (origin.protocol !== "https:" || origin.username || origin.password || origin.pathname !== "/" || origin.search || origin.hash) unavailable("Checkout requires a configured HTTPS origin without a path or credentials.");
       const reference = `${tenantId}:${ownerId}:${recordId}`;
-      const form = new URLSearchParams({ mode: "subscription", "line_items[0][price]": priceId, "line_items[0][quantity]": "1",
+      const price = priceId ? { "line_items[0][price]": priceId } : { "line_items[0][price_data][currency]": "usd", "line_items[0][price_data][unit_amount]": String(listed.cents),
+        "line_items[0][price_data][recurring][interval]": "month", "line_items[0][price_data][product_data][name]": `Kyro for Business: ${listed.name}` };
+      // the same three ids on the subscription itself, so its monthly invoices and its cancellation find the workspace too
+      const form = new URLSearchParams({ mode: "subscription", ...price, "line_items[0][quantity]": "1",
         client_reference_id: reference, "metadata[nexusTenantId]": tenantId, "metadata[nexusOwnerId]": ownerId,
-        "metadata[nexusRecordId]": recordId, success_url: `${origin.origin}/business-services.html`, cancel_url: `${origin.origin}/business-services.html` });
+        "metadata[nexusRecordId]": recordId, "metadata[nexusPlan]": plan, "subscription_data[metadata][nexusTenantId]": tenantId, "subscription_data[metadata][nexusOwnerId]": ownerId,
+        "subscription_data[metadata][nexusRecordId]": recordId, "subscription_data[metadata][nexusPlan]": plan, success_url: `${origin.origin}/business-services.html`, cancel_url: `${origin.origin}/business-services.html` });
       const key = crypto.createHash("sha256").update(`business-checkout:${reference}:${version}:${plan}`).digest("hex");
       const session = await request("https://api.stripe.com/v1/checkout/sessions", { method: "POST",
         headers: { authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, "content-type": "application/x-www-form-urlencoded", "idempotency-key": key }, body: form.toString() });
