@@ -27,6 +27,7 @@ const { createMemoryNotifications, createMemoryRepeatStore } = require("../remin
 const { createMemoryContactStore } = require("../memory/memory-contact-store.js");
 const { createMemoryRecords } = require("../health/memory-records.js");
 const { createPublicPages } = require("../pages/public-pages.js");
+const { createPhoneFrontDesk } = require("../business/phone-front-desk.js");
 
 function safeDatabaseIdentifier(value) {
   return String(value || "").replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 128);
@@ -56,6 +57,13 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
     env, logger,
     notify: async ({ tenantId, userId, key, title, body }) => { const active = await runtime(); return active.notifications.enqueue({ tenantId, userId, channel: "push", scheduledAt: new Date(), idempotencyKey: key, content: { title, body, kind: "page_answer" } }); }
   });
+  // Kyro for Business, the phone front desk: a customer calling a business's own number (see nexus/business/phone-front-desk.js; the TwiML is in server.js)
+  const phoneFrontDesk = createPhoneFrontDesk({
+    runtime: async () => { const active = await runtime(); await active.ready; return active; },
+    env, logger,
+    notify: async ({ tenantId, userId, key, title, body }) => { const active = await runtime(); return active.notifications.enqueue({ tenantId, userId, channel: "push", scheduledAt: new Date(), idempotencyKey: key, content: { title, body, kind: "phone_message" } }); }
+  });
+  const phoneFrontDeskTurn = request => phoneFrontDesk.turn(request);
   async function handle(req, res, url, send) {
     if (url.pathname.startsWith("/p/")) return publicPages.handle(req, res, url);
     if (!url.pathname.startsWith("/api/nexus/runtime")) return false;
@@ -1008,7 +1016,7 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
       return String(rows.map(row => row.content).find(fact => fact && fact.kind === "location" && typeof fact.value === "string" && fact.value)?.value || "");
     } catch { return ""; }
   }
-  return Object.freeze({ handle, status, businessRequest, healthReadingsStoreFor, savedTownFor, behaviorTurnRequest, behaviorAcknowledgeRequest, behaviorConfirmRequest, requestDeletionRequest, repeatReminderTurnRequest, deliveryRemindersFor, contactBookFor, memoryHealthReadingRecords: memoryReadings });
+  return Object.freeze({ handle, status, businessRequest, healthReadingsStoreFor, savedTownFor, behaviorTurnRequest, behaviorAcknowledgeRequest, behaviorConfirmRequest, requestDeletionRequest, repeatReminderTurnRequest, deliveryRemindersFor, contactBookFor, phoneFrontDeskTurn, memoryHealthReadingRecords: memoryReadings });
 }
 
 async function runObjectiveProbe(probe, { active, env, releaseSha }) {
