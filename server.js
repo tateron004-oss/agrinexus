@@ -19902,6 +19902,59 @@ function phoneRealtimeClassicFallbackUrl(env = process.env) {
 // reaches an authenticated identity, real account data, or any tool --
 // this is a pure TwiML dial/record flow with no model or tool-call
 // involvement, so it cannot reopen the access hole PR #570 closed.
+// KYRO FOR BUSINESS, THE PHONE FRONT DESK (owner, 6 Dec 2026: "start the phone front desk"). A caller who is not one of a business's own people, calling that business's own
+// number (a number linked to a business space, never the platform's own line), reaches the front desk instead of the decline: it says it is an automatic helper, answers only
+// from what the owner wrote down (nexus/business/phone-front-desk.js), and takes a name and message for the owner. Off unless PHONE_FRONT_DESK_ENABLED is "true". Like screening,
+// the caller never reaches an account, a tool or anything but the business's own written facts; the step and what they said are kept server-side for this call only, never in a URL.
+function phoneFrontDeskEnabled(env = process.env) {
+  return String(env.PHONE_FRONT_DESK_ENABLED || "").trim().toLowerCase() === "true";
+}
+const PHONE_FRONT_DESK_MAX_TURNS = Math.max(4, Math.min(30, Number(process.env.PHONE_FRONT_DESK_MAX_TURNS) || 12));
+function phoneFrontDeskLanguage(env = process.env) {
+  return /^[a-z]{2}-[A-Z]{2}$/.test(String(env.PHONE_FRONT_DESK_LANGUAGE || "")) ? env.PHONE_FRONT_DESK_LANGUAGE : "en-US";
+}
+async function phoneFrontDeskStep(db, body, startStep = "") {
+  const language = phoneFrontDeskLanguage(process.env);
+  const session = getPhoneVoiceSession(db, `front-desk:${phoneSessionKey(body)}`);
+  const turns = Number(session.turnCount || 0) + 1;
+  const goodbye = async text => `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  ${await phoneVoicePrompt(text, language)}
+  <Hangup/>
+</Response>`;
+  if (turns > PHONE_FRONT_DESK_MAX_TURNS) {
+    updatePhoneVoiceSession(db, session, { turnCount: turns, frontDeskStep: "end", frontDeskMemo: {} });
+    await writeDb(db);
+    return goodbye("This call has reached its maximum length. Please call again if you need anything else. Goodbye.");
+  }
+  let turn = null;
+  try {
+    turn = await authoritativeNexusRuntime.phoneFrontDeskTurn({ tenantId: currentTenantId(), step: startStep || session.frontDeskStep || "start", speech: sanitizePilotText(body.SpeechResult || body.speechResult || "", 400),
+      callerNumber: phoneExternalPartyNumber(body), memo: session.frontDeskMemo || {} });
+  } catch (error) {
+    logIntegration(db, { providerId: "phone-voice", module: "AI", action: "phone.front_desk_failed", status: "error", detail: "The phone front desk could not answer a turn.", metadata: { callSid: body.CallSid || body.callSid || null, code: error?.code || null } });
+    turn = null;
+  }
+  if (!turn) {
+    if (startStep) return null;
+    await writeDb(db);
+    return goodbye("I'm sorry, I can't help with this call right now. Please try again later. Goodbye.");
+  }
+  updatePhoneVoiceSession(db, session, { turnCount: turns, frontDeskStep: turn.next, frontDeskMemo: turn.hangup ? {} : turn.memo || {} });
+  if (startStep || turn.next === "end") logIntegration(db, { providerId: "phone-voice", module: "AI", action: startStep ? "phone.front_desk_started" : "phone.front_desk_ended", detail: startStep ? "A customer reached the business's phone front desk." : "A phone front desk call ended.", metadata: { from: redactPhoneNumber(phoneExternalPartyNumber(body)), callSid: body.CallSid || body.callSid || null } });
+  await writeDb(db);
+  if (turn.hangup) return goodbye(turn.say);
+  const action = `${process.env.PUBLIC_BASE_URL || ""}/api/voice/phone/front-desk`;
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Gather input="speech" action="${xmlEscape(action)}" method="POST" language="${xmlEscape(language)}" speechTimeout="auto" actionOnEmptyResult="true">
+    ${await phoneVoicePrompt(turn.say, language)}
+  </Gather>
+  ${twilioSay("I did not hear anything. Goodbye.", language)}
+  <Hangup/>
+</Response>`;
+}
+
 function phoneScreeningEnabled(env = process.env) {
   env = senderOverride.resolve(env);
   return env.PHONE_SCREENING_ENABLED === "true";
@@ -53851,6 +53904,11 @@ async function api(req, res, url) {
     // PR #570 access fix (the caller never reaches an authenticated identity
     // or a tool, only a plain dial/record TwiML flow).
     if (!resolveAuthorizedPhoneCaller(db, body)) {
+      // a business's own number: its customers reach the front desk (when on and the business has a workspace), never the platform's own line
+      if (phoneFrontDeskEnabled(process.env) && process.env.PUBLIC_BASE_URL && businessSpaces.currentSpace() !== businessSpaces.DEFAULT_SPACE) {
+        const frontDesk = await phoneFrontDeskStep(db, body, "start");
+        if (frontDesk) return twimlResponse(res, frontDesk);
+      }
       if (phoneScreeningEnabled(process.env) && process.env.PUBLIC_BASE_URL) {
         logIntegration(db, {
           providerId: "phone-voice", module: "AI", action: "phone.screening_started",
@@ -53942,6 +54000,20 @@ async function api(req, res, url) {
 </Response>`);
   }
 
+  if (url.pathname === "/api/voice/phone/front-desk" && req.method === "POST") {
+    const body = await readBody(req);
+    if (!validTwilioWebhookSignature(req, url, body)) {
+      return send(res, 403, { ok: false, error: "Invalid Twilio webhook signature", noSecretValues: true });
+    }
+    if (!phoneFrontDeskEnabled(process.env) || businessSpaces.currentSpace() === businessSpaces.DEFAULT_SPACE) {
+      return twimlResponse(res, `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  ${twilioSay("Goodbye.", "en-US")}
+  <Hangup/>
+</Response>`);
+    }
+    return twimlResponse(res, await phoneFrontDeskStep(db, body));
+  }
   if (url.pathname === "/api/voice/phone/screening-gather" && req.method === "POST") {
     const body = await readBody(req);
     if (!validTwilioWebhookSignature(req, url, body)) {
