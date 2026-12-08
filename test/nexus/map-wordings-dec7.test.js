@@ -44,8 +44,8 @@ test("the route asked as a question, or with give me or tell me, is read out bet
 });
 
 test("the wider matchers are versioned so phones fetch them", () => {
-  assert.match(fs.readFileSync(path.join(__dirname, "..", "..", "public", "index.html"), "utf8"), /kyro-navigation\.js\?v=kyro-navigation-9/);
-  assert.match(fs.readFileSync(path.join(__dirname, "..", "..", "public", "sw.js"), "utf8"), /kyro-navigation\.js\?v=kyro-navigation-9/);
+  assert.match(fs.readFileSync(path.join(__dirname, "..", "..", "public", "index.html"), "utf8"), /kyro-navigation\.js\?v=kyro-navigation-10/);
+  assert.match(fs.readFileSync(path.join(__dirname, "..", "..", "public", "sw.js"), "utf8"), /kyro-navigation\.js\?v=kyro-navigation-10/);
 });
 
 // ---- any place, in any country (the owner, 7 December 2026: Memphis, Dallas and Fresno were only examples) ----

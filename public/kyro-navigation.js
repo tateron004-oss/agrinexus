@@ -53,6 +53,17 @@
     const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
     return 2 * EARTH * Math.asin(Math.min(1, Math.sqrt(h)));
   }
+  // The two places of a route, when a name belongs to more than one place ("Guadalajara" is Spain's before Mexico's, so "Mexico City to Guadalajara" was drawn through Spain; found by the owner's tests, 7 December 2026).
+  // The best-known reading of each is used, unless that pair is too far apart to drive (over 6,000 km) and another pair of the same names is not: then the nearest such pair is the one meant.
+  const DRIVABLE_METERS = 6000000;
+  function pickPair(starts, ends) {
+    const first = [starts[0], ends[0]];
+    const apart = pair => distanceBetween({ lat: Number(pair[0].lat), lng: Number(pair[0].lng) }, { lat: Number(pair[1].lat), lng: Number(pair[1].lng) });
+    if (apart(first) <= DRIVABLE_METERS) return first;
+    let best = null;
+    for (const a of starts) for (const b of ends) { const pair = [a, b]; if (!best || apart(pair) < apart(best)) best = pair; }
+    return best && apart(best) <= DRIVABLE_METERS ? best : first;
+  }
   // ---------- the words, in English and Kiswahili ----------
   // English is the fallback. The Swahili is a first draft that needs a fluent speaker to review it (see nexus/i18n/sw.js). The server words each
   // turn ("Turn left onto ..."); these are the phone's own sentences around them.
@@ -521,12 +532,13 @@
     // The steps between two named places, read out: neither is where the person is, so no location is read and nothing starts following them. The first steps are said; the rest are counted.
     async function between(fromText, toText, mode, language) {
       // Each place is looked up on its own, with nothing to bias it toward the other: a route request that looks the destination up "near" the start finds an "Oakland" or a "Mombasa" next door instead of the far one that was meant.
-      const lookup = async text => (((await api({ action: "search", query: text }))?.places) || []).find(place => Number.isFinite(Number(place?.lat)) && Number.isFinite(Number(place?.lng)));
-      let start; let end;
-      try { start = await lookup(fromText); } catch { return tx(language, "routeFailed"); }
-      if (!start) return tx(language, "betweenNoPlace", { place: fromText });
-      try { end = await lookup(toText); } catch { return tx(language, "routeFailed"); }
-      if (!end) return tx(language, "betweenNoPlace", { place: toText });
+      const lookup = async text => (((await api({ action: "search", query: text, count: 6 }))?.places) || []).filter(place => Number.isFinite(Number(place?.lat)) && Number.isFinite(Number(place?.lng)));
+      let starts; let ends;
+      try { starts = await lookup(fromText); } catch { return tx(language, "routeFailed"); }
+      if (!starts.length) return tx(language, "betweenNoPlace", { place: fromText });
+      try { ends = await lookup(toText); } catch { return tx(language, "routeFailed"); }
+      if (!ends.length) return tx(language, "betweenNoPlace", { place: toText });
+      const [start, end] = pickPair(starts, ends);
       let route;
       try { route = (await api({ action: "route", from: { lat: Number(start.lat), lng: Number(start.lng) }, to: { lat: Number(end.lat), lng: Number(end.lng) }, mode, language })).route; }
       catch (error) { return error?.message && !/failed|network/i.test(error.message) ? error.message : tx(language, "routeFailed"); }
