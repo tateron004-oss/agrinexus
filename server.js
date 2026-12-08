@@ -21041,7 +21041,7 @@ const OPENAI_NATIVE_TRANSCRIPTION_HINTS = {
   yo: "Kyro ń sọ èdè Yorùbá. Koach Learn. Bẹ́ẹ̀ni, rárá, ẹ káàbọ̀, báwo ni, iṣẹ́ àgbẹ̀, ẹ̀kọ́. English: Switch to English, Hausa, Amharic, Yoruba, Igbo, Kiswahili, French, Arabic, Spanish or Portuguese. Close the screen.",
   ig: "Kyro na-asụ Igbo. Koach Learn. Ee, mba, ndewo, kedu, biko, daalụ, ọrụ ugbo, mmụta. English: Switch to English, Hausa, Amharic, Yoruba, Igbo, Kiswahili, French, Arabic, Spanish or Portuguese. Close the screen."
 };
-const OPENAI_REALTIME_TRANSCRIPTION_HINT = "Write down exactly the words the person says, word for word. Never write, draft or answer anything for them. Kyro, AgriNexus, Koach Learn. Close it. Close the screen. Show my notes, reminders, checklists. Kisumu, Nairobi, Nakuru, Mombasa, Lagos, Stockton, Sacramento. Maize, sorghum, cassava. Hausa, Yoruba, Igbo, Amharic.";
+const OPENAI_REALTIME_TRANSCRIPTION_HINT = "Write only the words said. Kyro, AgriNexus, Koach Learn. Close it. Close the screen. Show my notes, reminders, checklists. Kisumu, Nairobi, Nakuru, Mombasa, Lagos, Stockton, Sacramento. Maize, sorghum, cassava. Hausa, Yoruba, Igbo, Amharic.";
 // Amharic: the voice model's spoken Amharic was often badly worded while its written Amharic is good (local voice run and a typed check, 25 Nov 2026), so an Amharic session is
 // text-only and the page reads each answer aloud with the speech service (public/app.js, kyroPageSpeaks).
 // Yoruba and Igbo too (live sweep, 26 Nov 2026): their speech-to-text wrote what was said word for word ("Ó rẹ mi gan an. Kíni kín ṣe?", I am very tired, what should I do?), but the

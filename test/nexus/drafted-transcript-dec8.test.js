@@ -19,9 +19,10 @@ test("a transcript with emoji, hashtags or [placeholders] is written text, not s
 });
 
 test("the page asks to hear it again once, and is not taken by the old transcript routes; the speech-to-text is told to write down only the words said", () => {
-  assert.match(page, /if \(trimmed && source !== "tool-call" && !kyroActiveVoiceIntake && typeof kyroDraftedTranscript === "function" && kyroDraftedTranscript\(trimmed\)\) \{\s+if \(Date\.now\(\) - kyroDraftedAskedAt > 15000\) \{/);
+  assert.match(page, /if \(trimmed && source !== "tool-call" && !kyroActiveVoiceIntake && kyroHearDraftedTranscript\(trimmed\)\) return true;/);
+  assert.match(page, /function kyroHearDraftedTranscript\(trimmed\) \{\s+if \(!kyroDraftedTranscript\(trimmed\)\) return false;\s+if \(Date\.now\(\) - kyroDraftedAskedAt > 15000\) \{/);
   assert.match(page, /Sorry, I did not catch that\. Please say it again\./);
   const hint = /const OPENAI_REALTIME_TRANSCRIPTION_HINT = "([^"]+)";/.exec(server)[1];
-  assert.match(hint, /^Write down exactly the words the person says, word for word\. Never write, draft or answer anything for them\. /);
+  assert.match(hint, /^Write only the words said\. /);
   assert.match(hint, /Kyro, AgriNexus, Koach Learn\./);
 });
