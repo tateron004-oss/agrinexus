@@ -105,13 +105,15 @@ function createNavigationService({ env = process.env, fetchImpl = globalThis.fet
     return unique.length ? unique.join(", ") : text(place.display_name, 90);
   }
 
-  async function search({ query, near }) {
+  async function search({ query, near, count }) {
     const q = text(query, 120); if (!q) throw fail(400, "invalid_query", "Say where you want to go.");
     const origin = near ? point(near, "near") : null;
-    const cacheKey = `${q.toLowerCase()}|${origin ? `${origin.lat.toFixed(3)},${origin.lng.toFixed(3)}` : ""}`;
+    // (a route between two named places asks for up to six readings of each name, to tell Mexico's Guadalajara from Spain's; everything else asks for three)
+    const wanted = Math.min(6, Math.max(1, Math.round(Number(count)) || 3));
+    const cacheKey = `${q.toLowerCase()}|${origin ? `${origin.lat.toFixed(3)},${origin.lng.toFixed(3)}` : ""}${wanted === 3 ? "" : `|${wanted}`}`;
     const cachedPlaces = fromCache(searchCache, cacheKey);
     if (cachedPlaces) return cachedPlaces;
-    const url = new URL(`${urls.geocoder}/search`); url.searchParams.set("q", q); url.searchParams.set("format", "jsonv2"); url.searchParams.set("limit", "5"); url.searchParams.set("addressdetails", "1");
+    const url = new URL(`${urls.geocoder}/search`); url.searchParams.set("q", q); url.searchParams.set("format", "jsonv2"); url.searchParams.set("limit", wanted > 3 ? "10" : "5"); url.searchParams.set("addressdetails", "1");
     // Prefer what is close to the person (about 1 degree, roughly 110 km), without excluding the rest of the world.
     // Found live (navigation correctness audit): unclamped, this could send
     // a longitude past +/-180 near the antimeridian or a latitude past
@@ -131,7 +133,7 @@ function createNavigationService({ env = process.env, fetchImpl = globalThis.fet
     if (!places.length && usesBackupSearch) places = await backupSearch(q, origin);
     if (!places.length && failure) throw failure;
     if (origin) places.sort((a, b) => a.distanceMeters - b.distanceMeters);
-    const result = places.slice(0, 3);
+    const result = places.slice(0, wanted);
     toCache(searchCache, cacheKey, result);
     return result;
   }
@@ -224,7 +226,10 @@ function createNavigationService({ env = process.env, fetchImpl = globalThis.fet
     if (allowStraightLine === true && apart >= AIR_ONLY_METERS) return airFor();
     const url = `${urls[profile]}/${start.lng},${start.lat};${end.lng},${end.lat}?overview=full&geometries=geojson&steps=true&alternatives=false`;
     const payload = await getJson(url);
-    if (payload.code === "NoRoute" || !Array.isArray(payload.routes) || !payload.routes[0]) { if (allowStraightLine === true && profile === "drive") return airFor(); throw fail(404, "no_route", "I couldn't find a way there by that route."); }
+    // A road cannot be shorter than the straight line between its two ends. A "route" that is (Mexico City to Guadalajara in Spain came back as 919 km along roads in Portugal, 7 December 2026) was snapped to the wrong places
+    // by the road service: it is no route between these two points.
+    const impossible = Array.isArray(payload.routes) && payload.routes[0] && apart >= 50000 && Number(payload.routes[0].distance) < apart * 0.85;
+    if (payload.code === "NoRoute" || !Array.isArray(payload.routes) || !payload.routes[0] || impossible) { if (allowStraightLine === true && profile === "drive") return airFor(); throw fail(404, "no_route", "I couldn't find a way there by that route."); }
     let built; try { built = buildRoute(payload.routes[0], { language: languageOf(language) }); } catch { throw fail(502, "navigation_provider_error", "The directions service gave me a route I couldn't follow."); }
     return { ...built, mode: profile, destination: { label: destinationLabel, lat: end.lat, lng: end.lng }, provider: profile === "walk" && urls.walk === DEFAULTS.walk ? "openstreetmap-foot" : urls.drive === DEFAULTS.drive ? "openstreetmap-osrm" : "custom" };
   }
