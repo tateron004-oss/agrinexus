@@ -55212,6 +55212,14 @@ function kyroHandleSpokenOpenOnce(text, options = {}) {
     void handleNexusUnifiedBrainRuntimeCommand(said, { source: "typed", kyroDirect: true });
     return true;
   }
+  // "Stop." in a practice lesson (letters, counting) or a practice interview: said aloud it ends the lesson on the server, the same as when typed. The voice model sometimes answered "Okay." and passed nothing on,
+  // and the lesson stayed open and took the next request (found by the live voice run of 8 Dec 2026).
+  if (!options.typed && typeof kyroTypedLessonOpen !== "undefined" && kyroTypedLessonOpen && typeof KYRO_PRACTICE_STOP !== "undefined" && !kyroTutorOpen() && KYRO_PRACTICE_STOP.test(said)) {
+    kyroTakeOverTurn();
+    kyroTutorSentAt = Date.now();
+    void handleNexusUnifiedBrainRuntimeCommand(said, { source: "typed", kyroDirect: true });
+    return true;
+  }
   // "Open the Sales Plan document", "read my latest document": that one document opens, with its words and the Download button (it used to list all of them and say "it's open").
   const namedDocument = kyroNamedDocument(said);
   if (namedDocument) {
@@ -56785,6 +56793,8 @@ function kyroNoteSessionEnded(path) {
 }
 function kyroShowResultScreen(toolName, command, result) {
   try {
+    // a practice lesson or interview answered (by the voice tool as well as typed): the page knows it is open, so a spoken "stop" ends it even when the voice model does not pass it on
+    if (result && typeof result.intent === "string" && /^conversation\.practice_(?:lesson|interview)$/.test(result.intent)) kyroTypedLessonOpen = !KYRO_PRACTICE_ENDED.test(String(result.response || ""));
     if (!kyroResultScreenEligible(toolName, result)) return false;
     // a plain "open health" is the help screen, and the telehealth intake, selling, a résumé and an application are real forms (when the server is opening one for it): none of those is an answer.
     // A note that mentions buying seeds is not a form: it has nothing to open, so its answer is shown.
@@ -56983,6 +56993,9 @@ async function kyroRunToolAnswer(command, source, tool, options = {}) {
 }
 // True from a typed lesson or practice interview starting until the person leaves it (see kyroTypedLessonReply).
 let kyroTypedLessonOpen = false;
+// What a practice lesson or interview says when it ends ("Okay, we have stopped", "tumesimama", the finished lesson, the stopped interview), and the words that end one when said aloud.
+const KYRO_PRACTICE_ENDED = /\b(?:we have stopped|have stopped|tumesimama|stopped (?:the )?practice|well done|you finished|umemaliza|good work finishing)\b/i;
+const KYRO_PRACTICE_STOP = /^(?:(?:ok(?:ay)?|please|now)[,.]?\s+)?(?:stop(?:\s+(?:the|this|my))?(?:\s+(?:lesson|practice|tutoring|teaching|interview|it|now|please))?|quit|exit|i'?m done|that'?s enough|no more|acha(?:\s+somo)?|maliza|simama)[.!?]*$/i;
 // While a typed lesson or interview is under way, "next", "again", "stop" or a one- or two-word answer (a letter, a number) is for the lesson, as it is when said.
 function kyroTypedLessonReply(text) {
   const t = String(text || "").trim().replace(/[.!?]+$/g, "");

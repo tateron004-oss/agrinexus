@@ -80,7 +80,7 @@ const wordCount = text => (text ? text.split(/\s+/).length : 0);
 
 const REPEAT = /^(?:repeat(?: that| the question| it)?|say (?:that|it) again|again|pardon|what|what was the question|rudia(?: tena| swali)?|sema tena|nirudie|samahani)$/;
 const SKIP = /^(?:skip|next|next question|pass|i don'?t know|ruka|pita|swali linalofuata|sijui)$/;
-const STOP = /^(?:stop|quit|exit|enough|done|finish(?:ed)?|i'?m done|that'?s enough|cancel|end|no more|acha|niache|maliza|ghairi|tosha|inatosha|basi|simama)$/;
+const STOP = /^(?:(?:please )?stop(?: (?:the|this|my) (?:practice|interview))?(?: (?:practice|interview|it|now|please))?|quit|exit|enough|done|finish(?:ed)?|i'?m done|that'?s enough|cancel|end|no more|acha|niache|maliza|ghairi|tosha|inatosha|basi|simama)$/;
 // Not an answer to an interview question: a command, or a request to be told or taught something ("explain crop rotation to me").
 const OTHER_REQUEST = /^(?:what(?:'s| is| are)? the (?:weather|time|date|price)|what time is it|whats the|call|open|show|send|play|remind|set a|add|delete|cancel my|find|search|explain|teach me|translate|read me|give me|piga|fungua|onyesha|tuma|cheza|nikumbushe|tafuta|eleza|nifundishe)\b|\bremind me\b|\bweather\b/;
 
