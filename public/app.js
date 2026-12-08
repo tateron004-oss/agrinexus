@@ -55059,8 +55059,6 @@ function kyroHandleSpokenOpen(text, options = {}) {
   // Said aloud, the words reach the page twice: as the transcript and as the model's own tool call. The second is not done again (a typed repeat always is).
   const spokenKey = options.typed ? "" : said.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
   if (spokenKey && kyroLastSpokenOpen.key === spokenKey && Date.now() - kyroLastSpokenOpen.at < 5000) return true;
-  // The voice model words a spoken "play a video about X" as "show me videos about X" in its tool call: the video the page has just started is the answer, not a gallery over it.
-  if (!options.typed && Date.now() - kyroVideoPlayedAt < 6000 && typeof kyroVisualRequestKind === "function" && kyroVisualRequestKind(said) === "videos") return true;
   if (kyroSpokenOpenOwns(said)) kyroDismissStaleWorkspace(said); // a map left open does not hide what this request opens
   const handled = kyroHandleSpokenOpenOnce(said, options);
   if (handled && spokenKey) kyroLastSpokenOpen = { key: spokenKey, at: Date.now() };
@@ -55165,6 +55163,8 @@ function kyroHandleSpokenOpenOnce(text, options = {}) {
     void handleNexusUnifiedBrainRuntimeCommand(said, { source: "typed", kyroDirect: true });
     return true;
   }
+  // The voice model words a spoken "play a video about X" as "show me videos about X" in its tool call: the video the page has just started is the answer, not a gallery over it.
+  if (!options.typed && Date.now() - kyroVideoPlayedAt < 6000 && typeof kyroVisualRequestKind === "function" && kyroVisualRequestKind(said) === "videos") return true;
   // "The next part", "part 3", "read on": the next part of the Word or Excel file just read out
   const filePart = typeof kyroFileReadingMore === "function" ? kyroFileReadingMore(said) : 0;
   if (filePart) { kyroTakeOverTurn(); void kyroContinueFileReading(filePart, lang); return true; }

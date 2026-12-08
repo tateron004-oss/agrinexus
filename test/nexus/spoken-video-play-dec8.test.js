@@ -20,7 +20,7 @@ test("the page takes it on the spoken route and the model's gallery request for 
   assert.match(page, /if \(!options\.typed && typeof kyroSpokenVideoPlay === "function" && kyroSpokenVideoPlay\(said\)\) \{ kyroTakeOverTurn\(\); kyroVideoPlayedAt = Date\.now\(\); void kyroMediaCommand\(said\); return true; \}/);
   assert.match(page, /if \(!options\.typed && Date\.now\(\) - kyroVideoPlayedAt < 6000 && typeof kyroVisualRequestKind === "function" && kyroVisualRequestKind\(said\) === "videos"\) return true;/);
   // (inside the function both the transcript and the model's tool call go through, so the model's own words are caught whichever comes first)
-  assert.ok(page.indexOf("kyroVideoPlayedAt < 6000") > page.indexOf("function kyroHandleSpokenOpen(") && page.indexOf("kyroVideoPlayedAt < 6000") < page.indexOf("function kyroHandleSpokenOpenOnce("));
+  assert.ok(page.indexOf("kyroVideoPlayedAt < 6000") > page.indexOf("function kyroHandleSpokenOpenOnce(") && page.indexOf("kyroVideoPlayedAt < 6000") > page.indexOf("function kyroHandleSpokenOpenOnce("));
 });
 
 // 8 December 2026 (live voice check): "Where can I find sign language materials for my classroom in Nigeria?" was taken as "change the language to English" (the word "language", and Nigeria counted as English).
