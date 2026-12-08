@@ -53686,6 +53686,12 @@ function kyroVoiceIntakeOwnsTurn(command) {
 // legacy routing for this utterance). Order matters: an active intake's own crisis check runs
 // BEFORE anything else, preserving the same safety guarantee executeGenesisWorkspaceFromFinalTranscript
 // already gives every other transcript (see handleNexusMentalHealthBehavioralWellnessCommand below).
+let kyroDraftedAskedAt = 0;
+// Emoji, two hashtags, or a [bracketed placeholder] ("[Insert Date]", "[Your Business Name]"): written text, not speech.
+function kyroDraftedTranscript(text) {
+  const said = String(text || "");
+  try { return /\p{Extended_Pictographic}/u.test(said) || (said.match(/(?:^|\s)#[\p{L}\p{N}_]{2,}/gu) || []).length >= 2 || /\[(?:insert|your|name|date|time|address|business|company|salon|phone|website|link)[^\]]{0,40}\]/i.test(said); } catch { return false; }
+}
 function routeKyroVoiceIntakeTranscript({ transcript, utteranceId, source }) {
   const trimmed = String(transcript || "").trim();
   // The sign-in has ended: whatever was asked, the answer is that one plain sentence (the page would otherwise start the request and the voice would say nothing).
@@ -53696,6 +53702,16 @@ function routeKyroVoiceIntakeTranscript({ transcript, utteranceId, source }) {
     renderKyroVoiceIntakePanel(null);
     // This very turn was heard while the model was told not to answer, so it would never have been answered: have it watched like any other turn.
     kyroAnswerHeardTurn("intake-expired");
+  }
+  // The speech-to-text sometimes WRITES what it was asked to write ("Write a Facebook post for my salon opening" came back as the post itself, with emoji, hashtags and [Insert Date]) instead of the words said. Nothing a person
+  // says aloud has those in it, so such a transcript is not taken as a request, and the voice model's own draft is not left to talk over it: the person is asked to say it again (live voice run, 8 Dec 2026).
+  if (trimmed && source !== "tool-call" && !kyroActiveVoiceIntake && typeof kyroDraftedTranscript === "function" && kyroDraftedTranscript(trimmed)) {
+    if (Date.now() - kyroDraftedAskedAt > 15000) {
+      kyroDraftedAskedAt = Date.now();
+      try { kyroTakeOverTurn(); } catch { /* nothing to cut off */ }
+      try { kyroPageSpeaksUntil = Date.now() + 15000; setVoiceResponse("Sorry, I did not catch that. Please say it again.", true, { allowHandoff: false, source: "kyro-draft-transcript" }); } catch { /* the screen says nothing, the person says it again anyway */ }
+    }
+    return true;
   }
   if (!kyroActiveVoiceIntake) {
     // (the same words arrive up to three times: a repeat of what the page has just taken over must not end the window in which the page says its answer. After a spoken "yes" the answer was
