@@ -55206,15 +55206,15 @@ function kyroHandleSpokenOpenOnce(text, options = {}) {
     void handleNexusUnifiedBrainRuntimeCommand(tutorDemo, { source: "typed", kyroDirect: true });
     return true;
   }
-  // "Stop." in a practice lesson (letters, counting) or a practice interview: said aloud it ends the lesson on the server, the same as when typed. The voice model sometimes answered "Okay." and passed nothing on,
-  // and the lesson stayed open and took the next request (found by the live voice run of 8 Dec 2026).
-  if (!options.typed && kyroTypedLessonOpen && !kyroTutorOpen() && KYRO_PRACTICE_STOP.test(said)) {
+  if (!options.typed && kyroTutorOwns(said)) {
     kyroTakeOverTurn();
     kyroTutorSentAt = Date.now();
     void handleNexusUnifiedBrainRuntimeCommand(said, { source: "typed", kyroDirect: true });
     return true;
   }
-  if (!options.typed && kyroTutorOwns(said)) {
+  // "Stop." in a practice lesson (letters, counting) or a practice interview: said aloud it ends the lesson on the server, the same as when typed. The voice model sometimes answered "Okay." and passed nothing on,
+  // and the lesson stayed open and took the next request (found by the live voice run of 8 Dec 2026).
+  if (!options.typed && typeof kyroTypedLessonOpen !== "undefined" && kyroTypedLessonOpen && typeof KYRO_PRACTICE_STOP !== "undefined" && !kyroTutorOpen() && KYRO_PRACTICE_STOP.test(said)) {
     kyroTakeOverTurn();
     kyroTutorSentAt = Date.now();
     void handleNexusUnifiedBrainRuntimeCommand(said, { source: "typed", kyroDirect: true });

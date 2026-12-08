@@ -366,7 +366,7 @@ test("the page learns a practice lesson is open from its answer, and claims a sp
   const fs = require("node:fs");
   const page = fs.readFileSync(require("node:path").join(__dirname, "../../public/app.js"), "utf8");
   assert.match(page, /kyroTypedLessonOpen = !KYRO_PRACTICE_ENDED\.test/);
-  assert.match(page, /!options\.typed && kyroTypedLessonOpen && !kyroTutorOpen\(\) && KYRO_PRACTICE_STOP\.test\(said\)/);
+  assert.match(page, /!options\.typed && typeof kyroTypedLessonOpen !== "undefined" && kyroTypedLessonOpen && typeof KYRO_PRACTICE_STOP !== "undefined" && !kyroTutorOpen\(\) && KYRO_PRACTICE_STOP\.test\(said\)/);
   const stop = new Function(`${/const KYRO_PRACTICE_ENDED = .*;/.exec(page)[0]}\n${/const KYRO_PRACTICE_STOP = .*;/.exec(page)[0]}\nreturn { stop: KYRO_PRACTICE_STOP, ended: KYRO_PRACTICE_ENDED };`)();
   for (const said of ["Stop.", "Okay, stop.", "Stop tutoring.", "Stop the lesson", "I'm done.", "Acha somo"]) assert.ok(stop.stop.test(said), said);
   for (const said of ["Stop the music.", "Stop navigation", "Stop at the library", "Teach me fractions"]) assert.ok(!stop.stop.test(said), said);
