@@ -66,7 +66,7 @@ function pageRules() {
   const app = fs.readFileSync(path.join(__dirname, "..", "..", "public", "app.js"), "utf8");
   const line = name => { const m = app.match(new RegExp(`^const ${name} = .*;$`, "m")); assert.ok(m, name); return m[0]; };
   const fn = name => { const start = app.indexOf(`function ${name}(`); const end = app.indexOf("\n}\n", start); assert.ok(start >= 0, name); return app.slice(start, end + 2); };
-  const code = ["KYRO_OPEN_VERB", "KYRO_OPEN_LEAD", "KYRO_MISHEARD_OPEN", "KYRO_OPEN_MAP_NOT", "KYRO_MAP_PLACE_ON", "KYRO_MAP_PLACE_OF", "KYRO_MAP_PLACE_NAMED", "KYRO_MAP_NOT_A_PLACE"].map(line).join("\n")
+  const code = ["KYRO_OPEN_VERB", "KYRO_OPEN_LEAD", "KYRO_MISHEARD_OPEN", "KYRO_OPEN_MAP_NOT", "KYRO_MAP_LEAD", "KYRO_MAP_VERB", "KYRO_MAP_PLACE_ON", "KYRO_MAP_PLACE_OF", "KYRO_MAP_PLACE_NAMED", "KYRO_MAP_PLACE_BARE", "KYRO_MAP_NOT_A_PLACE"].map(line).join("\n")
     + "\n" + ["kyroHeardOpenVerb", "kyroWithoutPoliteTail", "kyroMapPlace"].map(fn).join("\n") + "\nreturn { kyroMapPlace };";
   return new Function(code)();
 }

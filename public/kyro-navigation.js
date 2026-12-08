@@ -388,7 +388,9 @@
     // "Give me directions from Stockton to Sacramento", "turn by turn directions from A to B", "what are the steps from A to B", "how do I get from A to B": the steps between two named places, read out (not from where the person is).
     // ("show me the route from A to B" is the map route, which the map tool draws, and is left to it.)
     if ((m = /^(?:please )?(?:(?:give me|get me|tell me|read me|what are|what is|show me|i need|i want)\s+(?:the\s+)?)?(?:(?:turn[- ]by[- ]turn|walking|driving)\s+)?(?:directions|steps|instructions|the way)\s+from\s+(.+?)\s+(?:to|towards)\s+(.+)$/i.exec(t))
-        || (m = /^how (?:do|can|would|should) (?:i|we) (?:get|go|drive|walk|travel)\s+from\s+(.+?)\s+(?:to|towards)\s+(.+)$/i.exec(t))) {
+        || (m = /^how (?:do|can|would|should) (?:i|we) (?:get|go|drive|walk|travel)\s+from\s+(.+?)\s+(?:to|towards)\s+(.+)$/i.exec(t))
+        // ("what is the route from A to B", "give me the best route from A to B": asked as a question or with "give me", the voice model sometimes answered from memory with no map; "show me the route" is still the map tool's, above)
+        || (m = /^(?:please )?(?:(?:can|could) you )?(?:what(?:'s|’s| is)|give me|tell me|get me|read me|i need|i want)\s+(?:the\s+)?(?:best |fastest |quickest |shortest |driving |walking )?route\s+from\s+(.+?)\s+(?:to|towards)\s+(.+)$/i.exec(t))) {
       const from = m[1].replace(/\s+/g, " ").trim(); const to = m[2].replace(/\s+/g, " ").trim().replace(/[.?!]+$/, "");
       const mode = /\bwalk(?:ing)?\b|\bon foot\b/i.test(t) ? "walk" : "drive";
       // "...to Kisumu, stopping at Nakuru and Kericho", "...via Naivasha": a route with stops is the map route's (it takes the stops in order); the steps read out here are between two places only
