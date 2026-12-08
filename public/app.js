@@ -13653,9 +13653,14 @@ function userLanguageQuickSwitchHtml() {
 }
 
 function isUniversalLanguageCommand(command) {
-  const lower = String(command || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  // ("sign language", "body language" and the like are about something else, and a country or nationality named in a sentence is not a language asked for unless a verb of changing or speaking is there:
+  //  "Where can I find sign language materials for my classroom in Nigeria?" changed the language to English; live voice run, 8 Dec 2026)
+  const lowerAll = String(command || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const lower = lowerAll.replace(/\b(?:sign|body|programming|coding|computer|machine|foreign|second|native|official)\s+languages?\b/g, " ");
+  const asked = /\b(change|switch|set|translate|speak|talk|respond|reply|cambiar|hablar|parler|ongea|zungumza|responder|mudar|trocar|falar)\b/.test(lower)
+    ? command : lower.replace(/\b(?:nigeria|nigerian|kenya|kenyan|egypt|egyptian|brazil|brasil|brasileiro|drc|congo)\b/g, " ");
   return /\b(change|switch|set|translate|language|speak|talk|respond|reply|use|back|return|cambiar|idioma|langue|lugha|lingua|hablar|parler|ongea|zungumza|responder|mudar|trocar|usar|falar|lingua|portugues)\b/.test(lower)
-    && Boolean(languageFromVoiceCommand(command))
+    && Boolean(languageFromVoiceCommand(asked))
     || (/[\u0627-\u064a]/.test(command) && /(\u063a\u064a\u0631|\u0628\u062f\u0644|\u062a\u0643\u0644\u0645|\u0627\u0633\u062a\u062e\u062f\u0645|\u0627\u0644\u0644\u063a\u0629)/.test(command) && Boolean(languageFromVoiceCommand(command)));
 }
 
@@ -52588,6 +52593,8 @@ async function callNexusOpenAiRealtimeTool(toolName, args = {}) {
   if (command && typeof kyroPageJustOpened === "function" && typeof kyroHandleSpokenOpen === "function" && !kyroPageJustOpened(command)) {
     // (Build My Business was just sent these words from what was heard: the model's tool call for them, in its own wording, is not a second turn)
     if (typeof kyroBuildJustSent === "function" && kyroBuildJustSent(command)) return { ok: true, status: "completed", response: "Kyro is already doing it and said so. Say nothing more.", executionVerified: false, blockedReason: null };
+    // the voice model words "play a video about X" as "show me videos about X" in its tool call: the video the page has just started is the answer, not a gallery over it
+    if (Date.now() - kyroVideoPlayedAt < 15000 && typeof kyroVisualRequestKind === "function" && kyroVisualRequestKind(command) === "videos") return { ok: true, status: "completed", response: "Kyro's player is playing it and said so. Say nothing more.", executionVerified: false, blockedReason: null };
     let pageTookIt = false;
     try { pageTookIt = kyroHandleSpokenOpen(command, {}) === true; } catch { pageTookIt = false; }
     if (pageTookIt) {
@@ -55040,6 +55047,14 @@ function kyroPageVoiceEvent(eventType, payloadIn) {
   kyroPageSay(text);
 }
 // True when the page answered the sentence itself. options.typed: it was typed, so a document request already goes the typed way and is left to the usual route.
+let kyroVideoPlayedAt = 0; // when the page last started a video from a spoken "play a video about ...", so the voice model's own "show me videos about ..." for the same words does not open a gallery over it
+// A spoken "play (a) video(s) about X" / "watch a video of X": the words the player starts a video from (the plural "show me / find me videos" stays a gallery to choose from).
+function kyroSpokenVideoPlay(said) {
+  try {
+    const parsed = window.KyroMediaCommands?.parse?.(String(said || "").trim());
+    return Boolean(parsed && parsed.type === "play" && parsed.kind === "video" && parsed.query && /^(?:please\s+|can you\s+|could you\s+)?(?:play|watch|put on)\b/i.test(String(said || "").trim()));
+  } catch { return false; }
+}
 function kyroHandleSpokenOpen(text, options = {}) {
   const said = kyroWithoutPoliteTail(text);
   if (!said) return false;
@@ -55156,6 +55171,8 @@ function kyroHandleSpokenOpenOnce(text, options = {}) {
   if (typeof kyroWalkthroughCommand === "function" && kyroWalkthroughCommand(said, options)) return true;
   if (typeof kyroOfferCommand === "function" && kyroOfferCommand(said, options)) return true;
   if (typeof kyroOpenSourcePage === "function" && kyroOpenSourcePage(said, lang, options)) return true;
+  // "Play a video about drip irrigation", said aloud: the player starts it. The voice model's own tool call words it "show me videos about ...", which is a gallery to choose from, so the page takes the words as heard.
+  if (!options.typed && typeof kyroSpokenVideoPlay === "function" && kyroSpokenVideoPlay(said)) { kyroTakeOverTurn(); kyroVideoPlayedAt = Date.now(); void kyroMediaCommand(said); return true; }
   // the short answer to "what would you like to see?"
   if (kyroPendingMedia) {
     const pending = kyroPendingMedia; kyroPendingMedia = null;
