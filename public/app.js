@@ -52593,8 +52593,6 @@ async function callNexusOpenAiRealtimeTool(toolName, args = {}) {
   if (command && typeof kyroPageJustOpened === "function" && typeof kyroHandleSpokenOpen === "function" && !kyroPageJustOpened(command)) {
     // (Build My Business was just sent these words from what was heard: the model's tool call for them, in its own wording, is not a second turn)
     if (typeof kyroBuildJustSent === "function" && kyroBuildJustSent(command)) return { ok: true, status: "completed", response: "Kyro is already doing it and said so. Say nothing more.", executionVerified: false, blockedReason: null };
-    // the voice model words "play a video about X" as "show me videos about X" in its tool call: the video the page has just started is the answer, not a gallery over it
-    if (Date.now() - kyroVideoPlayedAt < 15000 && typeof kyroVisualRequestKind === "function" && kyroVisualRequestKind(command) === "videos") return { ok: true, status: "completed", response: "Kyro's player is playing it and said so. Say nothing more.", executionVerified: false, blockedReason: null };
     let pageTookIt = false;
     try { pageTookIt = kyroHandleSpokenOpen(command, {}) === true; } catch { pageTookIt = false; }
     if (pageTookIt) {
@@ -55061,6 +55059,8 @@ function kyroHandleSpokenOpen(text, options = {}) {
   // Said aloud, the words reach the page twice: as the transcript and as the model's own tool call. The second is not done again (a typed repeat always is).
   const spokenKey = options.typed ? "" : said.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
   if (spokenKey && kyroLastSpokenOpen.key === spokenKey && Date.now() - kyroLastSpokenOpen.at < 5000) return true;
+  // The voice model words a spoken "play a video about X" as "show me videos about X" in its tool call: the video the page has just started is the answer, not a gallery over it.
+  if (!options.typed && Date.now() - kyroVideoPlayedAt < 6000 && typeof kyroVisualRequestKind === "function" && kyroVisualRequestKind(said) === "videos") return true;
   if (kyroSpokenOpenOwns(said)) kyroDismissStaleWorkspace(said); // a map left open does not hide what this request opens
   const handled = kyroHandleSpokenOpenOnce(said, options);
   if (handled && spokenKey) kyroLastSpokenOpen = { key: spokenKey, at: Date.now() };
