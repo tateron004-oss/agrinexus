@@ -141,9 +141,14 @@ function createNavigationService({ env = process.env, fetchImpl = globalThis.fet
   async function backupSearch(q, origin) {
     const wordings = [...new Set([q, q.replace(/^(?:the|my|our)\s+/i, "").trim()].filter(Boolean))];
     const { geocodeLocation } = require("../../server/providers/googleMapsProvider.js");
+    // What follows a comma is the state or country the person named ("Stockton, California"): a place that does not carry it is not the one asked for. The third search reads only the name before the first comma, so a LIST of places
+    // ("Stockton, Cairo, or Mombasa", found by the voice sweep of 8 December 2026) came back as Stockton alone, and the page never offered the rest one at a time.
+    const named = value => String(value || "").toLowerCase().replace(/\b(?:the|and|or)\b/g, " ").replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+    const parts = q.split(",").slice(1).map(named).filter(Boolean);
     for (const wording of wordings) {
       try {
         const hit = await geocodeLocation(wording, fetchImpl, env);
+        if (hit && parts.some(part => !named(hit.label).includes(part))) continue;
         if (hit && Number.isFinite(Number(hit.lat)) && Number.isFinite(Number(hit.lon))) {
           return [{ label: text(hit.label, 90) || wording, lat: Number(hit.lat), lng: Number(hit.lon), distanceMeters: origin ? Math.round(haversine([origin.lng, origin.lat], [Number(hit.lon), Number(hit.lat)])) : null }];
         }

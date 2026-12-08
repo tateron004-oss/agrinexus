@@ -64,3 +64,24 @@ test("a search can be asked for more readings of a name, and asks the same as be
   assert.equal((await service.search({ query: "Placeville", count: 6 })).length, 6);
   assert.deepEqual(seen, ["5", "10"]);
 });
+
+test("the backup place search keeps the state or country the person named, and does not turn a list of places into the first of them", async () => {
+  const asked = [];
+  const fetchImpl = async url => {
+    const address = new URL(String(url)); asked.push(address.hostname);
+    if (/photon/.test(address.hostname)) return reply({ features: [] });
+    if (/geocoding-api/.test(address.hostname)) {
+      const name = address.searchParams.get("name");
+      return reply({ results: name === "Stockton" ? [{ name: "Stockton", admin1: "California", country: "United States", latitude: 37.96, longitude: -121.29 }] : name === "Mombasa" ? [{ name: "Mombasa", admin1: "Mombasa", country: "Kenya", latitude: -4.04, longitude: 39.67 }] : [] });
+    }
+    return reply([]);
+  };
+  const service = createNavigationService({ env: {}, fetchImpl, placeFallback: true });
+  // a place and its state: found
+  assert.equal((await service.search({ query: "Stockton, California" }))[0].lat, 37.96);
+  assert.equal((await service.search({ query: "Mombasa, Kenya" }))[0].lat, -4.04);
+  // a list, or a place with the wrong state: not found, so the page can offer the places one at a time
+  assert.deepEqual(await service.search({ query: "Stockton, Cairo, or Mombasa" }), []);
+  assert.deepEqual(await service.search({ query: "Stockton, Cairo and Mombasa" }), []);
+  assert.deepEqual(await service.search({ query: "Stockton, Texas" }), []);
+});
