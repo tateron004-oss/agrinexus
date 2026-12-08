@@ -60,7 +60,9 @@ function greatCircle(a, b, points = 64) {
 const kilometers = meters => Math.round(meters / 1000).toLocaleString("en-US");
 const clampLng = value => Math.max(-180, Math.min(180, value));
 
-function createNavigationService({ env = process.env, fetchImpl = globalThis.fetch, now = () => Date.now() } = {}) {
+function createNavigationService({ env = process.env, fetchImpl = globalThis.fetch, now = () => Date.now(), placeFallback } = {}) {
+  // (the backup place searches use the real network: a stand-in fetch, in tests, only asks them when told to)
+  const usesBackupSearch = placeFallback === undefined ? fetchImpl === globalThis.fetch : placeFallback === true;
   const urls = { geocoder: (env.NEXUS_GEOCODER_URL || DEFAULTS.geocoder).replace(/\/$/, ""), drive: (env.NEXUS_ROUTING_DRIVE_URL || DEFAULTS.drive).replace(/\/$/, ""), walk: (env.NEXUS_ROUTING_WALK_URL || DEFAULTS.walk).replace(/\/$/, "") };
   const enabled = String(env.NEXUS_MAPS_PUBLIC_OSM_ENABLED ?? "true").toLowerCase() !== "false" || Boolean(env.NEXUS_ROUTING_DRIVE_URL);
   const recent = new Map();
@@ -118,15 +120,34 @@ function createNavigationService({ env = process.env, fetchImpl = globalThis.fet
     // set), so it silently degrades relevance for a real nearby place just
     // across that boundary instead of erroring.
     if (origin) url.searchParams.set("viewbox", [clampLng(origin.lng - 1), clampLat(origin.lat + 1), clampLng(origin.lng + 1), clampLat(origin.lat - 1)].map(value => value.toFixed(4)).join(","));
-    const payload = await getJson(url.toString());
+    let payload = null; let failure = null;
+    try { payload = await getJson(url.toString()); } catch (error) { failure = error; }
     // With no position to prefer, a named city, town, state or country is the most important one with that name ("Cairo" is Egypt's, not an Illinois village; see place-rank.js)
     const found = (Array.isArray(payload) ? payload : []).filter(item => Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lon)));
-    const places = (origin ? found : require("./place-rank.js").rankPlaces(found))
+    let places = (origin ? found : require("./place-rank.js").rankPlaces(found))
       .map(item => ({ label: label(item), lat: Number(item.lat), lng: Number(item.lon), distanceMeters: origin ? Math.round(haversine([origin.lng, origin.lat], [Number(item.lon), Number(item.lat)])) : null }));
+    // Found by the owner on 7 December 2026 ("from the Fresno airport to Fresno State": "I couldn't find the Fresno airport on the map"): this one search knew only part of the world's landmarks, and when it did not answer at all
+    // (the live server's address is sometimes refused) nothing could be found. The maps tool's own place search (English names, a backup and a third search) is asked next, with and without a leading "the".
+    if (!places.length && usesBackupSearch) places = await backupSearch(q, origin);
+    if (!places.length && failure) throw failure;
     if (origin) places.sort((a, b) => a.distanceMeters - b.distanceMeters);
     const result = places.slice(0, 3);
     toCache(searchCache, cacheKey, result);
     return result;
+  }
+
+  async function backupSearch(q, origin) {
+    const wordings = [...new Set([q, q.replace(/^(?:the|my|our)\s+/i, "").trim()].filter(Boolean))];
+    const { geocodeLocation } = require("../../server/providers/googleMapsProvider.js");
+    for (const wording of wordings) {
+      try {
+        const hit = await geocodeLocation(wording, fetchImpl, env);
+        if (hit && Number.isFinite(Number(hit.lat)) && Number.isFinite(Number(hit.lon))) {
+          return [{ label: text(hit.label, 90) || wording, lat: Number(hit.lat), lng: Number(hit.lon), distanceMeters: origin ? Math.round(haversine([origin.lng, origin.lat], [Number(hit.lon), Number(hit.lat)])) : null }];
+        }
+      } catch { /* the next wording, or nothing found */ }
+    }
+    return [];
   }
 
   async function reverse({ position }) {

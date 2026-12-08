@@ -52610,6 +52610,16 @@ async function callNexusOpenAiRealtimeTool(toolName, args = {}) {
   if (toolName === "nexus_maps_route" && kyroPageJustOpened(command) && (kyroOpenMapRequest(kyroWithoutPoliteTail(command)) || kyroMapPlace(command))) {
     return { ok: true, status: "completed", response: "Kyro already opened the map and said so. Say nothing more.", executionVerified: false, blockedReason: null };
   }
+  // One place asked for through the model's map tool ("show me Memphis", "let me see Fresno"), in any country: the map opens there, found by the place search. The map tool wants a start and a destination, and it left the map on the whole
+  // world (Africa and Asia), saying nothing was calculated (the owner's test of 7 December 2026). A place that is not found is said plainly, as for the other map requests.
+  if (toolName === "nexus_maps_route") {
+    const single = kyroPlaceForMapTool(command);
+    if (single) {
+      try { kyroLastSpokenOpen = { key: kyroWithoutPoliteTail(command).toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim(), at: Date.now() }; } catch { /* the words only guard against a second open */ }
+      void kyroOpenMapAtPlace(single, command, (typeof kyroModuleLanguage === "function" ? kyroModuleLanguage() : "en"));
+      return { ok: true, status: "completed", response: "Kyro opened the map at that place and said so. Say nothing more.", executionVerified: false, blockedReason: null };
+    }
+  }
   // "Give me directions to the clinic", "take me to the airport": the phone's GPS guidance owns these (see kyroSpokenNavigation) whichever the page hears first, the words or the voice model's own tool call. When the tool call came first
   // (and for ANY tool the model chose) the words used to go on to the map tool (a map with no list of steps) or the governed route (a job for a worker called "Me" and "add a me section": the owner's test of 4 November 2026), and the page's own
   // answer, with the steps, never came or came second. Now the page answers them here, once, and the transcript then finds it done.
@@ -54689,17 +54699,32 @@ function kyroOpenMapRequest(text) {
 // "Show me the city of Stockton on the map", "show me California on the map", "open a map of Stockton", "open the Stockton map": the PLACE asked for, or "" when none is named. The map used to open only for a country or one of four
 // Kenyan cities, and by voice it was left to the map tool, which wants a start and a destination: "Stockton" and "California" got nothing (found by the owner's own voice test).
 // (found on 9 November 2026: a comma in the place, which speech writes in ("Cairo, Egypt", or a list of three cities), left the sentence unmatched, so it went to the map tool, which wants a start and a destination; "where is" and "find" a place on the map are the same request)
-const KYRO_MAP_PLACE_ON = new RegExp(`${KYRO_OPEN_LEAD}(?:${KYRO_OPEN_VERB}|where(?:'s| is)|find|locate|put)\\s+(?:me\\s+)?(?:the\\s+)?(?:(?:city|town|state|county|region|village|province|district) of\\s+)?([a-z][a-z.,' -]{1,50}?)\\s+(?:on|in)\\s+(?:the\\s+|a\\s+)?(?:street\\s+|live\\s+|full\\s+|big\\s+|world\\s+)?maps?[.?!]*$`, "i");
-const KYRO_MAP_PLACE_OF = new RegExp(`${KYRO_OPEN_LEAD}${KYRO_OPEN_VERB}\\s+(?:me\\s+)?(?:(?:the|a|an|my)\\s+)?(?:(?:street|live|full|big|world|interactive)\\s+)?maps?\\s+(?:of|for|in|around)\\s+(?:the\\s+)?(?:(?:city|town|state|county|region|village|province|district) of\\s+)?([a-z][a-z.,' -]{1,40}?)[.?!]*$`, "i");
-const KYRO_MAP_PLACE_NAMED = new RegExp(`${KYRO_OPEN_LEAD}${KYRO_OPEN_VERB}\\s+(?:me\\s+)?(?:the\\s+)?([a-z][a-z.,' -]{1,40}?)\\s+maps?[.?!]*$`, "i");
+// (found by the owner on 7 December 2026: after a route, "a map of California" and "display a map of California" were not taken by the page, the voice model went looking for map pictures, and the map stayed on the whole world, Africa and Asia.
+// So: the words that join a request to the one before it ("now", "okay", "and"), the verbs "give me", "get me", "display", "draw", "i need", "i want", and the bare "a map of ...")
+const KYRO_MAP_LEAD = "^(?:please\\s+)?(?:(?:hey\\s+)?(?:kyro|nexus)[,.]?\\s+)?(?:(?:and\\s+)?(?:now|then|next|also|okay|ok|alright|so|and)[,.]?\\s+)*(?:(?:can|could|would|will) you\\s+)?";
+const KYRO_MAP_VERB = `(?:${KYRO_OPEN_VERB}|give me|get me|display|draw|put up|i need|i want)`;
+const KYRO_MAP_PLACE_ON = new RegExp(`${KYRO_MAP_LEAD}(?:${KYRO_MAP_VERB}|where(?:'s| is)|find|locate|put)\\s+(?:me\\s+)?(?:the\\s+)?(?:(?:city|town|state|county|region|village|province|district) of\\s+)?([a-z][a-z.,' -]{1,50}?)\\s+(?:on|in)\\s+(?:the\\s+|a\\s+)?(?:street\\s+|live\\s+|full\\s+|big\\s+|world\\s+)?maps?[.?!]*$`, "i");
+const KYRO_MAP_PLACE_OF = new RegExp(`${KYRO_MAP_LEAD}${KYRO_MAP_VERB}\\s+(?:me\\s+)?(?:(?:the|a|an|my)\\s+)?(?:(?:street|live|full|big|world|interactive)\\s+)?maps?\\s+(?:of|for|in|around)\\s+(?:the\\s+)?(?:(?:city|town|state|county|region|village|province|district) of\\s+)?([a-z][a-z.,' -]{1,40}?)[.?!]*$`, "i");
+const KYRO_MAP_PLACE_NAMED = new RegExp(`${KYRO_MAP_LEAD}${KYRO_MAP_VERB}\\s+(?:me\\s+)?(?:the\\s+)?([a-z][a-z.,' -]{1,40}?)\\s+maps?[.?!]*$`, "i");
+const KYRO_MAP_PLACE_BARE = new RegExp(`${KYRO_MAP_LEAD}(?:(?:the|a|an)\\s+)?(?:(?:street|live|full|big|world|interactive)\\s+)?maps?\\s+(?:of|for|around)\\s+(?:the\\s+)?(?:(?:city|town|state|county|region|village|province|district) of\\s+)?([a-z][a-z.,' -]{1,40}?)[.?!]*$`, "i");
 // (words that are not a place: the map itself, kinds of map, and the person's own things, which are not found on a map by name)
 const KYRO_MAP_NOT_A_PLACE = /^(?:the|a|an|my|me|this|that|it|here|there|full|big|world|street|live|interactive|map|maps|current location|clients?|customers?|farms?|fields?|crops?|animals?|jobs?|shipments?|deliveries|orders|donors|volunteers|friends|family|home|work|everything|all)$/i;
 function kyroMapPlace(text) {
   const said = kyroWithoutPoliteTail(String(text || "").trim());
   if (!said || KYRO_OPEN_MAP_NOT.test(said)) return "";
-  const match = KYRO_MAP_PLACE_ON.exec(said) || KYRO_MAP_PLACE_OF.exec(said) || KYRO_MAP_PLACE_NAMED.exec(said);
+  const match = KYRO_MAP_PLACE_ON.exec(said) || KYRO_MAP_PLACE_OF.exec(said) || KYRO_MAP_PLACE_NAMED.exec(said) || KYRO_MAP_PLACE_BARE.exec(said);
   const place = String(match?.[1] || "").replace(/\s+/g, " ").replace(/^(?:the )/i, "").trim();
   if (!place || place.split(" ").length > 4 || KYRO_MAP_NOT_A_PLACE.test(place) || /^(?:my|our|your|their|his|her) /i.test(place)) return "";
+  return place;
+}
+// The one place a sentence given to the model's map tool names ("Show me Memphis", "Where is Nairobi", "Let me see Fresno on the map"), or "" when it is a route, something nearby, the person's own things or not a place.
+const KYRO_MAP_TOOL_NOT = /\b(?:route|routes|directions?|from|to|between|via|through|navigate|navigation|distance|how far|how long|near|nearby|nearest|closest|around me|clinics?|pharmacy|pharmacies|hospitals?|markets?|restaurants?|traffic|gps|my location|miles|kilometers?)\b/i;
+const KYRO_MAP_TOOL_PLACE = /^(?:please\s+)?(?:(?:show|display|pull up|bring up|open|find|locate|look at|see|check|let me see|take a look at|zoom (?:in )?(?:on|to))\s+(?:me\s+)?|where(?:'s| is)\s+)?(?:the\s+)?(?:(?:city|town|state|county|region|village|province|district) of\s+)?([a-z][a-z.,' -]{1,50}?)(?:\s+(?:on|in)\s+(?:the\s+|a\s+)?(?:street\s+|live\s+|full\s+|big\s+|world\s+)?maps?)?[.?!]*$/i;
+function kyroPlaceForMapTool(text) {
+  const said = kyroWithoutPoliteTail(String(text || "").trim());
+  if (!said || KYRO_MAP_TOOL_NOT.test(said) || KYRO_OPEN_MAP_NOT.test(said)) return "";
+  const place = String(KYRO_MAP_TOOL_PLACE.exec(said)?.[1] || "").replace(/\s+/g, " ").replace(/^(?:the )/i, "").trim();
+  if (!place || place.split(" ").length > 4 || KYRO_MAP_NOT_A_PLACE.test(place) || /^(?:my|our|your|their|his|her) /i.test(place) || /\b(?:map|maps|pictures?|photos?|videos?|weather|news|list|notes?|reminders?)\b/i.test(place)) return "";
   return place;
 }
 const KYRO_US_STATES = new Set(["alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut", "delaware", "florida", "georgia", "hawaii", "idaho", "illinois", "indiana", "iowa", "kansas", "kentucky", "louisiana", "maine", "maryland", "massachusetts", "michigan", "minnesota", "mississippi", "missouri", "montana", "nebraska", "nevada", "new hampshire", "new jersey", "new mexico", "new york", "north carolina", "north dakota", "ohio", "oklahoma", "oregon", "pennsylvania", "rhode island", "south carolina", "south dakota", "tennessee", "texas", "utah", "vermont", "virginia", "washington", "west virginia", "wisconsin", "wyoming"]);
