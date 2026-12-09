@@ -52601,7 +52601,7 @@ function kyroKeepSpokenNames(command) {
 // The voice session's tool calls come through here: a call whose words dropped a name the person said carries the words heard.
 function kyroToolCallWithNames(toolName, args) {
   try {
-    if (Date.now() - kyroStartBusinessSentAt < 8000 && /\b(?:business|workspace|company|nonprofit|shop|store)\b/i.test(String(args && (args.command || args.query) || ""))) return Promise.resolve({ ok: true, status: "completed", response: "Kyro is already doing it and said so. Say nothing more.", executionVerified: false, blockedReason: null });
+    if (Date.now() - kyroStartBusinessSentAt < 8000 && kyroStartBusinessSaid && (() => { const long = text => new Set(String(text).toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(word => word.length >= 5)); const theirs = long(args && (args.command || args.query) || ""); return [...long(kyroStartBusinessSaid)].some(word => theirs.has(word)); })()) return Promise.resolve({ ok: true, status: "completed", response: "Kyro is already doing it and said so. Say nothing more.", executionVerified: false, blockedReason: null });
     // "Teach me letters" / "teach me maths" / "give me a practice interview": the learning tool teaches these from the words as they were said. Reworded by the model ("Create an alphabet lesson plan") it saved a lesson-plan file instead
     // (live voice run, 8 December 2026), so the words heard go to it.
     if (toolName === "nexus_workforce_learning" && typeof kyroHeard !== "undefined" && kyroHeard.text && Date.now() - kyroHeard.at < 10000 && KYRO_PRACTICE_WORDS.test(String(kyroHeard.text).trim())) {
@@ -53736,14 +53736,18 @@ function kyroVoiceIntakeOwnsTurn(command) {
 // someone's guide, or dropped the name from its tool call: live voice run, 8 December 2026). The model's own tool call for the same words is then not a second turn (kyroToolCallWithNames).
 const KYRO_PRACTICE_WORDS = /^(?:please\s+)?(?:teach me\s+(?:letters|the alphabet|maths?|numbers|to read|to count)|help me (?:learn|practi[sc]e)\s+(?:letters|the alphabet|maths?|numbers|reading|counting)|(?:give me|start|begin)\s+(?:a\s+)?practice interview)\b/i;
 let kyroStartBusinessSentAt = 0;
+let kyroStartBusinessSaid = ""; // the words the page sent (what the model's own call for them is compared with)
+// "When someone asks about parking, tell them there is free parking behind the shop": a chat answer for the business's web chat. The voice model saved it as a plain note, in its own words (live voice run, 9 December 2026).
+const KYRO_CHAT_ANSWER = /^(?:please\s+)?(?:when|if)\s+(?:someone|anyone|a customer|customers|people|a visitor|visitors)\s+(?:asks?|wonders?)\s+(?:about|for|if|whether)\b[\s\S]*\b(?:tell|say|answer|reply)\b/i;
 const KYRO_START_BUSINESS = /^(?:please\s+|can you\s+|could you\s+)?(?:start|create|set up|register|open|make)\s+(?:a|an|my)\s+(?:new\s+)?(?:small\s+)?(?:business|company|nonprofit|non-profit|shop|store)\s+(?:called|named)\s+[A-Za-z0-9]/i;
 function kyroHearStartBusiness(text, heardAgain) {
   const said = kyroWithoutPoliteTail(String(text || "").trim());
-  if (!said || !KYRO_START_BUSINESS.test(said)) return false;
+  if (!said || !(KYRO_START_BUSINESS.test(said) || KYRO_CHAT_ANSWER.test(said))) return false;
   if (!heardAgain && Date.now() - kyroStartBusinessSentAt > 8000) {
     try { kyroTakeOverTurn(); } catch { /* nothing to cut off */ }
     kyroPageSpeaksUntil = Date.now() + 60000;
     kyroStartBusinessSentAt = Date.now();
+    kyroStartBusinessSaid = said;
     void handleNexusUnifiedBrainRuntimeCommand(said, { source: "typed", kyroDirect: true });
   }
   return true;

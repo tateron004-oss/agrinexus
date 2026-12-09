@@ -49,7 +49,9 @@ function classifyPage(command = "") {
   if (/^(?:how\s+(?:do|can|to|should|would|does)|why|explain|tell me how|should|what(?:'s|\u2019s| is| are)\s+(?:a|an)\b)/i.test(text) && !/\b(?:my|our)\b/i.test(text)) return null;
   // not these: a page of a book, a web page to read aloud, the farm and learning "form" words
   if (/\b(?:read|open|search|find|google|look up)\s+(?:a\s+|the\s+)?(?:web\s*page|page)\b/i.test(text) && !/\b(?:my|our)\b/i.test(text)) return null;
-  if (!asks && /\b(?:delete|remove|get rid of)\b/i.test(text) && /\b(?:page|form|survey)\b/i.test(text) && /\b(?:the|my|our)\b/i.test(text)) return "deletePage";
+  // ("Do not delete the page; just disable it" is no delete: the voice model words a turn-off that way, and the page asked to delete it for good: live voice run, 9 December 2026)
+  const unNegated = text.replace(/\b(?:do not|don'?t|never|without|not)\s+(?:\w+\s+){0,3}?(?:delete|remove|get rid of)\b/gi, " ");
+  if (!asks && /\b(?:delete|remove|get rid of)\b/i.test(unNegated) && /\b(?:page|form|survey)\b/i.test(text) && /\b(?:the|my|our)\b/i.test(text)) return "deletePage";
   if (!asks && /\b(?:turn|switch)\s+(?:off|on)\b|\b(?:unpublish|publish|take down|put back up|stop|pause|reopen|close)\b/i.test(text) && /\b(?:page|form|survey)\b/i.test(text) && /\b(?:the|my|our)\b/i.test(text)) return "setPageStatus";
   if (!asks && /\b(?:create|make|build|set up|start|new|write|design)\b/i.test(text) && /\b(?:landing\s+page|web\s*page|web\s*chat|chatbot|booking\s+page|online booking|(?:contact|enquiry|inquiry|sign-?up|order|feedback)\s+form|form|survey|questionnaire|page)\b/i.test(text)) {
     // a bare "form" is the older blank-document request ("create an intake form", "make a consent form"): it is a page only when it is named ("a form called Enquiry") or is a customer-facing kind

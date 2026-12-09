@@ -6,12 +6,12 @@ const path = require("node:path");
 
 // 8 December 2026 (live voice check): "Start a business called Mama Grace Studio." was sometimes looked up on the web and answered with someone's guide, or reached the page without its name.
 const page = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8");
-const body = /const KYRO_START_BUSINESS = [^\n]*\nfunction kyroHearStartBusiness\(text, heardAgain\) \{[\s\S]*?\n\}\n/.exec(page)[0];
+const body = /const KYRO_CHAT_ANSWER = [^\n]*\nconst KYRO_START_BUSINESS = [^\n]*\nfunction kyroHearStartBusiness\(text, heardAgain\) \{[\s\S]*?\n\}\n/.exec(page)[0];
 
 function hear(text, again = false, since = 1e9) {
   const sent = [];
   new Function("sent", "since", `
-    let kyroStartBusinessSentAt = Date.now() - since, kyroPageSpeaksUntil = 0;
+    let kyroStartBusinessSentAt = Date.now() - since, kyroStartBusinessSaid = "", kyroPageSpeaksUntil = 0;
     const kyroWithoutPoliteTail = t => String(t); const kyroTakeOverTurn = () => {};
     const handleNexusUnifiedBrainRuntimeCommand = (t, o) => { sent.push([t, o.source, o.kyroDirect]); };
     ${body}
@@ -21,7 +21,7 @@ function hear(text, again = false, since = 1e9) {
 }
 
 test("'start a business called X' said aloud is sent to the page the way it is typed", () => {
-  for (const text of ["Start a business called Mama Grace Studio.", "Please create a new business named Sunrise Bakery", "Set up my business called Tate Farms", "Register a nonprofit called Kind Hands"]) {
+  for (const text of ["Start a business called Mama Grace Studio.", "Please create a new business named Sunrise Bakery", "Set up my business called Tate Farms", "Register a nonprofit called Kind Hands", "When someone asks about parking, tell them there is free parking behind the shop."]) {
     assert.deepEqual(hear(text), [[text, "typed", true]], text);
   }
 });
