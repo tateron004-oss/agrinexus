@@ -30,7 +30,7 @@ module.exports = Object.freeze([
   // Amharic: the same sentence; answered in Amharic: Ge'ez letters.
   language("am", "Amharic", "ሰላም ኪሮ። ስለ ግብርና መማር እፈልጋለሁ።", /[ሀ-፿]/, "አማርኛ"),
   // Yoruba: the same sentence; answered in Yoruba: its dotted letters or everyday words.
-  language("yo", "Yoruba", "Ẹ káàárọ̀ Kyro. Mo fẹ́ kọ́ nípa iṣẹ́ àgbẹ̀.", /[ẹọṣẸỌṢ]|\b(?:bawo|mo|ati|nipa|oko|agbe|e kaabo)\b/i),
+  language("yo", "Yoruba", "Ẹ káàárọ̀ Kyro. Mo fẹ́ kọ́ nípa iṣẹ́ àgbẹ̀.", /[ẹọṣẸỌṢ]|\b(?:bawo|mo|ati|nipa|oko|agbe|e kaabo)\b/i, "Yorùbá"),
   // Igbo: the same sentence; answered in Igbo: its dotted letters or everyday words.
   language("ig", "Igbo", "Ndewo Kyro. Achọrọ m ịmụta maka ọrụ ugbo.", /[ịụọṅỊỤỌṄ]|\b(?:ndewo|kedu|biko|ugbo|nke|ka)\b/i)
 ]);
