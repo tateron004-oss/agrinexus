@@ -81,7 +81,11 @@ function titleIn(text) {
 const pageNamed = (editable, text) => {
   const wanted = lower(text);
   const pages = (editable.pages || []).slice().sort((a, b) => b.title.length - a.title.length);
-  return pages.find(page => wanted.includes(lower(page.title))) || null;
+  const exact = pages.find(page => wanted.includes(lower(page.title)));
+  if (exact) return exact;
+  // the ear sometimes joins or splits a name ("Reach Us" heard as "ReachUs"): compare with the spaces taken out
+  const tight = wanted.replace(/[^a-z0-9]+/g, "");
+  return pages.find(page => { const t = lower(page.title).replace(/[^a-z0-9]+/g, ""); return t.length >= 4 && tight.includes(t); }) || null;
 };
 // the fields a form asks for: "with the fields name, phone and message" -> ["Name", "Phone", "Message"]
 function fieldsIn(text) {
