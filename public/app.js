@@ -52585,6 +52585,27 @@ function kyroPageJustOpened(command) {
     return Boolean(key) && kyroLastSpokenOpen.key === key && Date.now() - kyroLastSpokenOpen.at < 8000;
   } catch { return false; }
 }
+// The voice model words its tool call in its own way and can drop a name the person said ("Start a business called Mama Grace Studio" became "Start or set up a business workspace", and the question that came back named no business: live voice run,
+// 8 December 2026). When the words just heard hold a name after "called" or "named" that the tool call lacks, the call carries the words heard, the same words as if they were typed.
+function kyroKeepSpokenNames(command) {
+  try {
+    if (!command || typeof kyroHeard === "undefined" || !kyroHeard.text || Date.now() - kyroHeard.at > 15000) return command;
+    const heard = String(kyroHeard.text).trim();
+    const named = /\b(?:called|named)\s+([A-Z][\w'’-]*(?:\s+[A-Z][\w'’-]*){0,4})/.exec(heard);
+    if (!named || heard.length > 300 || String(command).toLowerCase().includes(named[1].toLowerCase())) return command;
+    const long = text => new Set(String(text).toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(word => word.length >= 4));
+    const theirs = long(command);
+    return [...long(heard)].some(word => theirs.has(word)) ? heard : command;
+  } catch { return command; }
+}
+// The voice session's tool calls come through here: a call whose words dropped a name the person said carries the words heard.
+function kyroToolCallWithNames(toolName, args) {
+  try {
+    const named = args && typeof args === "object" ? kyroKeepSpokenNames(String(args.command || args.query || "").trim()) : "";
+    if (named && named !== String(args.command || args.query || "").trim()) return callNexusOpenAiRealtimeTool(toolName, { ...args, command: named });
+  } catch { /* the call goes on as the model made it */ }
+  return callNexusOpenAiRealtimeTool(toolName, args);
+}
 async function callNexusOpenAiRealtimeTool(toolName, args = {}) {
   const command = String(args.command || args.query || "").trim();
   // The page answers many sentences itself when it hears them (a walkthrough's "next", "I want to upload a Word document", "open the offline notes", "give me directions to...", a lesson's answer, "I want to type"). The voice model's own tool call
@@ -57730,7 +57751,7 @@ async function startOpenAiAgentsRealtimeVoiceSession(status = {}, options = {}) 
       preverifiedMicrophoneStream: kyroCloneMicrophoneForSdk(options.preverifiedMicrophoneStream || null),
       language: () => languageCode(),
       lastUserCommand: () => nexusOsVoiceRuntimeState.lastFinal || "",
-      callNexusTool: callNexusOpenAiRealtimeTool,
+      callNexusTool: kyroToolCallWithNames,
       onToolResult: (toolName, result) => {
         updateRealtimeControllerState("responding", "openai-agents-tool-result-returned", {
           toolName,
