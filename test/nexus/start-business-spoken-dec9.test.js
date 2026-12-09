@@ -21,7 +21,7 @@ function hear(text, again = false, since = 1e9) {
 }
 
 test("'start a business called X' said aloud is sent to the page the way it is typed", () => {
-  for (const text of ["Start a business called Mama Grace Studio.", "Please create a new business named Sunrise Bakery", "Set up my business called Tate Farms", "Register a nonprofit called Kind Hands", "When someone asks about parking, tell them there is free parking behind the shop.", "Create a contact form called Reach Us with the fields name, phone and message.", "Create a chat page called Ask Us.", "Show my pages.", "What are my chat answers?", "What did the Reach Us form get?", "What is the link to the Reach Us form?", "Create a landing page called Spring Sale with the headline Half price this week.", "Create a survey called Feedback with the questions what did you like; what could we improve."]) {
+  for (const text of ["Start a business called Mama Grace Studio.", "Please create a new business named Sunrise Bakery", "Set up my business called Tate Farms", "Register a nonprofit called Kind Hands", "When someone asks about parking, tell them there is free parking behind the shop.", "Create a contact form called Reach Us with the fields name, phone and message.", "Create a chat page called Ask Us.", "Show my pages.", "What are my chat answers?", "Remove the chat answer about parking.", "What did the Reach Us form get?", "What is the link to the Reach Us form?", "Create a landing page called Spring Sale with the headline Half price this week.", "Create a survey called Feedback with the questions what did you like; what could we improve."]) {
     assert.deepEqual(hear(text), [[text, "typed", true]], text);
   }
 });
