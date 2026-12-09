@@ -53742,10 +53742,13 @@ const KYRO_CHAT_ANSWER = /^(?:please\s+)?(?:when|if)\s+(?:someone|anyone|a custo
 // "Create a contact form called Reach Us with the fields name, phone and message", "create a chat page called Ask Us": a page of the business's own, named. Said aloud the model sometimes reworded it (with the workspace's name added, the
 // name in quotes) and the question that came back was the plain "I have that ready, should I go ahead?" (live voice run, 9 December 2026).
 const KYRO_CREATE_PAGE = /^(?:please\s+)?(?:create|make|build|set up|add)\s+(?:a|an|the|my)\s+(?:[a-z-]+\s+){0,3}(?:page|form|survey|questionnaire|chatbot)\s+(?:called|named|titled)\s+[A-Za-z0-9]/i;
+// "Show my pages", "what are my chat answers", "what did the Reach Us form get", "what is the link to the Reach Us form": asked of the business's own pages. The voice model answered some of these itself ("I can't show your pages
+// directly") or said what it knew with nothing on the screen (live voice run, 9 December 2026), so the page asks for them as typed.
+const KYRO_PAGES_QUERY = /^(?:please\s+)?(?:(?:show|list|open|read|give)\s+(?:me\s+)?(?:all\s+)?(?:of\s+)?my\s+(?:pages|chat answers|forms|surveys)|what\s+(?:are|is)\s+my\s+(?:pages|chat answers)|what\s+did\s+the\s+[\w' -]{1,40}?\s+(?:form|survey|page)\s+get|what(?:'s| is)\s+the\s+link\s+to\s+the\s+[\w' -]{1,40}?\s+(?:form|survey|page))\b/i;
 const KYRO_START_BUSINESS = /^(?:please\s+|can you\s+|could you\s+)?(?:start|create|set up|register|open|make)\s+(?:a|an|my)\s+(?:new\s+)?(?:small\s+)?(?:business|company|nonprofit|non-profit|shop|store)\s+(?:called|named)\s+[A-Za-z0-9]/i;
 function kyroHearStartBusiness(text, heardAgain) {
   const said = kyroWithoutPoliteTail(String(text || "").trim());
-  if (!said || !(KYRO_START_BUSINESS.test(said) || KYRO_CHAT_ANSWER.test(said) || KYRO_CREATE_PAGE.test(said))) return false;
+  if (!said || !(KYRO_START_BUSINESS.test(said) || KYRO_CHAT_ANSWER.test(said) || KYRO_CREATE_PAGE.test(said) || KYRO_PAGES_QUERY.test(said))) return false;
   if (!heardAgain && Date.now() - kyroStartBusinessSentAt > 8000) {
     try { kyroTakeOverTurn(); } catch { /* nothing to cut off */ }
     kyroPageSpeaksUntil = Date.now() + 60000;
