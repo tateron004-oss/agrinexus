@@ -6,7 +6,7 @@ const path = require("node:path");
 
 // 8 December 2026 (live voice check): "Start a business called Mama Grace Studio." was sometimes looked up on the web and answered with someone's guide, or reached the page without its name.
 const page = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8");
-const body = /const KYRO_CHAT_ANSWER = [^\n]*\nconst KYRO_START_BUSINESS = [^\n]*\nfunction kyroHearStartBusiness\(text, heardAgain\) \{[\s\S]*?\n\}\n/.exec(page)[0];
+const body = /const KYRO_CHAT_ANSWER = [^\n]*\n(?:\/\/[^\n]*\n)*const KYRO_CREATE_PAGE = [^\n]*\nconst KYRO_START_BUSINESS = [^\n]*\nfunction kyroHearStartBusiness\(text, heardAgain\) \{[\s\S]*?\n\}\n/.exec(page)[0];
 
 function hear(text, again = false, since = 1e9) {
   const sent = [];
@@ -21,13 +21,13 @@ function hear(text, again = false, since = 1e9) {
 }
 
 test("'start a business called X' said aloud is sent to the page the way it is typed", () => {
-  for (const text of ["Start a business called Mama Grace Studio.", "Please create a new business named Sunrise Bakery", "Set up my business called Tate Farms", "Register a nonprofit called Kind Hands", "When someone asks about parking, tell them there is free parking behind the shop."]) {
+  for (const text of ["Start a business called Mama Grace Studio.", "Please create a new business named Sunrise Bakery", "Set up my business called Tate Farms", "Register a nonprofit called Kind Hands", "When someone asks about parking, tell them there is free parking behind the shop.", "Create a contact form called Reach Us with the fields name, phone and message.", "Create a chat page called Ask Us.", "Create a landing page called Spring Sale with the headline Half price this week.", "Create a survey called Feedback with the questions what did you like; what could we improve."]) {
     assert.deepEqual(hear(text), [[text, "typed", true]], text);
   }
 });
 
 test("other sentences, a repeat of the same words, and a second send within seconds are left alone", () => {
-  for (const text of ["Start a business.", "I want to build my business", "Tell me about starting a business called something", "Open my business pages", "What business is called Tate Farms"]) assert.deepEqual(hear(text), [], text);
+  for (const text of ["Start a business.", "I want to build my business", "Tell me about starting a business called something", "Open my business pages", "What business is called Tate Farms", "Create an intake form.", "Create a flyer called Bake Sale", "Show my pages"]) assert.deepEqual(hear(text), [], text);
   assert.deepEqual(hear("Start a business called Mama Grace Studio.", true), []);
   assert.deepEqual(hear("Start a business called Mama Grace Studio.", false, 2000), []);
 });
