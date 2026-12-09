@@ -104,7 +104,7 @@ test("the wiring: what the page says is captured for the model, the tool call go
   assert.ok(call.indexOf("if (visualKind) return kyroShowVisualRequest(") < call.indexOf("const governed = await kyroAnswerLikeTyped(command);"), "after the page's own quick answers");
   assert.ok(call.indexOf("if (kyroTutorOwns(command)) {") > 0 && call.indexOf("if (kyroTutorOwns(command)) {") < call.indexOf("const mediaAsk = window.KyroMediaCommands?.parse?.(command);"), "a lesson sentence is answered by the lesson before any older tool is asked");
   assert.match(call, /Date\.now\(\) - kyroConfirmedAt < 8000/, "a yes the page already answered is not answered twice");
-  const route = app.slice(app.indexOf("function routeKyroVoiceIntakeTranscript("), app.indexOf("function startKyroResumeIntake") > 0 ? app.indexOf("function routeKyroVoiceIntakeTranscript(") + 16000 : undefined);
+  const route = app.slice(app.indexOf("function routeKyroVoiceIntakeTranscript("), app.indexOf("function startKyroResumeIntake") > 0 ? app.indexOf("function routeKyroVoiceIntakeTranscript(") + 18000 : undefined);
   assert.match(route, /if \(trimmed && source !== "tool-call"\) \{[\s\S]*kyroHeard = \{ key: heardKey, text: trimmed, at: Date\.now\(\), recovered: false \};/);
   assert.match(route, /if \(trimmed && typeof nexusPendingBehaviorConfirmation !== "undefined" && nexusPendingBehaviorConfirmation && detectNexusPendingConfirmationReply\(trimmed\)\) \{[\s\S]*kyroConfirmedAt = Date\.now\(\);[\s\S]*source: "voice-confirmation"/);
   assert.match(app, /try \{ kyroWatchForRefusal\(eventType, payload\); \} catch/);

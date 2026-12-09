@@ -53304,6 +53304,20 @@ try {
   }, 15000);
 } catch { /* no timer: the session ends the usual way */ }
 let kyroHeard = { key: "", text: "", at: 0, recovered: false };
+let kyroHeardPrev = { key: "", text: "", at: 0, recovered: false }; // the sentence heard before the last one
+// A request said in two halves with a pause between ("Make me a flyer for my bake sale on Saturday at ten at the church hall" ... "with an illustration of fresh bread"): the speech-to-text ends the first turn at the pause, so the
+// halves arrive as two sentences, and the voice model's tool call puts them back together. True when this command holds the words of BOTH of the last two things heard, close together: it is that one request, and the screen the first half
+// opened is not taken down for it (it was, and the second answer was "already handled" with nothing on the screen: live voice run, 8 Dec 2026).
+function kyroSplitMerge(command) {
+  try {
+    if (!kyroHeardPrev.text || !kyroHeard.text || Date.now() - kyroHeard.at > 20000 || kyroHeard.at - kyroHeardPrev.at > 8000) return false;
+    const little = new Set("a an the my me i to of for and or on in at with it is that this please make create write give get can you do some".split(" "));
+    const words = text => new Set(String(text || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(word => word && !little.has(word)));
+    const wanted = words(command);
+    const holds = text => { const list = [...words(text)]; return list.length >= 2 && list.filter(word => wanted.has(word)).length / list.length >= 0.7; };
+    return holds(kyroHeardPrev.text) && holds(kyroHeard.text);
+  } catch { return false; }
+}
 // The conversation on the screen as it happens (public/kyro-live-transcript.js): what the person is saying and what Kyro is saying, word by word.
 let kyroLiveTranscriptStrip = null;
 function kyroLiveTranscriptNote(type, payload) {
@@ -53728,7 +53742,7 @@ function routeKyroVoiceIntakeTranscript({ transcript, utteranceId, source }) {
     if (trimmed && source !== "tool-call") {
       try {
         const heardKey = trimmed.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
-        if (heardKey && (heardKey !== kyroHeard.key || Date.now() - kyroHeard.at > 6000)) { kyroHeard = { key: heardKey, text: trimmed, at: Date.now(), recovered: false }; if (typeof kyroNoteVoice === "function") kyroNoteVoice("requests"); }
+        if (heardKey && (heardKey !== kyroHeard.key || Date.now() - kyroHeard.at > 6000)) { kyroHeardPrev = kyroHeard; kyroHeard = { key: heardKey, text: trimmed, at: Date.now(), recovered: false }; if (typeof kyroNoteVoice === "function") kyroNoteVoice("requests"); }
       } catch { /* noting what was heard never stops it being handled */ }
     }
     // "Switch to Hausa", "Change the language to Igbo", "Speak Yoruba": typed, the page always changed the language; said aloud in the live voice nothing did, and the voice answered on its own
@@ -54909,6 +54923,8 @@ function kyroSpokenOpenOwns(text) {
 const KYRO_NEW_REQUEST = /^(?:show|open|find|play|search|watch|what|what's|who|how|where|when|why|tell|make|create|write|build|remind|call|send|add|start|take|route|give|list|go|close|stop|pause|set|save|note)\b/i;
 const KYRO_MAP_RELATED = /\b(?:maps?|route|routes|directions?|navigate|navigation|gps|pharmacy|pharmacies|clinics?|hospitals?|markets?|distance|traffic|road|roads|where\s+(?:is|are)|location|ramani|karibu)\b/i;
 function kyroDismissStaleWorkspace(command = "") {
+  // (a request said in two halves, put back together by the voice model's tool call: the screen the first half opened stays)
+  if (typeof kyroSplitMerge === "function" && kyroSplitMerge(command)) return;
   try { if (document.querySelector("#nexus-workspace")) closeNexusFunctionWindow({ command: "" }); } catch { /* the new request carries on */ }
   try { document.querySelectorAll("[data-kyro-keep]").forEach(node => node.remove()); } catch { /* the new request carries on */ }
   try {
