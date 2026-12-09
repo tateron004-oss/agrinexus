@@ -54770,6 +54770,7 @@ async function kyroOpenMapAtPlace(place, said, lang) {
   let name = String(place).replace(/\b[a-z]/g, letter => letter.toUpperCase());
   const say = line => { try { setVoiceResponse(line, true, { allowHandoff: false, command: said, source: "kyro-open" }); } catch { /* the map is on the screen */ } };
   let found = null;
+  let listRest = "";
   let lookupFailed = false; // the search itself failed (a busy server or place service), as opposed to finding nothing by that name
   const findPlace = async query => {
     try {
@@ -54777,11 +54778,17 @@ async function kyroOpenMapAtPlace(place, said, lang) {
       return (Array.isArray(out?.places) ? out.places : []).find(item => Number.isFinite(Number(item?.lat)) && Number.isFinite(Number(item?.lng))) || null;
     } catch { lookupFailed = true; return null; }
   };
-  found = await findPlace(place);
+  // Said as a list with an "or", two commas or two "and"s ("Stockton, Cairo or Mombasa"), it is no one place, however the place search might fuzzily match the whole (the live check of 8 December 2026 showed a map named "Stockton, Cairo, Or Mombasa"): the first is looked up
+  // and the rest are asked for next. ("Mombasa, Kenya" and "Trinidad and Tobago" are one place and are searched whole.)
+  const sayList = /\bor\b/i.test(String(place)) || (String(place).match(/,/g) || []).length >= 2 || (String(place).match(/\band\b/gi) || []).length >= 2;
+  if (sayList) {
+    const parts = String(place).split(/\s*(?:,|\band\b|\bor\b)\s*/i).map(part => part.trim()).filter(Boolean);
+    if (parts.length > 1) { found = await findPlace(parts[0]); if (found) { place = parts[0]; name = String(place).replace(/\b[a-z]/g, letter => letter.toUpperCase()); listRest = parts.slice(1).join(", "); } }
+  }
+  if (!found) found = await findPlace(place);
   // Found with the owner on 9 November 2026, when the server was struggling: every place failed at once ("could not find California"). A failed search is tried once more after a short wait before it is given up on.
   if (!found && lookupFailed) { await new Promise(resolve => setTimeout(resolve, 1500)); lookupFailed = false; found = await findPlace(place); }
   // Said as a list ("Stockton, Cairo or Mombasa"), the whole is no place: the first is shown and the rest are asked for next, one at a time (found on 9 November 2026, when a list was answered "I need a start and an end")
-  let listRest = "";
   if (!found && /\s*(?:,|\band\b|\bor\b)\s*/i.test(String(place))) {
     const parts = String(place).split(/\s*(?:,|\band\b|\bor\b)\s*/i).map(part => part.trim()).filter(Boolean);
     if (parts.length > 1) { found = await findPlace(parts[0]); if (found) { listRest = parts.slice(1).join(", "); place = parts[0]; name = String(place).replace(/\b[a-z]/g, letter => letter.toUpperCase()); } }
