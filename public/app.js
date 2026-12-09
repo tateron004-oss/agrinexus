@@ -52601,6 +52601,12 @@ function kyroKeepSpokenNames(command) {
 // The voice session's tool calls come through here: a call whose words dropped a name the person said carries the words heard.
 function kyroToolCallWithNames(toolName, args) {
   try {
+    if (Date.now() - kyroStartBusinessSentAt < 8000 && /\b(?:business|workspace|company|nonprofit|shop|store)\b/i.test(String(args && (args.command || args.query) || ""))) return Promise.resolve({ ok: true, status: "completed", response: "Kyro is already doing it and said so. Say nothing more.", executionVerified: false, blockedReason: null });
+    // "Teach me letters" / "teach me maths" / "give me a practice interview": the learning tool teaches these from the words as they were said. Reworded by the model ("Create an alphabet lesson plan") it saved a lesson-plan file instead
+    // (live voice run, 8 December 2026), so the words heard go to it.
+    if (toolName === "nexus_workforce_learning" && typeof kyroHeard !== "undefined" && kyroHeard.text && Date.now() - kyroHeard.at < 10000 && KYRO_PRACTICE_WORDS.test(String(kyroHeard.text).trim())) {
+      return callNexusOpenAiRealtimeTool(toolName, { ...args, command: String(kyroHeard.text).trim() });
+    }
     const named = args && typeof args === "object" ? kyroKeepSpokenNames(String(args.command || args.query || "").trim()) : "";
     if (named && named !== String(args.command || args.query || "").trim()) return callNexusOpenAiRealtimeTool(toolName, { ...args, command: named });
   } catch { /* the call goes on as the model made it */ }
@@ -53726,6 +53732,22 @@ function kyroVoiceIntakeOwnsTurn(command) {
 // legacy routing for this utterance). Order matters: an active intake's own crisis check runs
 // BEFORE anything else, preserving the same safety guarantee executeGenesisWorkspaceFromFinalTranscript
 // already gives every other transcript (see handleNexusMentalHealthBehavioralWellnessCommand below).
+// "Start a business called Mama Grace Studio": the page starts it from the words heard, the way it does when the words are typed (the voice model, left to itself, sometimes looked the question up on the web and read out
+// someone's guide, or dropped the name from its tool call: live voice run, 8 December 2026). The model's own tool call for the same words is then not a second turn (kyroToolCallWithNames).
+const KYRO_PRACTICE_WORDS = /^(?:please\s+)?(?:teach me\s+(?:letters|the alphabet|maths?|numbers|to read|to count)|help me (?:learn|practi[sc]e)\s+(?:letters|the alphabet|maths?|numbers|reading|counting)|(?:give me|start|begin)\s+(?:a\s+)?practice interview)\b/i;
+let kyroStartBusinessSentAt = 0;
+const KYRO_START_BUSINESS = /^(?:please\s+|can you\s+|could you\s+)?(?:start|create|set up|register|open|make)\s+(?:a|an|my)\s+(?:new\s+)?(?:small\s+)?(?:business|company|nonprofit|non-profit|shop|store)\s+(?:called|named)\s+[A-Za-z0-9]/i;
+function kyroHearStartBusiness(text, heardAgain) {
+  const said = kyroWithoutPoliteTail(String(text || "").trim());
+  if (!said || !KYRO_START_BUSINESS.test(said)) return false;
+  if (!heardAgain && Date.now() - kyroStartBusinessSentAt > 8000) {
+    try { kyroTakeOverTurn(); } catch { /* nothing to cut off */ }
+    kyroPageSpeaksUntil = Date.now() + 60000;
+    kyroStartBusinessSentAt = Date.now();
+    void handleNexusUnifiedBrainRuntimeCommand(said, { source: "typed", kyroDirect: true });
+  }
+  return true;
+}
 let kyroDraftedAskedAt = 0;
 // Emoji, two hashtags, or a [bracketed placeholder] ("[Insert Date]", "[Your Business Name]"): written text, not speech.
 function kyroDraftedTranscript(text) {
@@ -53782,6 +53804,7 @@ function routeKyroVoiceIntakeTranscript({ transcript, utteranceId, source }) {
       if (handleKyroDismissCommand(trimmed, { source: "voice-transcript" })) return true;
     }
     if (trimmed && typeof kyroHearBuildBusiness === "function" && kyroHearBuildBusiness(trimmed, heardAgain)) return true;
+    if (trimmed && typeof kyroHearStartBusiness === "function" && kyroHearStartBusiness(trimmed, heardAgain)) return true;
     // "I'm 70 years old", "I'm a veteran": the voice model sometimes answered these on its own ("I'll keep it in mind") instead of asking Kyro, so the older person or the veteran was never told what Kyro can do for them
     // (daily check-ins, medicine reminders, a trusted circle). The same words go to Kyro the way they are typed.
     if (trimmed && typeof kyroSelfIntroducedAudience === "function" && kyroSelfIntroducedAudience(trimmed)) {
