@@ -17,7 +17,9 @@ module.exports = Object.freeze([
   document("expense-table", "Make a table of my monthly expenses: rent 500, food 200.", "expense"),
   document("work-schedule", "Make me a schedule for my work week.", "Work Schedule[\\s\\S]*Monday: \\[start time\\] to \\[end time\\], or OFF[\\s\\S]*Sunday"),
   { id: "sweep-promo-email", area: "spoken-sweep", writes: true, say: "Create a promotional email for my bake sale on Saturday.", timeoutMs: 90000, expect: { screen: "document", text: "Bake Sale Promotional Email[\\s\\S]*Subject: \\[a short, clear subject line\\][\\s\\S]*When: Saturday", notText: `${ECHO}|editable|business or nonprofit workspace`, download: true } },
-  { id: "sweep-remind-swahili", area: "spoken-sweep", writes: true, say: "Nikumbushe kesho saa tatu asubuhi kunywa dawa.", timeoutMs: 60000, expect: { screen: ["text", "list"], text: "dawa" } },
+  // a Swahili speaker switches the app to Swahili first (spoken Swahili in an English session is heard as English: "Ni kanbushe kesho saa tatu asubuhi, huyo dawa", live check 8 Dec 2026), then switches back
+  { id: "sweep-remind-swahili", area: "spoken-sweep", writes: true, say: "Switch to Swahili.", timeoutMs: 40000, expect: { language: "sw" },
+    then: [{ wait: 9000 }, { say: "Nikumbushe kesho saa tatu asubuhi kunywa dawa.", lang: "sw", timeoutMs: 60000, expect: { screen: ["text", "list"], text: "dawa" } }, { say: "Switch to English.", lang: "en", timeoutMs: 30000, expect: { language: "en" } }] },
   asks("packing-list-tokyo", "Make a packing list for a week in Tokyo."),
   asks("checklist-food-truck", "Create a checklist for opening a food truck."),
   asks("travel-checklist-kenya", "Make me a travel checklist for Kenya."),
