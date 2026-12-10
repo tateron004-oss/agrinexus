@@ -167,11 +167,11 @@ function createBusinessReader({ repository, access, consents, env, now = () => D
 // WITHOUT confirming it. That path only reads until the person has said yes, so nothing is written here. Resolves to the sentence, or null when there is nothing specific to say.
 function createBusinessPreview({ repository, access, consents, env }) {
   let api = null;
-  return async function preview({ command, context }) {
+  return async function preview({ command, args, context }) {
     const text = String(command || "").replace(/\s+/g, " ").trim();
     if (!text || !voiceDispatch.classify(text)) return null;
     api ||= createBusinessApi({ access, consents, agent: null }, { env, repository });
-    const result = await voiceDispatch.run({ command: text, args: {}, confirmed: false, timeZone: context?.timeZone, canSend: canSendFor(context),
+    const result = await voiceDispatch.run({ command: text, args: args && typeof args === "object" ? args : {}, confirmed: false, timeZone: context?.timeZone, canSend: canSendFor(context),
       businessRequest: ({ method, pathname, body = {} }) => api.handle({ method, pathname, context, body }) });
     if (result?.status === "needs-confirmation" && typeof result.response === "string" && result.response.trim()) return result.response.trim();
     // A refusal or an answer that changes nothing ("Wednesday at 2 PM is already taken by Grace Otieno. The next openings are ...") is said as it is, instead of a bare "I need your confirmation" that only turns into the refusal after a yes.

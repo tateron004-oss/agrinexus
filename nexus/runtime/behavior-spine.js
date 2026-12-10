@@ -158,7 +158,7 @@ class BehaviorSpine {
   // The specific sentence for a business write (who is added, which invoice, what is created), the same one the spoken path gives. Never blocks the prompt: any failure falls back to the generic wording.
   async businessPromptFor(step, context) {
     if (!this.businessPreview || !context) return null;
-    try { return await this.businessPreview({ command: step.input?.command, context }); } catch { return null; }
+    try { return await this.businessPreview({ command: step.input?.command, args: step.input?.args, context }); } catch { return null; }
   }
 
   // Saying yes to that prompt is the person's consent to that one write. Bound to this task and scope, and only when the

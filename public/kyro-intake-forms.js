@@ -600,6 +600,41 @@
     isDoctorVisitRequest
   });
 
+  // --- the front desk of a small business --------------------------------------------------------------------
+  // "Set up my front desk" (owner, 9 Dec 2026: "everything from cooking to washing windows and all points in between"): the eight things nearly every small business is asked, one at a time, in the owner's own
+  // words. The server turns them into the front desk's chat answers, its opening hours and an Ask Us chat page (nexus/business/front-desk-setup.js), and reads every answer back before a yes. Only "what you do" is
+  // needed; any other question can be skipped. The questions are English for now; an owner may answer in any language, and the chat answers each customer in theirs.
+  const FRONT_DESK_FIELDS = [
+    { key: "what", label: "What you do", question: "What does your business do or sell? Say it the way you would tell a new customer. For example: 'We cater parties and family dinners' or 'We wash windows for homes and shops.'", required: true, kind: "sentences", aliases: ["what", "do", "sell", "business", "services", "products"] },
+    { key: "area", label: "Where", question: "Where are you, or which area do you serve? For example: 'Stockton and Lodi', or your street address. Or say 'skip'.", required: false, kind: "sentences", aliases: ["where", "area", "address", "location", "serve"] },
+    { key: "price", label: "Prices", question: "What should customers hear about prices? For example: 'Plates start at 12 dollars' or 'Free estimates, about 5 dollars a window.' Only say what you want customers to hear. Or say 'skip'.", required: false, kind: "sentences", aliases: ["price", "prices", "cost", "quote", "rates"] },
+    { key: "hours", label: "Hours", question: "When are you open or working? For example: 'Monday to Friday 9 to 6, Saturday 10 to 2, closed Sunday', or 'by appointment only'. Or say 'skip'.", required: false, kind: "sentences", aliases: ["hours", "open", "days", "times"] },
+    { key: "book", label: "Booking and orders", question: "How does a customer book, order or get on your schedule? For example: 'Call us or leave a message here and we call back the same day.' Or say 'skip'.", required: false, kind: "sentences", aliases: ["book", "booking", "order", "appointment", "schedule"] },
+    { key: "travel", label: "Delivery or coming to you", question: "Do you deliver, come to the customer, or do they come to you? Or say 'skip'.", required: false, kind: "sentences", aliases: ["deliver", "delivery", "pickup", "come", "travel"] },
+    { key: "pay", label: "Payment", question: "How can customers pay you? For example: 'Cash, cards and Zelle.' Or say 'skip'.", required: false, kind: "sentences", aliases: ["pay", "payment", "cash", "card", "cards"] },
+    { key: "problem", label: "If something goes wrong", question: "Last one. If something goes wrong, what do you do? For example: refunds, returns, a free redo, or a guarantee. Or say 'skip'.", required: false, kind: "sentences", aliases: ["refund", "return", "guarantee", "problem", "wrong"] }
+  ];
+  // "set up my front desk", "help me set up the front desk for my business", "front desk setup", "teach my front desk": narrow, so "subscribe to the front desk plan", "what phone messages did the front desk get" and
+  // "create a chat page" stay their own
+  const FRONT_DESK_ASK = /^(?:(?:i (?:want|need|would like|'d like) (?:you )?to |help (?:me|us) (?:to )?|let'?s |can you (?:help (?:me|us) )?|could you (?:help (?:me|us) )?)?(?:set ?up|setup|build|start|make|teach|train|get)\s+(?:(?:my|our|the|a) )?(?:(?:ai|kyro|business|new) )?front[- ]desk(?: (?:setup|answers|questions|interview))?(?: (?:for|of) (?:my|our|the) (?:business|shop|store|company|restaurant|salon))?(?: (?:for me|with me|now|please|again|step by step))*|(?:start (?:the |my )?)?front[- ]desk (?:setup|set ?up|interview|questions))$/i;
+  function isFrontDeskSetupRequest(text) {
+    const value = clean(text).replace(/[’]/g, "'").replace(WAKE_LEAD, "").replace(FILLER_LEAD, "").replace(/[.!?]+$/, "").trim();
+    if (!value || value.split(/\s+/).length > 16) return false;
+    return FRONT_DESK_ASK.test(value);
+  }
+  const frontDeskSetup = Object.freeze({
+    id: "front-desk-setup",
+    title: "Set up your front desk",
+    intro: "I will ask you eight short questions, one at a time, so your front desk can answer your customers. Answer the way you would tell a customer. You can say repeat, skip, go back, or stop at any time.",
+    confirmBeforeSubmit: false,
+    restartLine: "Say set up my front desk to start again.",
+    pausedLine: "Okay, I will wait. Say continue when you are ready, or say cancel to stop setting up your front desk. Say stop again to end it.",
+    fields: FRONT_DESK_FIELDS,
+    readback: readbackOf(FRONT_DESK_FIELDS),
+    toRequest: requestOf(FRONT_DESK_FIELDS),
+    isFrontDeskSetupRequest
+  });
+
   const resume = Object.freeze({
     id: "resume",
     title: "Your résumé",
@@ -621,5 +656,5 @@
     isContinueRequest: isResumeContinueRequest
   });
 
-  return Object.freeze({ resume, sale, telehealth, prBrief, businessPlan, sponsorshipProposal, teamPacket, moneyPlan, programKit, doctorVisit, isDoctorVisitRequest, isMoneyPlanRequest, isProgramKitRequest, isSponsorshipProposalRequest, isTeamPacketRequest, isBusinessPlanRequest, isTelehealthRequest, isSaleRequest, parseSale, isResumeBuildRequest, isResumeContinueRequest: isResumeContinueRequest, isResumeDownloadRequest });
+  return Object.freeze({ resume, sale, telehealth, prBrief, businessPlan, sponsorshipProposal, teamPacket, moneyPlan, programKit, doctorVisit, frontDeskSetup, isFrontDeskSetupRequest, isDoctorVisitRequest, isMoneyPlanRequest, isProgramKitRequest, isSponsorshipProposalRequest, isTeamPacketRequest, isBusinessPlanRequest, isTelehealthRequest, isSaleRequest, parseSale, isResumeBuildRequest, isResumeContinueRequest: isResumeContinueRequest, isResumeDownloadRequest });
 });
