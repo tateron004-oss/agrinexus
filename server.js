@@ -1296,6 +1296,15 @@ const DEFAULT_USERS = [
   { id: "u_standard", name: "Standard User", email: "user@agrinexus.org", password: "User2026!", role: "Standard User", country: "Nigeria", language: "en" },
   { id: "u_investor", name: "Investor Viewer", email: "investor@agrinexus.org", password: "Investor2026!", role: "Investor", country: "Egypt", language: "ar" }
 ];
+
+// The built-in accounts above have their passwords printed in this public repository. On a live site the owner turns them off with
+// NEXUS_LOCK_DEMO_ACCOUNTS=true: no sign-in as them, and any session one already holds stops working at once. Off by default, so a
+// local copy, the tests and a site whose owner still signs in with one of them keep working until the owner chooses.
+function demoAccountLocked(email, env = process.env) {
+  if (String(env.NEXUS_LOCK_DEMO_ACCOUNTS || "").trim().toLowerCase() !== "true") return false;
+  const address = String(email || "").trim().toLowerCase();
+  return Boolean(address) && DEFAULT_USERS.some(account => account.email === address);
+}
 const PROVIDER_CONFIG = {
   "learning-courses": { modeEnv: "LEARNING_COURSE_PROVIDER", credentialEnvs: ["LEARNING_COURSE_WEBHOOK_URL", "LEARNING_PROVIDER_API_KEY"] },
   "learning-certificates": { modeEnv: "LEARNING_CERTIFICATE_PROVIDER", credentialEnvs: ["LEARNING_CERTIFICATE_WEBHOOK_URL", "LEARNING_PROVIDER_API_KEY"] },
@@ -3141,6 +3150,8 @@ function currentUser(req, db) {
   if (resolvedUser?.status === "deleted") return null;
   // A team member switched off by their business manager (or an Admin) stops working at once, whatever session they already hold.
   if (resolvedUser?.status === "disabled") return null;
+  // A built-in account the owner has locked stops working at once too, whatever session it already holds.
+  if (resolvedUser && !resolvedUser.guest && demoAccountLocked(resolvedUser.email)) return null;
   return resolvedUser;
 }
 
@@ -53635,6 +53646,8 @@ async function api(req, res, url) {
     if (!loginBudgetOpen(req, email)) return send(res, 429, { error: "Too many login attempts. Try again in a few minutes." });
     // A refused sign-in is the only thing that uses up the budgets (see loginBudgetOpen).
     const loginRefused = () => { recordLoginFailure(req, email); return send(res, 401, { error: "Invalid email or password." }); };
+    // A locked built-in account gets the ordinary refusal, whatever password is given (see demoAccountLocked).
+    if (demoAccountLocked(email)) return loginRefused();
     // An email that belongs to a business reaches this point (the default space) only when that business is closed. It must not sign in here: with sign-in accounts held in Postgres a correct password would
     // otherwise be accepted and a stray account made in the default record. A person who proves their password is told why; anyone else just gets the ordinary refusal.
     if (businessSpaces.currentSpace() === businessSpaces.DEFAULT_SPACE) {
