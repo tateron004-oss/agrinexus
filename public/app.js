@@ -53725,7 +53725,7 @@ function startKyroVoiceIntake(definition, options = {}) {
 
 function kyroVoiceIntakeOwnsTurn(command) {
   if (kyroActiveVoiceIntake && kyroActiveVoiceIntake.engine.phase !== "paused") return true;
-  return Boolean(window.KyroIntakeForms?.isBusinessPlanRequest?.(command) || window.KyroPrTopics?.isPrBriefRequest?.(command) || window.KyroIntakeForms?.isSponsorshipProposalRequest?.(command) || window.KyroIntakeForms?.isTeamPacketRequest?.(command) || window.KyroIntakeForms?.isMoneyPlanRequest?.(command) || window.KyroIntakeForms?.isProgramKitRequest?.(command) || window.KyroIntakeForms?.isDoctorVisitRequest?.(command) || window.KyroIntakeForms?.isResumeBuildRequest?.(command) || window.KyroIntakeForms?.isSaleRequest?.(command) || window.KyroIntakeForms?.isTelehealthRequest?.(command) || window.KyroCapture?.isLookRequest?.(command) || kyroSpokenOpenOwns(command));
+  return Boolean(window.KyroIntakeForms?.isBusinessPlanRequest?.(command) || window.KyroPrTopics?.isPrBriefRequest?.(command) || window.KyroIntakeForms?.isSponsorshipProposalRequest?.(command) || window.KyroIntakeForms?.isTeamPacketRequest?.(command) || window.KyroIntakeForms?.isMoneyPlanRequest?.(command) || window.KyroIntakeForms?.isProgramKitRequest?.(command) || window.KyroIntakeForms?.isDoctorVisitRequest?.(command) || window.KyroIntakeForms?.isResumeBuildRequest?.(command) || window.KyroIntakeForms?.isSaleRequest?.(command) || window.KyroIntakeForms?.isTelehealthRequest?.(command) || window.KyroIntakeForms?.isFrontDeskSetupRequest?.(command) || window.KyroCapture?.isLookRequest?.(command) || kyroSpokenOpenOwns(command));
 }
 
 // Returns true when the transcript was consumed by a Kyro voice intake (caller must skip its own
@@ -53862,6 +53862,11 @@ function routeKyroVoiceIntakeTranscript({ transcript, utteranceId, source }) {
     }
     if (trimmed && window.KyroIntakeForms?.isProgramKitRequest?.(trimmed)) {
       startKyroAthleteDocIntake("programKit", { seedUtterance: { id: utteranceId, text: trimmed }, source });
+      return true;
+    }
+    // "Set up my front desk": eight short questions for a small business's chat and phone front desk (public/kyro-intake-forms.js "frontDeskSetup"; saved after a yes by nexus/business/front-desk-setup.js)
+    if (trimmed && window.KyroIntakeForms?.isFrontDeskSetupRequest?.(trimmed)) {
+      startKyroFrontDeskSetupIntake({ seedUtterance: { id: utteranceId, text: trimmed }, source });
       return true;
     }
     // A memory said in two parts: "Add to my memory book." and then, as the next sentence, the memory itself (speech recognition splits what is said at a pause, found on the live site). The next sentence is joined to the request,
@@ -54254,6 +54259,43 @@ async function submitKyroAthleteDocIntake(kind, values, context = {}) {
   }
 }
 
+// "Set up my front desk" (9 Dec 2026): eight short questions, then the answers go to the server as one business step (nexus/intake/structured-intakes.js "front-desk-setup"). The server reads every answer back and
+// asks "Should I go ahead?"; that question is the page's usual pending yes, so the owner's "yes" saves the chat answers, the opening hours and the Ask Us chat page (nexus/business/front-desk-setup.js), and a "no" saves nothing.
+function startKyroFrontDeskSetupIntake(options = {}) {
+  if (!window.KyroIntakeForms?.frontDeskSetup) return;
+  startKyroVoiceIntake(window.KyroIntakeForms.frontDeskSetup, { ...options, onComplete: submitKyroFrontDeskSetupIntake });
+}
+
+async function submitKyroFrontDeskSetupIntake(values, context = {}) {
+  const language = context.language || languageCode();
+  const request = window.KyroIntakeForms?.frontDeskSetup?.toRequest?.(values) || {};
+  try {
+    const response = await kyroFetchWithTimeout("/api/nexus/runtime/behavior/intake", {
+      method: "POST", credentials: "same-origin", cache: "no-store",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ intakeId: "front-desk-setup", values: request, channel: "voice", locale: languageCode(), conversationId: typeof nexusAuthoritativeConversationId === "function" ? nexusAuthoritativeConversationId() : undefined, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone })
+    }, 30000);
+    const result = await response.json().catch(() => ({}));
+    if (response.status === 401) return { ok: false, say: kyroIntakeText("signIn", language) };
+    if (!response.ok) {
+      if (result.code === "front_desk_setup_incomplete") return { ok: false, fieldKey: "what", say: "I need to know what your business does." };
+      return { ok: false, say: result.error || kyroIntakeText("failedRetry", language) };
+    }
+    const asked = String(result.response || "").trim();
+    if (result.state === "confirmation_required" && String(result.taskId || "").startsWith("tsk_") && result.outcome?.pendingStepId) {
+      try { localStorage.setItem(NEXUS_AUTHORITATIVE_TASK_KEY, result.taskId); } catch { /* the yes still carries the task */ }
+      nexusPendingBehaviorConfirmation = { taskId: result.taskId, stepId: result.outcome.pendingStepId };
+      return { ok: true, say: asked || "Should I save your front desk now?",
+        contextNote: "The front desk setup interview finished. Kyro read the owner's answers back and asked whether to save them as the business's chat answers, opening hours and chat page. Nothing is saved until the owner says yes; the page takes that yes itself. Say nothing now." };
+    }
+    // anything else (no business yet, nothing saved) is said as the server said it
+    return { ok: true, say: asked || kyroIntakeText("failedRetry", language), contextNote: `The front desk setup interview finished: ${asked || "nothing was saved"}` };
+  } catch (error) {
+    nexusGenesisVoiceDebugLog("kyro-voice-intake-submit-network-error", { message: error?.message || "unknown" });
+    return { ok: false, say: kyroIntakeText("offline", language) };
+  }
+}
+
 // Selling by voice: what the first sentence said (the product, the amount, the price) is kept, only what is missing is asked, it is read back, and after a yes it is posted to the community board the same way
 // "post for sale: 50 bags of maize at 3000 per bag" posts it (the voice tool route, so the answer is the same and is shown on the screen). Nothing is bought, paid or delivered from here.
 function startKyroSaleIntake(options = {}) {
@@ -54337,6 +54379,7 @@ function kyroIntakeBusyLine(command) {
   if (id === "team-packet" || (!kyroActiveVoiceIntake && window.KyroIntakeForms?.isTeamPacketRequest?.(command))) return "Kyro is already asking the coach the questions for a team and club packet, one at a time. Say nothing now.";
   if (id === "money-plan" || (!kyroActiveVoiceIntake && window.KyroIntakeForms?.isMoneyPlanRequest?.(command))) return "Kyro is already asking the person the questions for a 90-day money plan, one at a time. Say nothing now, and do not ask for account numbers or passwords.";
   if (id === "doctor-visit" || (!kyroActiveVoiceIntake && window.KyroIntakeForms?.isDoctorVisitRequest?.(command))) return "Kyro is already asking the person the questions to get ready for a doctor, dentist or clinic appointment, one at a time. Say nothing now, do not give medical advice, and do not ask for ID numbers or passwords.";
+  if (id === "front-desk-setup" || (!kyroActiveVoiceIntake && window.KyroIntakeForms?.isFrontDeskSetupRequest?.(command))) return "Kyro is already asking the business owner the questions to set up their front desk, one at a time. Say nothing now, and do not save chat answers yourself.";
   if (id === "program-kit" || (!kyroActiveVoiceIntake && window.KyroIntakeForms?.isProgramKitRequest?.(command))) return "Kyro is already asking the organizer the questions for a financial education program plan, one at a time. Say nothing now.";
   if (id === "pr-brief" || (!kyroActiveVoiceIntake && window.KyroPrTopics?.isPrBriefRequest?.(command))) return "Kyro is already asking the person the questions for a brief to give a PR or event firm, one at a time. Say nothing now.";
   if (id === "sale" || (!kyroActiveVoiceIntake && forms?.isSaleRequest?.(command))) return "Kyro is already asking the person about what they want to sell, one question at a time. Say nothing now.";
@@ -64925,6 +64968,10 @@ async function handleNexusUnifiedBrainRuntimeCommand(command = "", options = {})
   }
   if (!kyroActiveVoiceIntake && window.KyroIntakeForms?.isProgramKitRequest?.(text)) {
     startKyroAthleteDocIntake("programKit", { seedUtterance: { id: "", text }, source: options.source || "typed" });
+    return true;
+  }
+  if (!kyroActiveVoiceIntake && window.KyroIntakeForms?.isFrontDeskSetupRequest?.(text)) {
+    startKyroFrontDeskSetupIntake({ seedUtterance: { id: "", text }, source: options.source || "typed" });
     return true;
   }
   // "Write me a PR brief", typed: the same interview as by voice

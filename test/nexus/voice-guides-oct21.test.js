@@ -80,7 +80,7 @@ test("short replies while a guided question is open belong to it, for ten minute
 test("the page wires them in the right order: guided replies first, then the course and the women's guide, then the other guides; the music player and the voice model are kept out of a guided reply", () => {
   const route = app.indexOf("function routeKyroVoiceIntakeTranscript(");
   assert.ok(route > 0);
-  const body = app.slice(route, route + 14000);
+  const body = app.slice(route, route + 16000);
   const guided = body.indexOf("kyroGuidedReply(trimmed)");
   const course = body.indexOf("kyroGuidedCourseRequest(trimmed)");
   const women = body.indexOf("kyroWomensHealthQuestion(trimmed)");
