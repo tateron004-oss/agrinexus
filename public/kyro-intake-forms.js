@@ -488,7 +488,7 @@
   }
   const MONEY_RETRY = "Please say that again in your own words, without any account numbers, PINs, passwords or Social Security number, or say skip.";
   const MONEY_ORDER = /\b(?:walk me through|guide me through|take me through|talk me through|step by step|make|create|draft|write|prepare|build|put together|set up|give me|get me|i need|i want|i'd like|i would like|help me|let's|can you|could you|would you)\b/i;
-  const MONEY_NOT = /\b(?:template|worksheet|example|sample|blank|outline|format|pdf|checklist|calculator|app|spreadsheet)\b|^\s*(?:how|what|why|which|when|should|is|are|does|do)\b|\b(?:business|company|shop|store|farm|nonprofit|non-profit|church|organi[sz]ation|team|club)\b|\d/i;
+  const MONEY_NOT = /\b(?:template|worksheet|example|sample|blank|outline|format|pdf|checklist|calculator|app|spreadsheet)\b|^\s*(?:how|what|why|which|when|should|is|are|does|do)\b|\b(?:business|company|shop|store|farm|nonprofit|non-profit|church|organi[sz]ation|team|club|truck|bakery|salon|barbershop|restaurant|cafe|stall|kiosk|daycare|ministry|project|event|program)\b|\d/i;
   const MONEY_PLAN_SUBJECT = /\b(?:money plan|financial plan|spending plan|savings plan|debt plan|budget|90[- ]day (?:money |financial |action )?plan|plan for my (?:money|finances))\b/i;
   function isMoneyPlanRequest(text) {
     const value = clean(text).replace(/[’]/g, "'").replace(WAKE_LEAD, "").replace(FILLER_LEAD, "").trim();

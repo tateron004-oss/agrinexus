@@ -116,6 +116,7 @@ const KyroMediaCommands = require("../../public/kyro-media-commands.js");
 const { emergencyNumberAnswer } = require("../companion/emergency-number.js");
 const { parseNearbyPlacesRequest, animalServiceRequest: animalServiceRequestFor, countryEntry, placeMentionedIn } = require("../../server/providers/placesLocation.js");
 const { normaliseSpoken } = require("../speech/normalise.js");
+const { businessWritingRequest, writeBusinessDocument } = require("../documents/business-writing.js");
 const { parseSwahiliReminder, parseSwahiliRepeating, parseSwahiliStop, parseSwahiliList, parseSwahiliCalendar, NEED_TIME_SW, NEED_TASK_SW, NEED_DAY_SW, UNSUPPORTED_REPEAT_SW, NEED_EVENT_DAY_SW, NEED_EVENT_TITLE_SW, stoppedReplySw } = require("../reminders/swahili-reminder.js");
 
 class OpenEndedPlanner {
@@ -1783,6 +1784,13 @@ class OpenEndedPlanner {
     // "Send new customer Grace to my sales sheet automation", "show my automations": only an automation the person connected, and a send is always a request they must say yes to.
     const automation = await automationPlan(this.automationRecords, command, catalog);
     if (automation) return Object.freeze({ ...automation, planningAttempts: 1 });
+    // A proposal, a written procedure or a business budget (see documents/business-writing.js): written to its outline and saved as a Word file unless another kind of file was asked for.
+    const writing = businessWritingRequest(command.text);
+    if (writing && catalog.tools.some(tool => tool.toolId === "documents.create") && catalog.applications.some(app => app.applicationId === "documents")) {
+      const made = await writeBusinessDocument({ request: writing, text: command.spokenText || command.text, model: this.model, command, profile: interactionProfile });
+      if (made) return Object.freeze({ goal: String(command.text || "").trim(), application: "documents", riskTier: "low", clarification: null, planningAttempts: 1,
+        steps: [{ clientStepId: "business-writing", title: `Create ${made.title}`, toolId: "documents.create", input: { title: made.title, content: made.content, format: requestedDocumentFormat(command.text) || "docx", reopenAfterSave: true }, dependsOn: [], fallbackToolIds: [] }] });
+    }
     const documentChanges = documentSaveChangesPlan(command.text, catalog);
     if (documentChanges) return Object.freeze({ ...documentChanges, planningAttempts: 1 });
     const completeDocument = completeDocumentPlan(command.text, catalog);
