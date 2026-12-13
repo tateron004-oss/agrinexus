@@ -19917,9 +19917,9 @@ async function phoneFrontDeskStep(db, body, startStep = "") {
   const language = phoneFrontDeskLanguage(process.env);
   const session = getPhoneVoiceSession(db, `front-desk:${phoneSessionKey(body)}`);
   const turns = Number(session.turnCount || 0) + 1;
-  const goodbye = async text => `<?xml version="1.0" encoding="UTF-8"?>
+  const goodbye = async (text, spokenIn = language) => `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  ${await phoneVoicePrompt(text, language)}
+  ${await phoneVoicePrompt(text, spokenIn)}
   <Hangup/>
 </Response>`;
   if (turns > PHONE_FRONT_DESK_MAX_TURNS) {
@@ -19930,7 +19930,7 @@ async function phoneFrontDeskStep(db, body, startStep = "") {
   let turn = null;
   try {
     turn = await authoritativeNexusRuntime.phoneFrontDeskTurn({ tenantId: currentTenantId(), step: startStep || session.frontDeskStep || "start", speech: sanitizePilotText(body.SpeechResult || body.speechResult || "", 400),
-      callerNumber: phoneExternalPartyNumber(body), memo: session.frontDeskMemo || {},
+      digits: String(body.Digits || "").slice(0, 4), callerNumber: phoneExternalPartyNumber(body), memo: session.frontDeskMemo || {},
       // the phone time since the last turn, counted against the business's monthly minutes (front-desk-plans.js)
       seconds: startStep ? 0 : Math.max(0, Math.min(600, (Date.now() - (Date.parse(session.frontDeskLastAt || "") || Date.now())) / 1000)) });
   } catch (error) {
@@ -19945,14 +19945,17 @@ async function phoneFrontDeskStep(db, body, startStep = "") {
   updatePhoneVoiceSession(db, session, { turnCount: turns, frontDeskStep: turn.next, frontDeskMemo: turn.hangup ? {} : turn.memo || {}, frontDeskLastAt: new Date().toISOString() });
   if (startStep || turn.next === "end") logIntegration(db, { providerId: "phone-voice", module: "AI", action: startStep ? "phone.front_desk_started" : "phone.front_desk_ended", detail: startStep ? "A customer reached the business's phone front desk." : "A phone front desk call ended.", metadata: { from: redactPhoneNumber(phoneExternalPartyNumber(body)), callSid: body.CallSid || body.callSid || null } });
   await writeDb(db);
-  if (turn.hangup) return goodbye(turn.say);
+  // a Spanish call (the caller chose it on a business that offers it) is spoken and heard in Spanish
+  const spoken = turn.language || language;
+  if (turn.hangup) return goodbye(turn.say, spoken);
   const action = `${process.env.PUBLIC_BASE_URL || ""}/api/voice/phone/front-desk`;
+  const offer = turn.offer ? await phoneVoicePrompt(turn.offer.say, turn.offer.language) : "";
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Gather input="speech" action="${xmlEscape(action)}" method="POST" language="${xmlEscape(language)}" speechTimeout="auto" actionOnEmptyResult="true">
-    ${await phoneVoicePrompt(turn.say, language)}
+  <Gather input="${turn.offer ? "speech dtmf" : "speech"}"${turn.offer ? ' numDigits="1"' : ""} action="${xmlEscape(action)}" method="POST" language="${xmlEscape(spoken)}" speechTimeout="auto" actionOnEmptyResult="true">
+    ${await phoneVoicePrompt(turn.say, spoken)}${offer}
   </Gather>
-  ${twilioSay("I did not hear anything. Goodbye.", language)}
+  ${twilioSay(turn.silence || "I did not hear anything. Goodbye.", spoken)}
   <Hangup/>
 </Response>`;
 }

@@ -53746,10 +53746,12 @@ const KYRO_CREATE_PAGE = /^(?:please\s+)?(?:create|make|build|set up|add)\s+(?:a
 // "Show my pages", "what are my chat answers", "what did the Reach Us form get", "what is the link to the Reach Us form": asked of the business's own pages. The voice model answered some of these itself ("I can't show your pages
 // directly") or said what it knew with nothing on the screen (live voice run, 9 December 2026), so the page asks for them as typed.
 const KYRO_PAGES_QUERY = /^(?:please\s+)?(?:(?:show|list|open|read|give)\s+(?:me\s+)?(?:all\s+)?(?:of\s+)?my\s+(?:pages|chat answers|forms|surveys)|what\s+(?:are|is)\s+my\s+(?:pages|chat answers)|(?:put|add|schedule|book|set\s+up)\s[^?]{3,200}?\b(?:on|to|in)\s+my\s+calendar\b|(?:turn|switch)\s+(?:on|off)\s+the\s+[\w' -]{1,40}?\s+(?:page|form|survey)|(?:turn|switch)\s+the\s+[\w' -]{1,40}?\s+(?:page|form|survey)\s+(?:on|off)|(?:delete|remove)\s+the\s+[\w' -]{1,40}?\s+(?:landing page|page|form|survey)|(?:remove|delete)\s+(?:the|my)\s+chat\s+answer\s+about\s+[\w' -]{1,40}|what\s+did\s+the\s+[\w' -]{1,40}?\s+(?:form|survey|page)\s+get|what(?:'s| is)\s+the\s+link\s+to\s+the\s+[\w' -]{1,40}?\s+(?:form|survey|page))\b/i;
+// "Add Spanish to my business phone" and its undo (nexus/business/front-desk-setup.js): asked of the page as typed, like the pages questions above
+const KYRO_PHONE_SPANISH = /^(?:please\s+|can you\s+|could you\s+)?(?:(?:add|turn on|switch on|enable|offer|remove|turn off|switch off|disable|take)\s+spanish\b[^?]{0,20}\b(?:my|our|the)\s+(?:business\s+)?(?:phone|front desk)|(?:answer|make)\s+(?:my|our|the)\s+(?:business\s+)?(?:phone|front desk)\b[^?]{0,30}\bin\s+spanish|stop\s+(?:answering|offering)\b[^?]{0,40}\bspanish)\b/i;
 const KYRO_START_BUSINESS = /^(?:please\s+|can you\s+|could you\s+)?(?:start|create|set up|register|open|make)\s+(?:a|an|my)\s+(?:new\s+)?(?:small\s+)?(?:business|company|nonprofit|non-profit|shop|store)\s+(?:called|named)\s+[A-Za-z0-9]/i;
 function kyroHearStartBusiness(text, heardAgain) {
   const said = kyroWithoutPoliteTail(String(text || "").trim());
-  if (!said || !(KYRO_START_BUSINESS.test(said) || KYRO_CHAT_ANSWER.test(said) || KYRO_CREATE_PAGE.test(said) || KYRO_PAGES_QUERY.test(said))) return false;
+  if (!said || !(KYRO_START_BUSINESS.test(said) || KYRO_CHAT_ANSWER.test(said) || KYRO_CREATE_PAGE.test(said) || KYRO_PAGES_QUERY.test(said) || KYRO_PHONE_SPANISH.test(said))) return false;
   if (!heardAgain && Date.now() - kyroStartBusinessSentAt > 8000) {
     try { kyroTakeOverTurn(); } catch { /* nothing to cut off */ }
     kyroPageSpeaksUntil = Date.now() + 60000;

@@ -37,7 +37,28 @@ const WEEK_ORDER = Object.freeze(["monday", "tuesday", "wednesday", "thursday", 
 // The sentence the finished interview sends (with the answers in args.frontDesk). It is never what a person says: "set up my front desk" starts the interview on the page.
 const SAVE_COMMAND = "Save my front desk setup answers";
 const SAVE_PATTERN = /^save my front desk setup answers\.?$/i;
-const classifySetup = command => (SAVE_PATTERN.test(clean(command)) ? "frontDeskSetup" : null);
+// "Add Spanish to my business phone", "answer my business phone in Spanish too", "turn off Spanish on my phone line"
+const PHONE_SPANISH_ON = /^(?:(?:please|kyro|nexus)[, ]+|(?:can|could) you\s+)*(?:(?:add|turn on|switch on|enable|offer)\s+spanish\s+(?:to|on|for)\s+(?:my|our|the)\s+(?:business\s+)?(?:phone(?: line| front desk)?|front desk)|(?:answer|make)\s+(?:my|our|the)\s+(?:business\s+)?(?:phone(?: line| front desk)?|front desk)\s+(?:answer\s+)?(?:(?:also|too)\s+)?in\s+spanish(?:\s+(?:too|also|as well))?)[.!?]*$/i;
+const PHONE_SPANISH_OFF = /^(?:(?:please|kyro|nexus)[, ]+|(?:can|could) you\s+)*(?:(?:remove|turn off|switch off|disable|take)\s+spanish\s+(?:off\s+|from\s+|on\s+|for\s+|off of\s+)?(?:my|our|the)\s+(?:business\s+)?(?:phone(?: line| front desk)?|front desk)|stop\s+(?:answering|offering)\s+(?:(?:my|our|the)\s+(?:business\s+)?(?:phone|front desk)\s+in\s+)?spanish(?:\s+on\s+(?:my|our|the)\s+(?:business\s+)?phone)?)[.!?]*$/i;
+const classifySetup = command => {
+  const said = clean(command);
+  if (SAVE_PATTERN.test(said)) return "frontDeskSetup";
+  if (PHONE_SPANISH_OFF.test(said)) return "phoneSpanishOff";
+  return PHONE_SPANISH_ON.test(said) ? "phoneSpanishOn" : null;
+};
+
+function planPhoneSpanish({ on, editable = {}, workspace = "your workspace" }) {
+  const name = `"${workspace}"`;
+  const already = editable.phoneSpanish === "on";
+  if (on === already) return { response: on ? `Spanish is already offered on the business phone for ${name}.` : `Spanish is not turned on for the business phone of ${name}.`, info: true };
+  return {
+    prompt: on
+      ? `I will add Spanish to the business phone for ${name}. Each caller will hear the English greeting and then "for Spanish, press 2", in Spanish. A caller who presses 2 is answered in Spanish from what you wrote down. Should I go ahead?`
+      : `I will take Spanish off the business phone for ${name}. Callers will hear English only. Should I go ahead?`,
+    apply: current => ({ ...current, phoneSpanish: on ? "on" : "" }),
+    done: on ? `Spanish is now offered on the business phone for ${name}.` : `The business phone for ${name} now answers in English only.`
+  };
+}
 
 // "Monday to Friday 8 to 6, Saturday 9 to 1, closed Sunday" -> the opening hours, when EVERY part can be read; otherwise null (the owner's words are then kept as a chat answer).
 function hoursFrom(answer, { editable, workspace, today }) {
@@ -119,4 +140,4 @@ function planFrontDeskSetup({ args = {}, editable = {}, workspace = "your worksp
   return { prompt, apply, done };
 }
 
-module.exports = Object.freeze({ SETUP_TOPICS, SETUP_KEYS, SAVE_COMMAND, CHAT_PAGE_TITLE, classifySetup, planFrontDeskSetup, hoursFrom });
+module.exports = Object.freeze({ SETUP_TOPICS, SETUP_KEYS, SAVE_COMMAND, CHAT_PAGE_TITLE, classifySetup, planFrontDeskSetup, planPhoneSpanish, hoursFrom });
