@@ -259,3 +259,15 @@ test("an open lesson leaves a request of its own alone, and a lesson's subject i
   assert.equal(tutorRequest("Nataka kujifunza kilimo. Unaweza kunisaidiaje?").subject, "kilimo");
   assert.equal(tutorRequest("Teach me U.S. history").subject, "U.S. history");
 });
+
+test("a long section name heard a little wrong still opens it, and other requests are left alone", () => {
+  const source = piece(appText(), "function kyroOwnOpenCard(said) {", "function kyroExplicitOpenCard(text) {");
+  const open = (lang, said) => new Function("languageCode", `${source}; return kyroOwnOpenCard;`)(() => lang)(said);
+  for (const said of ["Fungua, kojifonsa.", "Fungua koji funza."]) assert.equal(open("sw", said), "learning", said);
+  for (const [lang, said] of [["sw", "Fungua mafuta"], ["sw", "Fungua kufunga"], ["sw", "Fungua redio"], ["es", "Abre la carta"], ["es", "Abre el documento"], ["fr", "Ouvre la fenêtre"], ["pt", "Abra o arquivo"]]) assert.equal(open(lang, said), "", `${lang}: ${said}`);
+});
+
+test("the voice asks again when it did not catch the words", () => {
+  const server = fs.readFileSync(path.join(__dirname, "../../server.js"), "utf8");
+  assert.ok(server.includes("do not guess what was meant"));
+});

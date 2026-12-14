@@ -57266,11 +57266,25 @@ function kyroOwnOpenCard(said) {
   left = left.filter(word => !verbs.has(word) && !small.has(word));
   const rest = left.join(" ");
   if (!rest) return "";
-  return ["agriculture", "health", "workforce", "learning", "trade"].find(card => {
+  const cards = ["agriculture", "health", "workforce", "learning", "trade"];
+  const exact = cards.find(card => {
     const names = words[card].split(" ").map(plain);
     // (two-word names, "ise agbe", "oru ugbo", "ihe omumu": the words as written, in order)
     return names.includes(rest) || plain(words[card]).includes(rest) && rest.includes(" ");
-  }) || "";
+  });
+  if (exact) return exact;
+  // A long name heard a little wrong still opens it ("Fungua kojifonsa" for "kujifunza": live voice check, 14 December 2026). Only names of seven letters or more, and only a few letters out.
+  const heard = rest.replace(/ /g, "");
+  const distance = (a, b) => {
+    let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i += 1) {
+      const next = [i];
+      for (let j = 1; j <= b.length; j += 1) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      row = next;
+    }
+    return row[b.length];
+  };
+  return cards.find(card => words[card].split(" ").map(plain).some(name => name.length >= 7 && Math.abs(name.length - heard.length) <= 1 && distance(heard, name) <= Math.floor(name.length / 3))) || "";
 }
 
 function kyroExplicitOpenCard(text) {
