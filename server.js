@@ -20980,7 +20980,7 @@ function openAiRealtimeLanguageInstruction(language = "en") {
   // Found on the live voice run, 25 Nov 2026: "Ina so in koyi game da noma" (Hausa: I want to learn about farming) went to the tools word for word, they read English, and "noma" came back
   // as a disease and a restaurant; the Hausa answer was about those. Kyro's tools understand English and the six first languages, not these four.
   // (13 Dec 2026: every feature of Kyro, not only paperwork: the page and the tools recognise a feature from English words)
-  const features = ` To use any other part of Kyro (a résumé, business plan, sponsorship proposal, team packet, money plan, program plan, PR brief, doctor appointment sheet, telehealth request, selling something, directions, music or video, the camera, opening a screen), call a tool with command in plain English (for example "Write my business plan", "Take me to the nearest pharmacy", "Play some music"), keeping names, places and the person's own message exactly as they said them.`;
+  const features = ` To use any other part of Kyro (a résumé, business plan, sponsorship proposal, team packet, money plan, program plan, PR brief, doctor appointment sheet, telehealth request, selling something, directions, music or video, the camera, opening a screen), call a tool with command in plain English (for example "Write my business plan", "Take me to the nearest pharmacy", "Play some music"), keeping names, places and the person's own message exactly as they said them. Help with writing a business plan or a résumé is not a course: call a tool with command exactly "Write my business plan" or "Build my resume".`;
   if (!OPENAI_NATIVE_TOOL_ENGLISH_LANGUAGES.has(code)) return `${base}${paperwork}${features}`;
   // Found on the live sweep, 26 Nov 2026: Igbo "Ike gwụrụ m" (I am tired) was written down word for word, but the model read it word by word ("ike", strength or power;
   // "gwụ", run out) and talked about a battery running out. Everyday sayings are meant by what a speaker means by them; one example per language shows that.
@@ -21088,6 +21088,19 @@ const OPENAI_NATIVE_TRANSCRIPTION_HINTS = {
   yo: "Kyro ń sọ èdè Yorùbá. Koach Learn. Bẹ́ẹ̀ni, rárá, ẹ káàbọ̀, báwo ni, iṣẹ́ àgbẹ̀, ẹ̀kọ́. English: Switch to English, Hausa, Amharic, Yoruba, Igbo, Kiswahili, French, Arabic, Spanish or Portuguese. Close the screen.",
   ig: "Kyro na-asụ Igbo. Koach Learn. Ee, mba, ndewo, kedu, biko, daalụ, ọrụ ugbo, mmụta. English: Switch to English, Hausa, Amharic, Yoruba, Igbo, Kiswahili, French, Arabic, Spanish or Portuguese. Close the screen."
 };
+// Each language's own command words, in a sentence, added to the speech-to-text hint (computer voice, 14 Dec 2026, four takes each: "Fungua kujifunza" heard right 1 -> 4, "Ghairi" 0 -> 3,
+// French "Annuler" 0 -> 4, Arabic "إلغاء" 0 -> 4, Hausa "Soke" 1 -> 4, Yoruba "Fagilé" 1 -> 4, Igbo "Kagbuo" 1 -> 4). The hint can come back as words when there is only noise: the page drops that (kyroIsHintEcho).
+const OPENAI_COMMAND_HINTS = {
+  sw: " Ninazungumza Kiswahili. Naweza kusema: fungua kujifunza, ghairi, nisaidie, nitafutie kozi.",
+  ar: " أتحدث العربية. يمكنني أن أقول: إلغاء، افتح قسم التعلم، ساعدني، ابحث لي عن دورة.",
+  fr: " Je parle français. Je peux dire : annuler, ouvre l'apprentissage, aide-moi, trouve-moi un cours.",
+  es: " Hablo español. Puedo decir: cancelar, abre aprendizaje, ayúdame, búscame un curso.",
+  pt: " Eu falo português. Posso dizer: cancelar, abre aprendizagem, ajude-me, procure um curso.",
+  ha: " Ina magana da Hausa. Zan iya cewa: buɗe koyo, soke, taimake ni, nemo min kwas.",
+  am: " በአማርኛ እናገራለሁ። ትምህርት ክፈት፣ ሰርዝ፣ እንድጽፍ እርዳኝ እላለሁ።",
+  yo: " Mo ń sọ Yorùbá. Mo lè sọ pé: ṣí ẹ̀kọ́, fagilé, ràn mí lọ́wọ́ láti kọ.",
+  ig: " Ana m asụ Igbo. M nwere ike ịsị: mepee mmụta, kagbuo, nyere m aka dee, chọta ọmụmụ ihe."
+};
 const OPENAI_REALTIME_TRANSCRIPTION_HINT = "Write only the words said. Kyro, AgriNexus, Koach Learn. Close it. Close the screen. Show my notes, reminders, checklists. Kisumu, Nairobi, Nakuru, Mombasa, Lagos, Stockton, Sacramento. Maize, sorghum, cassava. Hausa, Yoruba, Igbo, Amharic.";
 // Amharic: the voice model's spoken Amharic was often badly worded while its written Amharic is good (local voice run and a typed check, 25 Nov 2026), so an Amharic session is
 // text-only and the page reads each answer aloud with the speech service (public/app.js, kyroPageSpeaks).
@@ -21113,10 +21126,13 @@ function openAiRealtimeTranscriptionCode(language = "en") {
 }
 function openAiRealtimeTranscriptionModel(language = "en", env = process.env) {
   if (OPENAI_NATIVE_TRANSCRIPTION_HINTS[openAiRealtimeTranscriptionCode(language)]) return String(env.OPENAI_REALTIME_NATIVE_TRANSCRIBE_MODEL || "gpt-4o-transcribe").trim() || "gpt-4o-transcribe";
+  // (Swahili, Arabic, French, Spanish and Portuguese too: the small model misheard their short commands, 14 Dec 2026)
+  if (OPENAI_COMMAND_HINTS[openAiRealtimeTranscriptionCode(language)]) return String(env.OPENAI_REALTIME_COMMAND_TRANSCRIBE_MODEL || "gpt-4o-transcribe").trim() || "gpt-4o-transcribe";
   return String(env.OPENAI_REALTIME_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe").trim() || "gpt-4o-mini-transcribe";
 }
 function openAiRealtimeTranscriptionHint(language = "en") {
-  return OPENAI_NATIVE_TRANSCRIPTION_HINTS[openAiRealtimeTranscriptionCode(language)] || OPENAI_REALTIME_TRANSCRIPTION_HINT;
+  const code = openAiRealtimeTranscriptionCode(language);
+  return `${OPENAI_NATIVE_TRANSCRIPTION_HINTS[code] || OPENAI_REALTIME_TRANSCRIPTION_HINT}${OPENAI_COMMAND_HINTS[code] || ""}`;
 }
 
 function openAiRealtimeSessionConfig(user, language = "en", env = process.env) {

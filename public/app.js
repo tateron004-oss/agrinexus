@@ -53038,7 +53038,8 @@ function handleOpenAiAgentsRealtimeEvent(eventName, payload = {}) {
       const content = Array.isArray(payload.item?.content) ? payload.item.content : [];
       const transcript = String(payload.acceptanceText || payload.transcript || payload.text || content.map(part => part.transcript || part.text || "").join(" ") || "").trim();
       const kyroUtteranceId = payload.item_id || payload.item?.id || payload.transcript_id || "";
-      if (!routeKyroVoiceIntakeTranscript({ transcript, utteranceId: kyroUtteranceId, source: "realtime-transport" })) {
+      const echoed = typeof kyroIsHintEcho === "function" && kyroIsHintEcho(transcript);
+      if (!echoed && !routeKyroVoiceIntakeTranscript({ transcript, utteranceId: kyroUtteranceId, source: "realtime-transport" })) {
       if (eventType === "conversation.item.input_audio_transcription.completed") { try { kyroAnswerFromTranscript(transcript, kyroUtteranceId); } catch { /* the model's own answer stands */ } }
       try { kyroRecoverRefusal(); } catch { /* recovery never breaks the session */ }
       const controllerResult = window.NexusBrowserActionController?.handleFinalUserTranscript({ transcript, transcriptId: payload.transcript_id || payload.item_id || payload.item?.id || "", sessionId: nexusRealtimeConversationIdentity || realtimeVoiceSession?.sessionId || "", role: payload.role || payload.item?.role || "user", isFinal: payload.is_final !== false }, genesisWorkspaceActionFromFinalTranscript);
@@ -53063,7 +53064,8 @@ function handleOpenAiAgentsRealtimeEvent(eventName, payload = {}) {
   if (eventName === "final_user_transcript") {
     const transcript = String(payload.transcript || "").trim();
     const kyroUtteranceId = payload.item_id || payload.transcript_id || "";
-    if (!routeKyroVoiceIntakeTranscript({ transcript, utteranceId: kyroUtteranceId, source: "realtime-history" })) {
+    const echoed = typeof kyroIsHintEcho === "function" && kyroIsHintEcho(transcript);
+    if (!echoed && !routeKyroVoiceIntakeTranscript({ transcript, utteranceId: kyroUtteranceId, source: "realtime-history" })) {
     try { kyroRecoverRefusal(); } catch { /* recovery never breaks the session */ }
     const controllerResult = window.NexusBrowserActionController?.handleFinalUserTranscript({
       transcript,
@@ -55294,7 +55296,8 @@ function kyroPageVoiceEvent(eventType, payloadIn) {
     const held = voice.held; voice.held = null;
     if (voice.heldTimer) { clearTimeout(voice.heldTimer); voice.heldTimer = null; }
     // with no words written there is nothing to answer instead: the held answer is said
-    if (held && !String(payload.transcript || payload.acceptanceText || "").trim()) kyroPageSay(held);
+    const written = String(payload.transcript || payload.acceptanceText || "").trim();
+    if (held && (!written || (typeof kyroIsHintEcho === "function" && kyroIsHintEcho(written)))) kyroPageSay(held);
     return;
   }
   if (eventType === "response.created") {
@@ -57249,6 +57252,16 @@ function kyroAnswerReplacesWorkspace(workspace, text) {
 // The workspace a typed sentence plainly asks to open, or "": only the whole sentence "open health", "open the farm", "show my learning", "start work" ... counts, so anything longer or more specific
 // ("open health and record my blood pressure", "open telehealth") is left to the usual routes.
 // "Open learning" in the person's own language: a short sentence made of an asking word, the section's name, and nothing but small words. Anything more is left to the usual routes.
+// The speech-to-text is given a short hint (server.js), and with only noise to hear it can write the hint itself back, command words and all. Four words or more
+// running exactly as the hint has them are that echo, never something said to Kyro.
+let kyroTranscriptionHint = "";
+function kyroIsHintEcho(text, hint = kyroTranscriptionHint) {
+  const plain = value => String(value || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const said = plain(text);
+  if (said.split(" ").length < 4) return false;
+  return ` ${plain(hint)} `.includes(` ${said}`);
+}
+
 function kyroOwnOpenCard(said) {
   const language = typeof languageCode === "function" ? languageCode() : "en";
   const plain = text => String(text || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/['’.,!?¿¡\u061f\u060c\u1362\u1363-]+/g, " ").replace(/\s+/g, " ").trim();
@@ -58055,6 +58068,7 @@ async function startOpenAiAgentsRealtimeVoiceSession(status = {}, options = {}) 
       voice: sessionPayload.voice || "",
       noPermanentKeyInBrowser: true
     });
+    kyroTranscriptionHint = String(sessionPayload.clientConfig?.audio?.input?.transcription?.prompt || "");
     controller = await withRealtimeStartTimeout(module.startNexusOpenAiRealtimeGenesisSession({
       clientSecret: sessionPayload.clientSecret,
       model: sessionPayload.model || status.model || "gpt-realtime-2.1",
