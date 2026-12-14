@@ -197,7 +197,7 @@ test("the helpline to talk to a person is given in the person's language, with t
 // Live voice run, 13 December 2026: asked in Swahili for a business plan, the model passed "Create my business plan" to the page, and the questions came up in English.
 test("an interview started from the voice model's English wording, or from a button, keeps the person's language", () => {
   const app = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8");
-  assert.ok(app.includes('keepLanguage: options.source === "voice-tool" || options.source === "tool-call" || options.source === "app-screen" ||'));
+  assert.ok(app.includes('keepLanguage: options.source === "voice-tool" || options.source === "tool-call" || options.source === "app-screen" || options.source === "tap" ||'));
   const intake = require("../../public/kyro-voice-intake.js");
   const forms = require("../../public/kyro-intake-forms.js");
   for (const lang of OTHERS) {
@@ -277,4 +277,22 @@ test("asking for a loan, or to open or send a plan already made, does not start 
   for (const said of ["Nina mpango wa biashara, nisaidie kupata mkopo", "Fungua mpango wa biashara niliotengeneza", "Necesito un préstamo para mi plan de negocios", "Abre mi plan de negocios que hice ayer", "Quero enviar meu plano de negócios",
     "Je veux envoyer mon plan d'affaires", "أريد قرض لخطة العمل", "Ina so a ba ni rance don tsarin kasuwanci", "Mo fẹ́ ka ètò ìṣòwò mi"]) assert.equal(forms.isBusinessPlanRequest(said), false, said);
   for (const said of ["Ayúdame a escribir un plan de negocios para pedir un préstamo", "Nisaidie kuandika mpango wa biashara ili nipate mkopo", "ساعدني في كتابة خطة العمل", "Nataka mpango wa biashara"]) assert.equal(forms.isBusinessPlanRequest(said), true, said);
+});
+
+test("what a second review found: two-word names, near-miss words, statements and refusals, plans for a purpose", () => {
+  const source = piece(appText(), "function kyroOwnOpenCard(said) {", "function kyroExplicitOpenCard(text) {");
+  const open = (lang, said) => new Function("languageCode", `${source}; return kyroOwnOpenCard;`)(() => lang)(said);
+  for (const [lang, said, card] of [["yo", "ṣí iṣẹ́", "workforce"], ["yo", "ṣí iṣẹ́ àgbẹ̀", "agriculture"], ["ig", "mepee ọrụ", "workforce"], ["ig", "mepee ọrụ ugbo", "agriculture"], ["sw", "Fungua kojifonsa", "learning"]]) assert.equal(open(lang, said), card, `${lang}: ${said}`);
+  for (const [lang, said] of [["es", "muestra las canciones"], ["es", "abre las opciones"], ["es", "abre el recado"], ["pt", "abre o recado"], ["es", "muestra las elecciones"], ["ig", "gosi m ihe"]]) assert.equal(open(lang, said), "", `${lang}: ${said}`);
+  const forms = require("../../public/kyro-intake-forms.js");
+  for (const said of ["Un plan de negocios ayuda a organizar las ideas", "Le plan d'affaires aide à obtenir des clients", "O plano de negócios ajuda a organizar a empresa", "Mpango wa biashara unasaidia kupanga kazi",
+    "El plan de negocios se hace antes de empezar", "No quiero un plan de negocios", "¿Puedes explicarme cómo hacer un plan de negocios?", "أريد خطة عمل لهذا الأسبوع"]) assert.equal(forms.isBusinessPlanRequest(said), false, said);
+  for (const said of ["Quiero hacer un plan de negocios para abrir una panadería", "Je veux faire un plan d'affaires pour ouvrir un salon", "Quero fazer um plano de negócios para abrir uma padaria", "Nataka kuandika mpango wa biashara ili kufungua duka",
+    "Ina so in rubuta tsarin kasuwanci don bude shago", "ሱቅ ለመክፈት የንግድ እቅድ እፈልጋለሁ", "Achọrọ m ide atụmatụ azụmahịa iji mepee ụlọ ahịa", "Haz un plan de negocios para abril"]) assert.equal(forms.isBusinessPlanRequest(said), true, said);
+});
+
+test("a caption waiting for its translation is not left as dots, and the résumé button keeps the language", () => {
+  const app = appText();
+  assert.ok(app.includes('if (stale && !(waiting && transcript?.textContent === "…")) return;'));
+  assert.ok(app.includes('options.source === "tap"'));
 });

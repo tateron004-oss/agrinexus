@@ -48903,7 +48903,9 @@ function setVoiceResponse(message, speak = false, options = {}) {
       method: "POST",
       body: { text: responseMessage, sourceLanguage: "en", targetLanguage: languageCode(), context: "voice-response", captionOnly: true } /* (only the translation back, nothing saved: see the /api/translate route) */
     }).then(result => {
-      if (token !== voiceTranslationToken || interruptToken !== voiceInterruptToken || (options.turnToken && !isCurrentNexusVoiceTurn(options.turnToken))) return;
+      const stale = token !== voiceTranslationToken || interruptToken !== voiceInterruptToken || Boolean(options.turnToken && !isCurrentNexusVoiceTurn(options.turnToken));
+      // (overtaken or interrupted, but the screen is still waiting on "…": the words are still written there; only the speaking is dropped)
+      if (stale && !(waiting && transcript?.textContent === "…")) return;
       // (the "[AM] ..." stand-in a translation that did not happen gives back is the English with a tag on it: the caption keeps the words as they were)
       const offered = String(result.translationResult?.translatedText || "");
       const translated = offered && !/^\[[A-Z]{2}\]\s/.test(offered) ? offered : responseMessage;
@@ -48918,9 +48920,9 @@ function setVoiceResponse(message, speak = false, options = {}) {
         assistantSpeaking: nexusOsVoiceRuntimeState.assistantSpeaking === true
       });
       announce(translated);
-      if (interruptToken === voiceInterruptToken && !duplicateSpeech && (speak || (voiceFirstMode && allowVoiceFirst))) scheduleNexusSpeech(translated, options);
+      if (!stale && interruptToken === voiceInterruptToken && !duplicateSpeech && (speak || (voiceFirstMode && allowVoiceFirst))) scheduleNexusSpeech(translated, options);
     }).catch(() => {
-      if (waiting && token === voiceTranslationToken) { if (transcript) transcript.textContent = responseMessage; if (summary) summary.textContent = responseMessage; if (globalStatus) globalStatus.textContent = responseMessage; updateUserCaptionPanel(responseMessage); announce(responseMessage); }
+      if (waiting && (token === voiceTranslationToken || transcript?.textContent === "…")) { if (transcript) transcript.textContent = responseMessage; if (summary) summary.textContent = responseMessage; if (globalStatus) globalStatus.textContent = responseMessage; updateUserCaptionPanel(responseMessage); announce(responseMessage); }
       if (interruptToken === voiceInterruptToken && !duplicateSpeech && (!options.turnToken || isCurrentNexusVoiceTurn(options.turnToken)) && (speak || (voiceFirstMode && allowVoiceFirst))) scheduleNexusSpeech(responseMessage, options);
     });
     return;
@@ -53834,7 +53836,7 @@ function startKyroVoiceIntake(definition, options = {}) {
   try { if (typeof kyroTutorEnd === "function") kyroTutorEnd(); } catch { /* the lesson closes on the server at the next turn */ }
   const engine = KyroVoiceIntake.create(definition, { seedUtterance: options.seedUtterance, language: languageCode(), initialValues: options.initialValues,
     // (the sentence that started this may be Kyro's own English rendering of what was asked: the questions stay in the chosen language)
-    keepLanguage: options.source === "voice-tool" || options.source === "tool-call" || options.source === "app-screen" || (typeof kyroAskedInEnglishAt === "number" && Date.now() - kyroAskedInEnglishAt < 8000) });
+    keepLanguage: options.source === "voice-tool" || options.source === "tool-call" || options.source === "app-screen" || options.source === "tap" || (typeof kyroAskedInEnglishAt === "number" && Date.now() - kyroAskedInEnglishAt < 8000) });
   kyroActiveVoiceIntake = { engine, definition, onComplete: options.onComplete, onCancel: options.onCancel, source: options.source || "voice" };
   if (realtimeVoiceActive()) setKyroRealtimeAutoResponse(false);
   kyroArmIntakeSafetyNet();
@@ -57254,8 +57256,8 @@ function kyroOwnOpenCard(said) {
     sw: { verb: "fungua nifungulie onyesha nionyeshe", small: "tafadhali sehemu ya za wa ukurasa yangu kyro naomba", health: "afya", agriculture: "kilimo shamba", workforce: "kazi ajira", learning: "kujifunza mafunzo masomo", trade: "soko" },
     ha: { verb: "buɗe bude nuna", small: "don allah ka ki mini min sashen shafin na kyro", health: "lafiya", agriculture: "noma gona", workforce: "aiki ayyuka", learning: "koyo koyar koyarwa darussa darasi", trade: "kasuwa" },
     am: { verb: "ክፈት ክፈትልኝ ክፈቺ አሳይ አሳየኝ", small: "እባክህ እባክሽ እባክዎ የ ክፍል ክፍሉን ገጽ ገጹን ኪሮ", health: "ጤና ጤናን", agriculture: "ግብርና ግብርናን እርሻ እርሻን", workforce: "ሥራ ሥራን ስራ", learning: "ትምህርት ትምህርትን መማሪያ", trade: "ገበያ ገበያን" },
-    yo: { verb: "ṣí ṣi fi", small: "jọwọ fun mi han apa oju ewe ti kyro", health: "ilera", agriculture: "oko ogbin ise agbe", workforce: "ise", learning: "eko ikeko", trade: "oja" },
-    ig: { verb: "mepee meghee gosi gosiputa", small: "biko m nye ngalaba nke ibe peeji kyro", health: "ahuike", agriculture: "ugbo oru ugbo", workforce: "oru", learning: "mmuta ihe omumu", trade: "ahia" }
+    yo: { verb: "ṣí ṣi fi", small: "jọwọ fun mi han apa oju ewe ti kyro", health: "ilera", agriculture: "oko ogbin ise_agbe", workforce: "ise", learning: "eko ikeko", trade: "oja" },
+    ig: { verb: "mepee meghee gosi gosiputa", small: "biko m nye ngalaba nke ibe peeji kyro", health: "ahuike", agriculture: "ugbo oru_ugbo", workforce: "oru", learning: "mmuta ihe_omumu", trade: "ahia" }
   }[language];
   if (!words) return "";
   let left = plain(said).split(" ").filter(Boolean);
@@ -57267,13 +57269,13 @@ function kyroOwnOpenCard(said) {
   const rest = left.join(" ");
   if (!rest) return "";
   const cards = ["agriculture", "health", "workforce", "learning", "trade"];
-  const exact = cards.find(card => {
-    const names = words[card].split(" ").map(plain);
-    // (two-word names, "ise agbe", "oru ugbo", "ihe omumu": the words as written, in order)
-    return names.includes(rest) || plain(words[card]).includes(rest) && rest.includes(" ");
-  });
+  // (a name of two words is written with "_" and matched whole: its halves are other words, "ise" alone is work in Yoruba)
+  const namesOf = card => words[card].split(" ").map(name => plain(name.replace(/_/g, " ")));
+  const exact = cards.find(card => namesOf(card).includes(rest));
   if (exact) return exact;
-  // A long name heard a little wrong still opens it ("Fungua kojifonsa" for "kujifunza": live voice check, 14 December 2026). Only names of seven letters or more, and only a few letters out.
+  // Swahili only: a long name heard a little wrong still opens it ("Fungua kojifonsa" for "kujifunza": live voice check, 14 December 2026). Seven letters or more, the same first letter, only a few letters out
+  // (elsewhere ordinary words are too near: "las canciones" is three letters from "lecciones").
+  if (language !== "sw") return "";
   const heard = rest.replace(/ /g, "");
   const distance = (a, b) => {
     let row = Array.from({ length: b.length + 1 }, (_, j) => j);
@@ -57284,7 +57286,7 @@ function kyroOwnOpenCard(said) {
     }
     return row[b.length];
   };
-  return cards.find(card => words[card].split(" ").map(plain).some(name => name.length >= 7 && Math.abs(name.length - heard.length) <= 1 && distance(heard, name) <= Math.floor(name.length / 3))) || "";
+  return cards.find(card => namesOf(card).some(name => name.length >= 7 && name[0] === heard[0] && Math.abs(name.length - heard.length) <= 1 && distance(heard, name) <= Math.floor(name.length / 3))) || "";
 }
 
 function kyroExplicitOpenCard(text) {
