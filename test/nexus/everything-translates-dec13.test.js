@@ -226,3 +226,12 @@ test("the voice is told to keep each sentence in one language", () => {
   const server = fs.readFileSync(path.join(__dirname, "../../server.js"), "utf8");
   assert.ok(server.includes("Every sentence you say must be wholly in ${name}: never mix English words or phrases into it"));
 });
+
+test("a request typed without accents is still the same request", () => {
+  const app = appText();
+  const source = piece(app, "function normalizeLocalizedVoiceCommand(", "function voiceCommandGroups(");
+  const run = new Function("languageCode", "contentTranslations", "voiceCommandExamples", "cleanWakeCommand", `${source}; return normalizeLocalizedVoiceCommand;`)(
+    () => "es", { es: { "Nexus, run full mission": "Nexus, ejecuta la misión completa" } }, () => ["Nexus, run full mission"], text => String(text).replace(/^nexus,?\s*/i, ""));
+  for (const said of ["Nexus, ejecuta la misión completa", "nexus, ejecuta la mision completa", "Ejecuta la mision completa."]) assert.equal(run(said), "Nexus, run full mission", said);
+  assert.equal(run("ejecuta otra cosa"), "ejecuta otra cosa");
+});
