@@ -46,7 +46,8 @@ const CONTINUE_SUBJECT = /^(?:more|again|that|this|it|the next(?: one| part| ste
 const ABOUT_KYRO =/\b(?:kyro|nexus|agrinexus|this\s+app|the\s+app|your\s+app)\b/i;
 
 function subjectFrom(raw) {
-  return clean(raw).replace(/^(?:about|in|on|for|to|ya|wa|za|kuhusu|the\s+subject\s+of)\s+/i, "").replace(/\s+(?:please|for\s+me|with\s+me)\s*$/i, "").replace(/[.?!]+$/g, "").trim().slice(0, 80);
+  // (a full stop after a short word, "U.S. history", does not end the sentence)
+  return clean(raw).split(/(?<=\p{L}{3}[.?!]|[?!።؟])\s+/u)[0].replace(/^(?:about|in|on|for|to|ya|wa|za|kuhusu|the\s+subject\s+of)\s+/i, "").replace(/\s+(?:please|for\s+me|with\s+me)\s*$/i, "").replace(/[.?!]+$/g, "").trim().slice(0, 80);
 }
 
 function tutorRequest(text) {

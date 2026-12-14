@@ -53831,6 +53831,7 @@ function startKyroVoiceIntake(definition, options = {}) {
   if (realtimeVoiceActive()) {
     try { realtimeVoiceSession?.sdkController?.interrupt?.(); } catch {}
   }
+  try { if (typeof kyroTutorEnd === "function") kyroTutorEnd(); } catch { /* the lesson closes on the server at the next turn */ }
   const engine = KyroVoiceIntake.create(definition, { seedUtterance: options.seedUtterance, language: languageCode(), initialValues: options.initialValues,
     // (the sentence that started this may be Kyro's own English rendering of what was asked: the questions stay in the chosen language)
     keepLanguage: options.source === "voice-tool" || options.source === "tool-call" || options.source === "app-screen" || (typeof kyroAskedInEnglishAt === "number" && Date.now() - kyroAskedInEnglishAt < 8000) });
@@ -54957,6 +54958,9 @@ function kyroTutorOwns(text) {
   const said = String(text || "").trim();
   if (!said) return false;
   if (typeof kyroBuildBusinessClaim === "function" && kyroBuildBusinessClaim(said)) return true;
+  // Asking to open a section or to write the business plan is a request of its own, in every language: the lesson does not take it for an answer. (live voice check, 13 December 2026)
+  if (typeof window !== "undefined" && window.KyroIntakeForms?.isBusinessPlanRequest?.(said)) return false;
+  if (typeof kyroOwnOpenCard === "function" && kyroOwnOpenCard(said)) return false;
   const requestsLesson = KYRO_TUTOR_REQUEST.test(said);
   if (requestsLesson && !KYRO_TUTOR_NOT.test(said)) return true;
   if (!kyroTutorOpen() || requestsLesson) return false;
@@ -57248,7 +57252,7 @@ function kyroOwnOpenCard(said) {
     pt: { verb: "abra abre abrir mostre mostra mostrar", small: "por favor me a o as os secao de da do pagina parte minha meu kyro", health: "saude", agriculture: "agricultura fazenda", workforce: "trabalho emprego", learning: "aprendizagem aprender aulas licoes", trade: "mercado" },
     ar: { verb: "افتح افتحي اعرض أظهر اظهر", small: "من فضلك لي قسم صفحة يا kyro", health: "الصحة", agriculture: "الزراعة المزرعة", workforce: "العمل الوظائف", learning: "التعلم التعليم الدروس", trade: "السوق" },
     sw: { verb: "fungua nifungulie onyesha nionyeshe", small: "tafadhali sehemu ya za wa ukurasa yangu kyro naomba", health: "afya", agriculture: "kilimo shamba", workforce: "kazi ajira", learning: "kujifunza mafunzo masomo", trade: "soko" },
-    ha: { verb: "buɗe bude nuna", small: "don allah ka ki mini min sashen shafin na kyro", health: "lafiya", agriculture: "noma gona", workforce: "aiki ayyuka", learning: "koyo darussa darasi", trade: "kasuwa" },
+    ha: { verb: "buɗe bude nuna", small: "don allah ka ki mini min sashen shafin na kyro", health: "lafiya", agriculture: "noma gona", workforce: "aiki ayyuka", learning: "koyo koyar koyarwa darussa darasi", trade: "kasuwa" },
     am: { verb: "ክፈት ክፈትልኝ ክፈቺ አሳይ አሳየኝ", small: "እባክህ እባክሽ እባክዎ የ ክፍል ክፍሉን ገጽ ገጹን ኪሮ", health: "ጤና ጤናን", agriculture: "ግብርና ግብርናን እርሻ እርሻን", workforce: "ሥራ ሥራን ስራ", learning: "ትምህርት ትምህርትን መማሪያ", trade: "ገበያ ገበያን" },
     yo: { verb: "ṣí ṣi fi", small: "jọwọ fun mi han apa oju ewe ti kyro", health: "ilera", agriculture: "oko ogbin ise agbe", workforce: "ise", learning: "eko ikeko", trade: "oja" },
     ig: { verb: "mepee meghee gosi gosiputa", small: "biko m nye ngalaba nke ibe peeji kyro", health: "ahuike", agriculture: "ugbo oru ugbo", workforce: "oru", learning: "mmuta ihe omumu", trade: "ahia" }
