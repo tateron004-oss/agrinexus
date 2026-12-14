@@ -73,8 +73,11 @@ test("a feature asked for in another language is understood, and nothing else is
   const run = new Function("window", "languageCode", "request", "kyroExplicitOpenCard",
     `${grabFunction("kyroStarterRequest")}${grabFunction("kyroAskedInEnglish")}return kyroAskedInEnglish;`)(
     window, () => language, async () => { asked += 1; return { translationResult: { translatedText: english } }; }, () => null);
-  english = "Write my business plan";
-  assert.equal(await run("Escriba mi plan de negocio"), "Write my business plan");
+  english = "Write my sponsorship proposal";
+  assert.equal(await run("Escriba mi propuesta de patrocinio"), "Write my sponsorship proposal");
+  const before0 = asked;
+  assert.equal(await run("Escriba mi plan de negocio"), "", "understood as it was said, with no translation");
+  assert.equal(asked, before0);
   english = "Remind me to call Grace tomorrow";
   assert.equal(await run("Recuérdeme llamar a Grace mañana"), "", "an ordinary request goes on as it was said");
   english = "[ES] hola";
@@ -234,4 +237,25 @@ test("a request typed without accents is still the same request", () => {
     () => "es", { es: { "Nexus, run full mission": "Nexus, ejecuta la misión completa" } }, () => ["Nexus, run full mission"], text => String(text).replace(/^nexus,?\s*/i, ""));
   for (const said of ["Nexus, ejecuta la misión completa", "nexus, ejecuta la mision completa", "Ejecuta la mision completa."]) assert.equal(run(said), "Nexus, run full mission", said);
   assert.equal(run("ejecuta otra cosa"), "ejecuta otra cosa");
+});
+
+test("asking to write the business plan is understood in every language, and a question about plans is not", () => {
+  const forms = require("../../public/kyro-intake-forms.js");
+  for (const said of ["Write my business plan.", "Quiero hacer un plan de negocios.", "Aide-moi à écrire un plan d'affaires", "Quero criar um plano de negócios", "أريد كتابة خطة عمل", "Nisaidie kuandika mpango wa biashara.",
+    "Misaidiye, huandika mpango wa biashara.", "Ina so in rubuta tsarin kasuwanci.", "የንግድ እቅድ እንድጽፍ እርዳኝ", "Mo fẹ́ kọ ètò ìṣòwò", "Achọrọ m ide atụmatụ azụmahịa"]) assert.equal(forms.isBusinessPlanRequest(said), true, said);
+  for (const said of ["¿Qué es un plan de negocios?", "Mpango wa biashara ni nini?", "Jinsi ya kuandika mpango wa biashara", "Menene tsarin kasuwanci?", "Nataka kujifunza kuhusu kilimo.", "What is a business plan?", "Plan my day"]) assert.equal(forms.isBusinessPlanRequest(said), false, said);
+});
+
+test("an open lesson leaves a request of its own alone, and a lesson's subject is one sentence", () => {
+  const app = appText();
+  const source = piece(app, "function kyroTutorOwns(text) {", "const KYRO_LIST_NOT");
+  const owns = new Function("window", "kyroOwnOpenCard", "kyroTutorOpen", "KYRO_TUTOR_REQUEST", "KYRO_TUTOR_NOT", "KYRO_TUTOR_OTHER", `${source}; return kyroTutorOwns;`)(
+    { KyroIntakeForms: require("../../public/kyro-intake-forms.js") }, said => (said === "Buɗe koyo." ? "learning" : ""), () => true, /^teach me/i, /^$/, /^open/i);
+  assert.equal(owns("Nisaidie kuandika mpango wa biashara."), false);
+  assert.equal(owns("Write my business plan."), false);
+  assert.equal(owns("Buɗe koyo."), false);
+  assert.equal(owns("Ni mbolea na mbegu."), true, "an answer stays with the lesson");
+  const { tutorRequest } = require("../../nexus/tutor/tutor.js");
+  assert.equal(tutorRequest("Nataka kujifunza kilimo. Unaweza kunisaidiaje?").subject, "kilimo");
+  assert.equal(tutorRequest("Teach me U.S. history").subject, "U.S. history");
 });

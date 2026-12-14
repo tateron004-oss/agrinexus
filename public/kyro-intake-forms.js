@@ -390,7 +390,26 @@
   // blank template, and a question ("how do I write a business plan?") is still the guide's.
   const BP_ORDER = /\b(?:write|make|create|draft|prepare|build|start|put together|give me|get me|i need|i want|i'd like|i would like|help me|let's|can you|could you|would you)\b/i;
   const BP_NOT = /\b(?:template|outline|blank|example|sample|format|pdf|checklist|lean|traditional)\b|^\s*(?:how|what|why|which|when|should|is|are|does|do)\b/i;
+  // The same asked in the other nine languages: the words for a business plan, a word that asks for one to be made, and no question about plans. Accents and marks are ignored (speech writes them every which way).
+  const BP_OWN = [
+    // [a business plan, asking for it to be made, a question or an example instead]
+    [/\bplan(?:es)? de negocios?\b/, /quier|quisiera|necesit|ayud|escrib|\bcre[ae]|\bhac|\bhaz\b|prepar|redact|empez/, /^(que|como|por que|cual|cuando)\b|plantilla|ejemplo/],
+    [/\bplan d ?'? ?(?:affaires|entreprise)\b|\bbusiness plan\b(?=.*\b(?:je|mon|un|moi)\b)/, /veux|voudrais|besoin|aide|ecri|\bcre[ea]|fai[rst]|prepar|redig|commenc/, /^(qu est|comment|pourquoi|quel|c est quoi)|modele|exemple/],
+    [/\bplano de negocios?\b/, /quero|queria|preciso|ajud|escrev|\bcri[ae]|\bfa[cz]|prepar|redig|comec/, /^(o que|como|por que|porque|qual|quando)\b|modelo|exemplo/],
+    [/(?:خطة|خطه) (?:ال)?(?:عمل|تجارية|تجاريه|مشروع|أعمال|اعمال)/, /أريد|اريد|ساعد|اكتب|أكتب|كتابة|كتابه|أنشئ|انشئ|إنشاء|انشاء|أعد|اعد|إعداد|اعداد|أحتاج|احتاج|جهز|اعمل/, /^(ما|كيف|لماذا|متى) |نموذج|مثال/],
+    [/\bmpango (?:w[a-z]+ )?(?:wa )?biashara\b/, /andik|saidi|tengenez|unda|taka|naomba|fany|anza|hitaji/, /ni nini|jinsi|vipi|kwa nini|maana|mfano|kiolezo/],
+    [/\b(?:tsarin|shirin) kasuwanci\b/, /ina so|ina son|rubut|taimak|tsara|bukat|yi mini|hada|fara/, /menene|mene ne|ta yaya|me ya sa|misali/],
+    [/የንግድ (?:እ|ዕ)ቅድ/, /ፈልጋለሁ|ጻፍ|ፃፍ|ጽፍ|ፅፍ|አዘጋጅ|ዘጋጅ|እርዳ|ሥራ|ስራ|ጀምር/, /ምንድን|ምንድነው|እንዴት|ለምን|ምሳሌ/],
+    [/\b(?:eto|ero) (?:isowo|okowo|owo)\b/, /\bfe\b|\bko\b|\bse\b|ran mi|nilo|kowe|bere/, /\bkini\b|\bki ni\b|\bbawo\b|kilode|apeere/],
+    [/\batumatu (?:azumahia|ahia)\b/, /choro|\bdee\b|\bide\b|nyere|meputa|\bmee\b|malite/, /gini bu|kedu ka|\bolee\b|ihe atu/]
+  ];
+  function isOwnLanguageBusinessPlanRequest(text) {
+    const value = clean(text).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").replace(/[’]/g, "'").replace(/[¿¡?!.,؟،።፣-]+/g, " ").replace(/\s+/g, " ").trim();
+    if (!value || value.length > 160) return false;
+    return BP_OWN.some(([plan, ask, not]) => plan.test(value) && ask.test(value) && !not.test(value));
+  }
   function isBusinessPlanRequest(text) {
+    if (isOwnLanguageBusinessPlanRequest(text)) return true;
     const value = clean(text).replace(/[’]/g, "'").replace(WAKE_LEAD, "").replace(FILLER_LEAD, "").trim();
     if (!value || value.length > 160) return false;
     if (!/\bbusiness plan\b/i.test(value) || BP_NOT.test(value)) return false;
