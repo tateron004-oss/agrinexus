@@ -271,3 +271,10 @@ test("the voice asks again when it did not catch the words", () => {
   const server = fs.readFileSync(path.join(__dirname, "../../server.js"), "utf8");
   assert.ok(server.includes("do not guess what was meant"));
 });
+
+test("asking for a loan, or to open or send a plan already made, does not start the questions", () => {
+  const forms = require("../../public/kyro-intake-forms.js");
+  for (const said of ["Nina mpango wa biashara, nisaidie kupata mkopo", "Fungua mpango wa biashara niliotengeneza", "Necesito un préstamo para mi plan de negocios", "Abre mi plan de negocios que hice ayer", "Quero enviar meu plano de negócios",
+    "Je veux envoyer mon plan d'affaires", "أريد قرض لخطة العمل", "Ina so a ba ni rance don tsarin kasuwanci", "Mo fẹ́ ka ètò ìṣòwò mi"]) assert.equal(forms.isBusinessPlanRequest(said), false, said);
+  for (const said of ["Ayúdame a escribir un plan de negocios para pedir un préstamo", "Nisaidie kuandika mpango wa biashara ili nipate mkopo", "ساعدني في كتابة خطة العمل", "Nataka mpango wa biashara"]) assert.equal(forms.isBusinessPlanRequest(said), true, said);
+});

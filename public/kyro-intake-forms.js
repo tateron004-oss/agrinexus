@@ -391,22 +391,23 @@
   const BP_ORDER = /\b(?:write|make|create|draft|prepare|build|start|put together|give me|get me|i need|i want|i'd like|i would like|help me|let's|can you|could you|would you)\b/i;
   const BP_NOT = /\b(?:template|outline|blank|example|sample|format|pdf|checklist|lean|traditional)\b|^\s*(?:how|what|why|which|when|should|is|are|does|do)\b/i;
   // The same asked in the other nine languages: the words for a business plan, a word that asks for one to be made, and no question about plans. Accents and marks are ignored (speech writes them every which way).
+  // A question or an example is not asked to be made; sending, opening or reading a plan already made is something else; and "I want / I need / help me" is not the order when what is wanted is a loan.
   const BP_OWN = [
-    // [a business plan, asking for it to be made, a question or an example instead]
-    [/\bplan(?:es)? de negocios?\b/, /quier|quisiera|necesit|ayud|escrib|\bcre[ae]|\bhac|\bhaz\b|prepar|redact|empez/, /^(que|como|por que|cual|cuando)\b|plantilla|ejemplo/],
-    [/\bplan d ?'? ?(?:affaires|entreprise)\b|\bbusiness plan\b(?=.*\b(?:je|mon|un|moi)\b)/, /veux|voudrais|besoin|aide|ecri|\bcre[ea]|fai[rst]|prepar|redig|commenc/, /^(qu est|comment|pourquoi|quel|c est quoi)|modele|exemple/],
-    [/\bplano de negocios?\b/, /quero|queria|preciso|ajud|escrev|\bcri[ae]|\bfa[cz]|prepar|redig|comec/, /^(o que|como|por que|porque|qual|quando)\b|modelo|exemplo/],
-    [/(?:خطة|خطه) (?:ال)?(?:عمل|تجارية|تجاريه|مشروع|أعمال|اعمال)/, /أريد|اريد|ساعد|اكتب|أكتب|كتابة|كتابه|أنشئ|انشئ|إنشاء|انشاء|أعد|اعد|إعداد|اعداد|أحتاج|احتاج|جهز|اعمل/, /^(ما|كيف|لماذا|متى) |نموذج|مثال/],
-    [/\bmpango (?:w[a-z]+ )?(?:wa )?biashara\b/, /andik|saidi|tengenez|unda|taka|naomba|fany|anza|hitaji/, /ni nini|jinsi|vipi|kwa nini|maana|mfano|kiolezo/],
-    [/\b(?:tsarin|shirin) kasuwanci\b/, /ina so|ina son|rubut|taimak|tsara|bukat|yi mini|hada|fara/, /menene|mene ne|ta yaya|me ya sa|misali/],
-    [/የንግድ (?:እ|ዕ)ቅድ/, /ፈልጋለሁ|ጻፍ|ፃፍ|ጽፍ|ፅፍ|አዘጋጅ|ዘጋጅ|እርዳ|ሥራ|ስራ|ጀምር/, /ምንድን|ምንድነው|እንዴት|ለምን|ምሳሌ/],
-    [/\b(?:eto|ero) (?:isowo|okowo|owo)\b/, /\bfe\b|\bko\b|\bse\b|ran mi|nilo|kowe|bere/, /\bkini\b|\bki ni\b|\bbawo\b|kilode|apeere/],
-    [/\batumatu (?:azumahia|ahia)\b/, /choro|\bdee\b|\bide\b|nyere|meputa|\bmee\b|malite/, /gini bu|kedu ka|\bolee\b|ihe atu/]
+    // [a business plan, making one, wanting or needing, a question or an example, doing something with a plan, money]
+    [/\bplan(?:es)? de negocios?\b/, /escrib|\bcre[ae]|\bhac|\bhaz\b|prepar|redact|empez/, /quier|quisiera|necesit|ayud/, /^(que|como|por que|cual|cuando)\b|plantilla|ejemplo/, /envi|\bmand|\babr|\blee|busc|muestr/, /prestamo|credito|financ/],
+    [/\bplan d ?'? ?(?:affaires|entreprise)\b|\bbusiness plan\b(?=.*\b(?:je|mon|un|moi)\b)/, /ecri|\bcre[ea]|fai[rst]|prepar|redig|commenc/, /veux|voudrais|besoin|aide/, /^(qu est|comment|pourquoi|quel|c est quoi)|modele|exemple/, /envo|ouvr|\blis\b|\blire|montre|cherch/, /\bpret\b|credit|emprunt|financ/],
+    [/\bplano de negocios?\b/, /escrev|\bcri[ae]|\bfa[cz]|prepar|redig|comec/, /quero|queria|preciso|ajud/, /^(o que|como|por que|porque|qual|quando)\b|modelo|exemplo/, /envi|\bmand|\babr|\bler\b|\bleia|mostr|procur/, /emprestimo|credito|financ/],
+    [/(?:خطة|خطه) (?:ال)?(?:عمل|تجارية|تجاريه|مشروع|أعمال|اعمال)/, /(?:^| )(?:اكتب|أكتب|كتابة|كتابه|أنشئ|انشئ|إنشاء|انشاء|أعد|اعد|إعداد|اعداد|جهز|اعمل)|كتابة|إعداد|إنشاء/, /أريد|اريد|ساعد|أحتاج|احتاج/, /^(ما|كيف|لماذا|متى) |نموذج|مثال/, /أرسل|ارسل|إرسال|ارسال|افتح|اقرأ/, /قرض|تمويل/],
+    [/\bmpango (?:w[a-z]+ )?(?:wa )?biashara\b/, /andik|tengenez|unda|fany|anza/, /saidi|taka|naomba|hitaji/, /ni nini|jinsi|vipi|kwa nini|maana|mfano|kiolezo/, /\b(?:ni)?tum(?:a|ie)\b|fungua|\bsoma\b|tafuta|onyesha/, /mkopo|ufadhili/],
+    [/\b(?:tsarin|shirin) kasuwanci\b/, /rubut|tsara|hada|fara|yi mini/, /ina so|ina son|taimak|bukat/, /menene|mene ne|ta yaya|me ya sa|misali/, /\btura\b|\baika\b|bude|karanta|nemo/, /rance|bashi/],
+    [/የንግድ (?:እ|ዕ)ቅድ/, /ጻፍ|ፃፍ|ጽፍ|ፅፍ|ዘጋጅ|ሥራ|ስራ|ጀምር/, /ፈልጋለሁ|እርዳ/, /ምንድን|ምንድነው|እንዴት|ለምን|ምሳሌ/, /ላክ|ክፈት|አንብብ/, /ብድር/],
+    [/\b(?:eto|ero) (?:isowo|okowo|owo)\b/, /\bko\b|\bse\b|kowe|bere/, /\bfe\b|ran mi|nilo/, /\bkini\b|\bki ni\b|\bbawo\b|kilode|apeere/, /\bka\b|ranse/, /\bawin\b|\bya owo\b/],
+    [/\batumatu (?:azumahia|ahia)\b/, /\bdee\b|\bide\b|meputa|\bmee\b|malite/, /choro|nyere/, /gini bu|kedu ka|\bolee\b|ihe atu/, /ziga|mepee|\bguo?\b|gosi/, /mgbazinye/]
   ];
   function isOwnLanguageBusinessPlanRequest(text) {
     const value = clean(text).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").replace(/[’]/g, "'").replace(/[¿¡?!.,؟،።፣-]+/g, " ").replace(/\s+/g, " ").trim();
     if (!value || value.length > 160) return false;
-    return BP_OWN.some(([plan, ask, not]) => plan.test(value) && ask.test(value) && !not.test(value));
+    return BP_OWN.some(([plan, make, want, question, other, money]) => plan.test(value) && !question.test(value) && !other.test(value) && (make.test(value) || (want.test(value) && !money.test(value))));
   }
   function isBusinessPlanRequest(text) {
     if (isOwnLanguageBusinessPlanRequest(text)) return true;
