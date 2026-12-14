@@ -115,7 +115,7 @@ function createBusinessClients({ repository, access, consents, env }) {
 // is left to the screen-based path, as is anything that is not about the workspace at all. The pending request lives in this process's memory only: if the server restarts between the question and the yes, the yes is not
 // understood and nothing is changed.
 // Resolves to the spoken answer, or null when this is not for the workspace.
-const SPOKEN_WRITES = new Set(["phoneSpanishOn", "phoneSpanishOff", "addLead", "performIntake", "logTransaction", "createInvoice", "addInvoiceItem", "addGrant", "updateGrantStatus", "addTask", "updateTaskStatus", "addAppointment", "markInvoicePaid", "setFollowUp",
+const SPOKEN_WRITES = new Set(["phoneLanguageOn", "phoneLanguageOff", "addLead", "performIntake", "logTransaction", "createInvoice", "addInvoiceItem", "addGrant", "updateGrantStatus", "addTask", "updateTaskStatus", "addAppointment", "markInvoicePaid", "setFollowUp",
   "createWorkspace", "addListing", "updateListingStatus", ...financeVoice.FINANCE_WRITE_INTENTS, ...programsVoice.PROGRAM_WRITE_INTENTS, ...operationsVoice.OPERATIONS_WRITE_INTENTS, ...scheduleVoice.SCHEDULE_WRITE_INTENTS, ...campaignVoice.CAMPAIGN_WRITE_INTENTS, ...pipelineVoice.PIPELINE_WRITE_INTENTS, ...sequenceVoice.SEQUENCE_WRITE_INTENTS, ...pagesVoice.PAGE_WRITE_INTENTS]);
 const PENDING_MS = 2 * 60 * 1000;
 const YES = /^(?:(?:ok|okay)[,.]?\s+)?(?:yes|yeah|yep|yup|sure|ok|okay|go ahead|do it|confirm|confirmed|correct|that is right|that's right|please do|yes please|sure thing)(?:[ ,.]+(?:please|go ahead|do it|thanks|thank you))?[ .!]*$/i;

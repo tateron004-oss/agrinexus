@@ -63,7 +63,11 @@ const PICTURE_INSTRUCTIONS = [
   "You must never diagnose a plant disease or a medical condition: describe what you see and suggest a qualified person confirm it. This is not legal, tax or medical advice. Do not invent details you cannot see."
 ].join(" ");
 
-async function describeImage(buffer, mimeType, env = process.env, question = "") {
+const PICTURE_LANGUAGES = Object.freeze({ es: "Spanish", fr: "French", pt: "Portuguese", sw: "Kiswahili", ar: "Arabic", ha: "Hausa", am: "Amharic (in Ge'ez script)", yo: "Yoruba (with its tone marks)", ig: "Igbo (with its dots and tone marks)" });
+
+async function describeImage(buffer, mimeType, env = process.env, question = "", language = "") {
+  // (the question reaches here in English when the live voice passed it on, so the person's own language is named rather than left to be guessed)
+  const spoken = PICTURE_LANGUAGES[String(language || "").toLowerCase().split(/[-_]/)[0]];
   if (!clean(env.OPENAI_API_KEY)) {
     return { ok: false, missingConfig: ["OPENAI_API_KEY"] };
   }
@@ -79,7 +83,7 @@ async function describeImage(buffer, mimeType, env = process.env, question = "")
       input: [
         {
           role: "system",
-          content: PICTURE_INSTRUCTIONS
+          content: spoken ? `${PICTURE_INSTRUCTIONS} Answer in ${spoken}.` : PICTURE_INSTRUCTIONS
         },
         {
           role: "user",
@@ -174,7 +178,7 @@ async function analyze(body = {}, env = process.env, user = null) {
       });
     }
     if (mimeType.startsWith("image/")) {
-      const described = await describeImage(fs.readFileSync(filePath), mimeType, env, body.command);
+      const described = await describeImage(fs.readFileSync(filePath), mimeType, env, body.command, body.language);
       if (!described.ok) {
         return described.missingConfig
           ? missingConfigResponse("openai-vision", action, described.missingConfig)

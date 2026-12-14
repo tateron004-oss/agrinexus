@@ -53737,8 +53737,8 @@ function kyroVoiceIntakeOwnsTurn(command) {
 const KYRO_PRACTICE_WORDS = /^(?:please\s+)?(?:teach me\s+(?:letters|the alphabet|maths?|numbers|to read|to count)|help me (?:learn|practi[sc]e)\s+(?:letters|the alphabet|maths?|numbers|reading|counting)|(?:give me|start|begin)\s+(?:a\s+)?practice interview)\b/i;
 let kyroStartBusinessSentAt = 0;
 let kyroStartBusinessSaid = ""; // the words the page sent (what the model's own call for them is compared with)
-// "Add Spanish to my business phone" and its undo (nexus/business/front-desk-setup.js): asked of the page as typed, like the pages questions above
-const KYRO_PHONE_SPANISH = /^(?:please\s+|can you\s+|could you\s+)?(?:(?:add|turn on|switch on|enable|offer|remove|turn off|switch off|disable|take)\s+spanish\b[^?]{0,20}\b(?:my|our|the)\s+(?:business\s+)?(?:phone|front desk)|(?:answer|make)\s+(?:my|our|the)\s+(?:business\s+)?(?:phone|front desk)\b[^?]{0,30}\bin\s+spanish|stop\s+(?:answering|offering)\b[^?]{0,40}\bspanish)\b/i;
+// "Add French to my business phone" and its undo (nexus/business/front-desk-setup.js): asked of the page as typed, like the pages questions above
+const KYRO_PHONE_LANGUAGE = /^(?:please\s+|can you\s+|could you\s+)?(?:(?:add|turn on|switch on|enable|offer|remove|turn off|switch off|disable|take)\s+(?:spanish|french|portuguese|arabic|swahili|kiswahili|hausa|amharic|yoruba|igbo)\b[^?]{0,20}\b(?:my|our|the)\s+(?:business\s+)?(?:phone|front desk)|(?:answer|make)\s+(?:my|our|the)\s+(?:business\s+)?(?:phone|front desk)\b[^?]{0,30}\bin\s+(?:spanish|french|portuguese|arabic|swahili|kiswahili|hausa|amharic|yoruba|igbo)|stop\s+(?:answering|offering)\b[^?]{0,40}\b(?:spanish|french|portuguese|arabic|swahili|kiswahili|hausa|amharic|yoruba|igbo))\b/i;
 // "Save my sales and expenses as a spreadsheet" (nexus/documents/spreadsheet-export.js): a file needs the screen's document card, so it is asked of the page as typed
 const KYRO_SPREADSHEET = /^(?:please\s+|can you\s+|could you\s+)?(?:(?:save|export|download|put|turn|get|give me|make|create|send me|i need|i want)\b[^?]{0,90}\b(?:my|our|the)\b[^?]{0,60}\b(?:spread\s?sheet|excel|csv)\b|(?:make|create|give me|get me|send me|i need|i want)\s+(?:me\s+)?(?:a|an)\s+(?:spread\s?sheet|excel|csv)\b[^?]{0,20}\b(?:my|our|the)\b[^?]{0,40}\b(?:sales|expenses|income|books|money|transactions|records|customers|clients|leads|contacts)\b|(?:export|download)\s+(?:all\s+)?(?:of\s+)?(?:my|our)\s+(?:sales|expenses|books|transactions|customers|customer list|contacts)\b)/i;
 // "When someone asks about parking, tell them there is free parking behind the shop": a chat answer for the business's web chat. The voice model saved it as a plain note, in its own words (live voice run, 9 December 2026).
@@ -53753,7 +53753,7 @@ const KYRO_PAGES_QUERY = /^(?:please\s+)?(?:(?:show|list|open|read|give)\s+(?:me
 const KYRO_START_BUSINESS = /^(?:please\s+|can you\s+|could you\s+)?(?:start|create|set up|register|open|make)\s+(?:a|an|my)\s+(?:new\s+)?(?:small\s+)?(?:business|company|nonprofit|non-profit|shop|store)\s+(?:called|named)\s+[A-Za-z0-9]/i;
 function kyroHearStartBusiness(text, heardAgain) {
   const said = kyroWithoutPoliteTail(String(text || "").trim());
-  if (!said || !(KYRO_START_BUSINESS.test(said) || KYRO_CHAT_ANSWER.test(said) || KYRO_CREATE_PAGE.test(said) || KYRO_PAGES_QUERY.test(said) || (typeof KYRO_PHONE_SPANISH !== "undefined" && KYRO_PHONE_SPANISH.test(said)) || (typeof KYRO_SPREADSHEET !== "undefined" && KYRO_SPREADSHEET.test(said)))) return false;
+  if (!said || !(KYRO_START_BUSINESS.test(said) || KYRO_CHAT_ANSWER.test(said) || KYRO_CREATE_PAGE.test(said) || KYRO_PAGES_QUERY.test(said) || (typeof KYRO_PHONE_LANGUAGE !== "undefined" && KYRO_PHONE_LANGUAGE.test(said)) || (typeof KYRO_SPREADSHEET !== "undefined" && KYRO_SPREADSHEET.test(said)))) return false;
   if (!heardAgain && Date.now() - kyroStartBusinessSentAt > 8000) {
     try { kyroTakeOverTurn(); } catch { /* nothing to cut off */ }
     kyroPageSpeaksUntil = Date.now() + 60000;
@@ -54490,7 +54490,7 @@ async function kyroAskAboutPicture(blob, command, filename) {
     const response = await kyroFetchWithTimeout("/api/voice/realtime/tool", {
       method: "POST", credentials: "same-origin", cache: "no-store",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ name: "nexus_file_document_analysis", correlationId: `look-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, arguments: { command, fileId: uploaded.fileId || uploaded.id || undefined, language: lang }, language: lang })
+      body: JSON.stringify({ name: "nexus_file_document_analysis", correlationId: `look-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, arguments: { command, fileId: uploaded.fileId || uploaded.id || undefined, language: (typeof languageCode === "function" ? languageCode() : lang) }, language: lang })
     }, 60000);
     const result = await response.json().catch(() => ({}));
     // (the server's own first sentence about how it was made is for its receipts, not for the person: the description, or the words in the file, are what they asked for)
@@ -54581,6 +54581,11 @@ const KYRO_OPEN_LEAD = "^(?:please\\s+)?(?:(?:hey\\s+)?(?:kyro|nexus)[,.]?\\s+)?
 const KYRO_OPEN_DOCS = new RegExp(`${KYRO_OPEN_LEAD}${KYRO_OPEN_VERB}\\s+(?:(?:my|the|all|some)\\s+)?(?:saved\\s+)?(?:documents?|docs?|files?|papers|business plans?|letters|reports)[.?!]*$`, "i");
 const KYRO_OPEN_MEDIA = new RegExp(`${KYRO_OPEN_LEAD}${KYRO_OPEN_VERB}\\s+(?:(?:my|the|some|any)\\s+)?(images?|pictures?|photos?|videos?|clips?)[.?!]*$`, "i");
 const KYRO_DOCUMENT_REQUEST = new RegExp(`${KYRO_OPEN_LEAD}(?:(?:i )?(?:want|need|would like|'d like) (?:you )?to\\s+)?(?:create|make|write|draft|prepare|generate|build|put together|compose|type up)\\s+(?:me\\s+)?(?:a|an|my|the|some)?\\s*(?:[a-z'-]+\\s+){0,3}?(?:document|letter|report|proposal|contract|agreement|roadmap|invoice|business plan|marketing plan|farm plan|financial plan|funding plan|action plan|agenda|e-?mail|(?:thank[- ]?you |thank-you |apology )note|bio|biography|speech|toast|meal plan|menu|schedule|timetable|table|outline|announcement|notice|statement|job description|lesson plan|workout plan|study plan|flyer|newsletter|poster|brochure|handout|invitation|social(?: media)? (?:posts?|captions?)|(?:facebook|instagram|linkedin|twitter|tiktok|whatsapp) (?:posts?|captions?)|advertisements?|adverts?|ads?|web ?page|web ?site (?:copy|content|page|text)|landing page)\\b`, "i");
+// The same requests heard in Spanish, French, Portuguese, Kiswahili or Arabic (public/kyro-business-asks.js): the server puts them into English and decides. In Hausa, Amharic, Yoruba and Igbo the
+// live voice hears them better than the written words do, and calls the tools with English itself (server.js, openAiRealtimeLanguageInstruction).
+function kyroOtherLanguageAsk(said) {
+  try { return ["es", "fr", "pt", "sw", "ar"].includes(languageCode()) && Boolean(window.KyroBusinessAsks?.looksLikeBusinessAsk(said)); } catch { return false; }
+}
 // "Write a procedure for opening my bakery", "make a budget for my food truck": business documents too (nexus/documents/business-writing.js writes them, and claims the same sentences).
 const KYRO_BUSINESS_WRITING = new RegExp(`${KYRO_OPEN_LEAD}(?:(?:i )?(?:want|need|would like|'d like) (?:you )?to\\s+)?(?:help me\\s+(?:to\\s+)?)?(?:(?:create|make|write|draft|prepare|generate|build|put together|compose|type up)\\s+(?:me\\s+)?|(?:i )?(?:need|want)\\s+)(?:(?:a|an|my|our|the|some)\\s+)?(?:(?!(?:appointment|booking|time|date|for|about|of|to|call|reminder|note|list|checklist)\\b)[a-z'-]+\\s+){0,3}?(?:standard operating procedures?|operating procedures?|operations? manual|procedures?|sop\\b|budget\\b(?=[^.?!]*\\b(?:business|company|shop|store|farm|truck|bakery|salon|barbershop|restaurant|cafe|café|stall|kiosk|church|ministry|nonprofit|non-profit|organi[sz]ation|team|club|daycare|program(?:me)?|project|event|school|association|cooperative|co-op|start-?up|clinic)\\b))`, "i");
 // Invoices, quotes, receipts, price lists, late-payment letters and replies to customers (same file): said aloud, each is the page's own turn too
@@ -55027,7 +55032,7 @@ async function kyroOpenNamedDocument(name) {
 function kyroSpokenOpenOwns(text) {
   const said = kyroWithoutPoliteTail(text);
   if (!said) return false;
-  return KYRO_CONTRACT_CHECK.test(said) || KYRO_OPEN_RESUMES.test(said) || KYRO_OPEN_OFFLINE.test(said) || KYRO_OPEN_BIZ.test(said) || KYRO_OPEN_UPLOAD.test(said) || (typeof kyroFileReadingMore === "function" && kyroFileReadingMore(said)) || KYRO_CROP_HELP.test(said) || KYRO_OPEN_ACTIVITY.test(said) || window.KyroAutomationCommands?.isOpen?.(said) || KYRO_ASK_MEMORY.test(said) || KYRO_OPEN_DOCS.test(said) || kyroNamedDocument(said) || KYRO_OPEN_MEDIA.test(said) || KYRO_OPEN_PLAYER.test(said) || KYRO_LIST_BARE.test(said) || KYRO_LIST_OF.test(said) || KYRO_OPEN_APP.test(said) || (KYRO_DOCUMENT_REQUEST.test(said) && !KYRO_DOCUMENT_NOT.test(said)) || (((typeof KYRO_BUSINESS_WRITING !== "undefined" && KYRO_BUSINESS_WRITING.test(said)) || (typeof KYRO_PAPERWORK !== "undefined" && KYRO_PAPERWORK.test(said))));
+  return KYRO_CONTRACT_CHECK.test(said) || KYRO_OPEN_RESUMES.test(said) || KYRO_OPEN_OFFLINE.test(said) || KYRO_OPEN_BIZ.test(said) || KYRO_OPEN_UPLOAD.test(said) || (typeof kyroFileReadingMore === "function" && kyroFileReadingMore(said)) || KYRO_CROP_HELP.test(said) || KYRO_OPEN_ACTIVITY.test(said) || window.KyroAutomationCommands?.isOpen?.(said) || KYRO_ASK_MEMORY.test(said) || KYRO_OPEN_DOCS.test(said) || kyroNamedDocument(said) || KYRO_OPEN_MEDIA.test(said) || KYRO_OPEN_PLAYER.test(said) || KYRO_LIST_BARE.test(said) || KYRO_LIST_OF.test(said) || KYRO_OPEN_APP.test(said) || (KYRO_DOCUMENT_REQUEST.test(said) && !KYRO_DOCUMENT_NOT.test(said)) || (((typeof KYRO_BUSINESS_WRITING !== "undefined" && KYRO_BUSINESS_WRITING.test(said)) || (typeof KYRO_PAPERWORK !== "undefined" && KYRO_PAPERWORK.test(said)) || (typeof kyroOtherLanguageAsk === "function" && kyroOtherLanguageAsk(said))));
 }
 // A card or interview left open by an earlier request (the AgriTrade card a "sell" opened, a telehealth card) stays in front of everything after it: the quiet-spell return never closes work the person is "in". A new
 // request closes it first; if the new request opens a workspace of its own, that opens after this.
@@ -55508,7 +55513,7 @@ function kyroHandleSpokenOpenOnce(text, options = {}) {
     void handleNexusUnifiedBrainRuntimeCommand(said, { source: "typed", kyroDirect: true });
     return true;
   }
-  if (!options.typed && ((typeof KYRO_BUSINESS_WRITING !== "undefined" && KYRO_BUSINESS_WRITING.test(said)) || (typeof KYRO_PAPERWORK !== "undefined" && KYRO_PAPERWORK.test(said)))) {
+  if (!options.typed && ((typeof KYRO_BUSINESS_WRITING !== "undefined" && KYRO_BUSINESS_WRITING.test(said)) || (typeof KYRO_PAPERWORK !== "undefined" && KYRO_PAPERWORK.test(said)) || (typeof kyroOtherLanguageAsk === "function" && kyroOtherLanguageAsk(said)))) {
     kyroTakeOverTurn();
     void handleNexusUnifiedBrainRuntimeCommand(said, { source: "typed", kyroDirect: true });
     return true;

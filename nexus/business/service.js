@@ -1,5 +1,6 @@
 "use strict";
 
+const { phoneLanguagesOf } = require("./phone-lines.js");
 const templates = require("./templates");
 const frontDeskPlans = require("./front-desk-plans");
 const { NexusRuntimeError } = require("../runtime/authoritative-task-engine");
@@ -108,8 +109,8 @@ function normalizeEditable(info, input = {}) {
     pages: rows(input.pages === undefined ? (starter.pages || []) : input.pages, { slug: "", kind: "landing", title: "", headline: "", body: "", button: "", fields: "", status: "on", askConsent: "no", minutes: 0, daysAhead: 0, zone: "", createdOn: "" }, 20, new Set(["minutes", "daysAhead"])),
     // the answers the web chat page gives a visitor, in the owner's own words (nexus/pages/chat-answer.js): a few words on the topic, and the answer
     chatAnswers: rows(input.chatAnswers === undefined ? (starter.chatAnswers || []) : input.chatAnswers, { topic: "", answer: "" }, 100),
-    // "on" when the owner added Spanish to the business phone: callers are offered Spanish (phone-front-desk.js)
-    phoneSpanish: input.phoneSpanish === "on" ? "on" : "",
+    // the languages the owner added to the business phone besides English, e.g. "es,fr" (phone-lines.js, phone-front-desk.js)
+    phoneLanguages: phoneLanguagesOf(input.phoneLanguages).join(","),
     pageResponses: rows(input.pageResponses === undefined ? (starter.pageResponses || []) : input.pageResponses, { page: "", title: "", at: "", name: "", contact: "", answers: "", consent: "", kind: "" }, 1000),
     // Phase 3 of the small-business assistant team: campaigns (a message to send by email or text to the customers who agreed to get messages) and the log of what was sent to whom, whether it failed and whether they replied.
     // Both start empty, so a workspace saved before this existed reads back exactly as it was.

@@ -62,14 +62,24 @@ function titleOf(body, kind) {
   return first.length >= 4 && first.length <= 100 && !/[:\[]\s*$/.test(first) ? first : TITLES[kind];
 }
 
+// The language the document is written in: one named in the request ("... in Spanish") or, without one, the person's own language.
+const LANGUAGE_NAMES = Object.freeze({ es: "Spanish", fr: "French", pt: "Portuguese", sw: "Kiswahili", ar: "Arabic", ha: "Hausa", am: "Amharic (in Ge'ez script)", yo: "Yoruba (with its tone marks)", ig: "Igbo (with its dots and tone marks)" });
+function documentLanguage(text, locale) {
+  const named = /\bin (spanish|french|portuguese|kiswahili|swahili|arabic|hausa|amharic|yoruba|igbo|english)\b[.!?\s]*$/i.exec(String(text || ""));
+  if (named) return Object.values(LANGUAGE_NAMES).find(name => name.toLowerCase().startsWith(named[1].toLowerCase() === "swahili" ? "kiswahili" : named[1].toLowerCase())) || "";
+  return LANGUAGE_NAMES[String(locale || "").toLowerCase().split(/[-_]/)[0]] || "";
+}
+
 // One tool-less model call; null when there is no model, it fails, or it returns next to nothing (the request then takes the ordinary path).
 async function writeBusinessDocument({ request, text, model, command, profile }) {
+  const language = documentLanguage(command?.spokenEnglish || text, command?.locale);
+  const inLanguage = language ? ` Write the whole document, the title and every heading included, in ${language}, and the blanks in [brackets] in ${language} too.` : "";
   if (!request || typeof model?.respond !== "function") return null;
-  const reply = await model.respond({ goal: String(text || ""), instructions: COMMON + OUTLINES[request.kind], maxOutputTokens: 1800,
+  const reply = await model.respond({ goal: String(text || ""), instructions: COMMON + OUTLINES[request.kind] + inLanguage, maxOutputTokens: language ? 2600 : 1800,
     interactionProfile: profile, tenantId: command?.tenantId, conversationHistory: [], memories: [], capabilities: [] }).catch(() => null);
   const body = typeof reply === "string" ? reply.replace(/^```[a-z]*\n?|\n?```$/g, "").replace(/\*\*/g, "").replace(/^#{1,6}\s*/gm, "").trim() : "";
-  if (body.length < (SHORTEST[request.kind] || 60) || (request.paperwork && /^(?:i (?:can|cannot|can't|need|am)|sorry|what |which )/i.test(body))) return null;
+  if (body.length < (language ? 40 : (SHORTEST[request.kind] || 60)) || (request.paperwork && /^(?:i (?:can|cannot|can't|need|am)|sorry|what |which )/i.test(body))) return null;
   return { kind: request.kind, title: titleOf(body, request.kind), content: body.slice(0, 12000) };
 }
 
-module.exports = Object.freeze({ businessWritingRequest, writeBusinessDocument, OUTLINES });
+module.exports = Object.freeze({ businessWritingRequest, writeBusinessDocument, documentLanguage, OUTLINES });

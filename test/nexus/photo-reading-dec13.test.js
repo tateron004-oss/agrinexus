@@ -16,7 +16,7 @@ test("the person's question goes with the photo, and a letter is read and explai
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const env = { NEXUS_FILE_UPLOAD_ENABLED: "true", NEXUS_OPENAI_FILE_ANALYSIS_ENABLED: "true", OPENAI_API_KEY: "test-key", NEXUS_FILE_STORAGE_DIR: dir };
   const source = fs.readFileSync(path.join(__dirname, "../../server/providers/documentProvider.js"), "utf8");
-  assert.match(source, /describeImage\(fs\.readFileSync\(filePath\), mimeType, env, body\.command\)/);
+  assert.match(source, /describeImage\(fs\.readFileSync\(filePath\), mimeType, env, body\.command, body\.language\)/);
   let sent;
   t.mock.method(global, "fetch", async (url, options) => { sent = JSON.parse(options.body); return new Response(JSON.stringify({ output: [{ content: [{ type: "output_text", text: "It is a water bill." }] }] }), { status: 200, headers: { "content-type": "application/json" } }); });
   const boundary = "----kyrophoto";

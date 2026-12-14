@@ -117,7 +117,8 @@ const { emergencyNumberAnswer } = require("../companion/emergency-number.js");
 const { parseNearbyPlacesRequest, animalServiceRequest: animalServiceRequestFor, countryEntry, placeMentionedIn } = require("../../server/providers/placesLocation.js");
 const { normaliseSpoken } = require("../speech/normalise.js");
 const { businessWritingRequest, writeBusinessDocument } = require("../documents/business-writing.js");
-const { spreadsheetRequest, moneyCsv, customersCsv } = require("../documents/spreadsheet-export.js");
+const { spreadsheetRequest, moneyCsv, customersCsv, wordsFor } = require("../documents/spreadsheet-export.js");
+const { looksLikeBusinessAsk } = require("../../public/kyro-business-asks.js");
 const { parseSwahiliReminder, parseSwahiliRepeating, parseSwahiliStop, parseSwahiliList, parseSwahiliCalendar, NEED_TIME_SW, NEED_TASK_SW, NEED_DAY_SW, UNSUPPORTED_REPEAT_SW, NEED_EVENT_DAY_SW, NEED_EVENT_TITLE_SW, stoppedReplySw } = require("../reminders/swahili-reminder.js");
 
 class OpenEndedPlanner {
@@ -1012,9 +1013,11 @@ class OpenEndedPlanner {
     const list = async collection => (store?.list ? (await store.list({ tenantId: command.tenantId, userId: command.actorId, collection, limit: 5000 }).catch(() => [])) : []);
     const clients = typeof this.businessWorkspaces?.clients === "function" ? await this.businessWorkspaces.clients(context).catch(() => []) : [];
     const today = new Date().toISOString().slice(0, 10);
+    const language = String(command.locale || "en");
+    const words = wordsFor(language);
     const files = [];
-    if (wanted.money) files.push({ name: "Sales and expenses", ...moneyCsv(await list("money"), clients) });
-    if (wanted.customers) files.push({ name: "Customers", ...customersCsv(await list("party"), clients) });
+    if (wanted.money) files.push({ name: words.moneyTitle, ...moneyCsv(await list("money"), clients, language) });
+    if (wanted.customers) files.push({ name: words.peopleTitle, ...customersCsv(await list("party"), clients, language) });
     const filled = files.filter(file => file.count);
     const goal = String(command.text || "").trim();
     if (!filled.length) {
@@ -1026,6 +1029,15 @@ class OpenEndedPlanner {
         input: { title: `${file.name} ${today}${file.left ? ` (newest ${file.count} rows)` : ""}`, content: file.text, format: "csv", spreadsheet: true, reopenAfterSave: true }, dependsOn: [], fallbackToolIds: [] })) });
   }
 
+  // The sentence in English, only when it is in another language and looks like a business document, spreadsheet or phone-language request (public/kyro-business-asks.js); "" otherwise.
+  async englishBusinessAsk(command) {
+    if (typeof this.model?.respond !== "function" || !looksLikeBusinessAsk(command.text)) return "";
+    const reply = await this.model.respond({ goal: String(command.text || ""), maxOutputTokens: 200, tenantId: command.tenantId,
+      instructions: "Translate the person's request into one plain English sentence that starts with a verb such as Write, Make, Save, Add or Remove. Keep names, numbers, amounts and every item exactly. Reply with the sentence only; do not answer or carry out the request." }).catch(() => null);
+    const said = typeof reply === "string" ? reply.replace(/^["'\s]+|["'\s]+$/g, "") : "";
+    return said.length <= 600 ? said : "";
+  }
+
   // A proposal, procedure, business budget or everyday paperwork (documents/business-writing.js): written to its outline and saved as a Word file unless another kind of file was asked for.
   async writingPlan(writing, command) {
     const catalog = await this.catalog();
@@ -1033,7 +1045,7 @@ class OpenEndedPlanner {
     const made = await writeBusinessDocument({ request: writing, text: command.spokenText || command.text, model: this.model, command, profile: createInteractionProfile({ locale: command.locale }) });
     if (!made) return null;
     return Object.freeze({ goal: String(command.text || "").trim(), application: "documents", riskTier: "low", clarification: null, planningAttempts: 1,
-      steps: [{ clientStepId: "business-writing", title: `Create ${made.title}`, toolId: "documents.create", input: { title: made.title, content: made.content, format: requestedDocumentFormat(command.text) || "docx", reopenAfterSave: true }, dependsOn: [], fallbackToolIds: [] }] });
+      steps: [{ clientStepId: "business-writing", title: `Create ${made.title}`, toolId: "documents.create", input: { title: made.title, content: made.content, format: requestedDocumentFormat(command.spokenEnglish || command.text) || "docx", reopenAfterSave: true }, dependsOn: [], fallbackToolIds: [] }] });
   }
 
   async plan(args) {
@@ -1141,18 +1153,22 @@ class OpenEndedPlanner {
     }
     // "Save my sales and expenses as a spreadsheet": the person's own recorded money and contacts, as a file with a Download button (documents/spreadsheet-export.js). Before the books and business
     // answers below, which would otherwise read the figures aloud instead.
-    const sheet = context?.deterministicOnly === true ? null : spreadsheetRequest(command.text);
+    // Said or typed in another language ("Hazme una factura para Juan", "Tengeneza risiti"): put into English once, so the same rules decide; the document is still written in the person's language.
+    const english = context?.deterministicOnly === true ? "" : await this.englishBusinessAsk(command);
+    const asked = english || command.text;
+    if (english && /^phoneLanguage/.test(String(businessVoiceDispatch.classify(english) || ""))) return this.planCleaned({ command: { ...command, text: english }, context, priorTask, conversationHistory });
+    const sheet = context?.deterministicOnly === true ? null : spreadsheetRequest(asked);
     if (sheet) {
-      const made = await this.spreadsheetPlan(sheet, command, context);
+      const made = await this.spreadsheetPlan(sheet, english ? { ...command, spokenEnglish: english } : command, context);
       if (made) return made;
     }
     // Business documents and paperwork are written before the books and business answers below, which took "write a late payment letter" for a question about invoices and refused it for lack of a
     // workspace. A person who does have a workspace keeps its own invoice and record commands ("create an invoice for Grace").
-    const writing = context?.deterministicOnly === true ? null : businessWritingRequest(command.text);
+    const writing = context?.deterministicOnly === true ? null : businessWritingRequest(asked);
     if (writing) {
-      const recorded = businessVoiceDispatch.classify(command.text);
+      const recorded = businessVoiceDispatch.classify(asked);
       const theirs = recorded && !businessVoiceDispatch.isReadIntent?.(recorded) && typeof this.businessWorkspaces?.count === "function" && (await this.businessWorkspaces.count(context).catch(() => null)) > 0;
-      const made = theirs ? null : await this.writingPlan(writing, command);
+      const made = theirs ? null : await this.writingPlan(writing, english ? { ...command, spokenEnglish: english } : command);
       if (made) return made;
     }
     // A person who has a business or nonprofit workspace and says "who owes me money", "show my customers" or "add a customer named Grace" means THAT workspace's invoices and contacts. The farm and shop books answered first,

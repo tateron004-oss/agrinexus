@@ -15,6 +15,9 @@ const receptionist = require("../pages/receptionist.js");
 const { readSubmission, applySubmission } = require("../pages/public-pages.js");
 const { normalizeEditable } = require("./service.js");
 const frontDeskPlans = require("./front-desk-plans.js");
+// OTHER LANGUAGES ON THE PHONE (phone-lines.js): when the owner has added one ("add French to my business phone"), the greeting offers it by number and the whole call is then spoken and heard
+// in it. The owner's written answers may be in English, so a question in another language goes to the AI, which answers in the caller's language from those facts only.
+const { PHONE_LANGUAGES, PHONE_MESSAGE_WORDS, PHONE_DONE_WORDS, PHONE_NAME_LEADS, phoneLanguagesOf } = require("./phone-lines.js");
 
 const STEPS = Object.freeze(["start", "ask", "name", "message"]);
 const SAVE_ATTEMPTS = 4;
@@ -23,47 +26,9 @@ const MESSAGE_WORDS = /\b(?:leave (?:\w+ )?(?:a |an )?(?:\w+ )?message|take a me
 const DONE_WORDS = /^(?:no|nope|no,? thanks?(?: you)?|no,? that'?s (?:all|it)|that'?s (?:all|it)|nothing(?: else)?|goodbye|bye(?: bye)?|i'?m good|all good)[.!]?$/i;
 const NAME_LEAD = /^(?:(?:hi|hello|hey|yes|yeah|sure|ok|okay)[,.]?\s+)?(?:my name is|my name's|the name is|this is|it is|it's|i am|i'm|call me)\s+/i;
 
-// SPANISH ON THE PHONE (13 Dec 2026): when the owner has said "add Spanish to my business phone" (editable.phoneSpanish), the greeting offers Spanish (press 2, or say "español") and the whole
-// call is then spoken and heard in Spanish. The owner's written answers may be in English, so a Spanish question goes to the AI, which answers in the caller's language from those facts only.
-const WANTS_SPANISH = /^(?:(?:en )?espa[nñ]ol|spanish)[.!]?$|\b(?:(?:habla|hablan|hablas|en) espa[nñ]ol|in spanish)\b/i;
-const NAME_LEAD_ES = /^(?:(?:hola|s[ií]|claro|bueno)[,.]?\s+)?(?:me llamo|mi nombre es|soy|habla)\s+/i;
-const PHRASES = Object.freeze({
-  en: Object.freeze({
-    hello: name => `Hello, you've reached ${name}. I'm Kyro, an automatic helper, not a person. I can answer questions about ${name}, or take a message. How can I help?`,
-    again: "Sorry, I didn't catch that. What would you like to know?",
-    thanks: name => `Thank you for calling ${name}. Goodbye.`,
-    askName: "Of course. What is your name?",
-    more: text => `${text} Is there anything else? You can also say "leave a message".`,
-    noAnswer: name => `I'm sorry, I don't have an answer to that. I can take a message so ${name} can call you back. What is your name?`,
-    nameAgain: "Sorry, what is your name?",
-    say: caller => `Thank you, ${caller}. Please say your message now, and I'll pass it on.`,
-    messageAgain: "Sorry, I didn't catch that. Please say your message.",
-    failed: name => `I'm sorry, I couldn't save your message just now. Please call ${name} again later. Goodbye.`,
-    passed: (name, number) => `Thank you. Your message has been passed on to ${name}. ${number ? "They will call you back at this number." : "They will be in touch."} Goodbye.`,
-    silence: "I did not hear anything. Goodbye."
-  }),
-  es: Object.freeze({
-    hello: name => `Hola, se ha comunicado con ${name}. Soy Kyro, un asistente automático, no una persona. Puedo responder preguntas sobre ${name} o tomar un mensaje. ¿En qué puedo ayudarle?`,
-    again: "Perdón, no le entendí. ¿Qué quiere saber?",
-    thanks: name => `Gracias por llamar a ${name}. Adiós.`,
-    askName: "Claro. ¿Cómo se llama?",
-    more: text => `${text} ¿Algo más? También puede decir "dejar un mensaje".`,
-    noAnswer: name => `Lo siento, no tengo esa respuesta. Puedo tomar un mensaje para que ${name} le devuelva la llamada. ¿Cómo se llama?`,
-    nameAgain: "Perdón, ¿cómo se llama?",
-    say: caller => `Gracias, ${caller}. Diga su mensaje ahora y lo pasaré.`,
-    messageAgain: "Perdón, no le entendí. Diga su mensaje, por favor.",
-    failed: name => `Lo siento, no pude guardar su mensaje. Vuelva a llamar a ${name} más tarde. Adiós.`,
-    passed: (name, number) => `Gracias. Su mensaje ha sido entregado a ${name}. ${number ? "Le llamarán a este número." : "Se pondrán en contacto."} Adiós.`,
-    silence: "No escuché nada. Adiós."
-  })
-});
-const SPANISH_OFFER = "Para español, oprima dos.";
-const MESSAGE_WORDS_ES = /(?:dejar (?:un )?(?:mensaje|recado)|tomar (?:un )?mensaje|que me llamen|ll[aá]menme|hablar con (?:una )?(?:persona|alguien))/i;
-const DONE_WORDS_ES = /^(?:no|no,? gracias|nada|nada m[aá]s|eso es todo|es todo|adi[oó]s|hasta luego)[.!]?$/i;
-
 const tidy = (value, max) => String(value || "").replace(/\s+/g, " ").trim().slice(0, max);
 function callerName(said) {
-  const name = tidy(said, 200).replace(NAME_LEAD, "").replace(NAME_LEAD_ES, "").replace(/[.!?,]+$/, "").trim();
+  const name = PHONE_NAME_LEADS.reduce((text, lead) => text.replace(lead, ""), tidy(said, 200).replace(NAME_LEAD, "")).replace(/[.!?,።؟]+$/, "").trim();
   return name.split(" ").slice(0, 4).join(" ").slice(0, 60);
 }
 
@@ -85,7 +50,7 @@ function createPhoneFrontDesk({ runtime, env = process.env, now = () => new Date
   }
 
   async function answer(found, question, lang = "en") {
-    // (the owner's own words are read out exactly as written only to an English caller; a Spanish caller is answered in Spanish from the same facts)
+    // (the owner's own words are read out exactly as written only to an English caller; anyone else is answered in their own language from the same facts)
     const written = lang === "en" ? chatAnswer.answerFor(found.editable, question, found.name) : { kind: "none" };
     if (written.kind !== "none" && written.text) return written.text;
     if (env.KYRO_FRONT_DESK_AI === "0") return "";
@@ -148,21 +113,24 @@ function createPhoneFrontDesk({ runtime, env = process.env, now = () => new Date
     found = await countSeconds(found, seconds);
     const name = found.name;
     const said = tidy(speech, 400);
-    const offered = found.editable.phoneSpanish === "on";
-    const chose = offered && memo.lang !== "es" && step === "ask" && (String(digits) === "2" || WANTS_SPANISH.test(said));
-    const lang = offered && (chose || memo.lang === "es") ? "es" : "en";
-    const words = PHRASES[lang];
-    const kept = { name: tidy(memo.name, 60), question: tidy(memo.question, 400), ...(lang === "es" ? { lang } : {}) };
-    // every reply says which language it is in (the server sets the voice and the speech recognition from it)
-    const reply = (say, next, keep, more = {}) => ({ say, next, memo: keep, ...(lang === "es" ? { language: "es-US" } : {}), silence: words.silence, ...more });
+    const offered = phoneLanguagesOf(found.editable.phoneLanguages);
+    let lang = offered.includes(memo.lang) ? memo.lang : "en";
+    // the number the caller pressed for a language, offered only until one is chosen
+    const picked = lang === "en" && step === "ask" ? offered[Number(String(digits)) - 2] : undefined;
+    if (picked) lang = picked;
+    const words = PHONE_LANGUAGES[lang];
+    const kept = { name: tidy(memo.name, 60), question: tidy(memo.question, 400), ...(lang === "en" ? {} : { lang }) };
+    // every reply in another language says so (the server sets the voice from it, and how the caller is heard)
+    const reply = (say, next, keep, more = {}) => ({ say, next, memo: keep, ...(lang === "en" ? {} : { language: words.locale, hears: words.hears, lang }), silence: words.silence, ...more });
     if (!STEPS.includes(step) || step === "start") {
-      return reply(words.hello(name), "ask", {}, offered ? { offer: { say: SPANISH_OFFER, language: "es-US" } } : {});
+      const offers = offered.map((code, index) => ({ say: PHONE_LANGUAGES[code].offer(index + 2), language: PHONE_LANGUAGES[code].locale }));
+      return reply(words.hello(name), "ask", {}, offers.length ? { offers } : {});
     }
-    if (chose) return reply(words.hello(name), "ask", kept);
+    if (picked) return reply(words.hello(name), "ask", kept);
     if (step === "ask") {
       if (!said) return reply(words.again, "ask", kept);
-      if (DONE_WORDS.test(said) || (lang === "es" && DONE_WORDS_ES.test(said))) return reply(words.thanks(name), "end", kept, { hangup: true });
-      if (MESSAGE_WORDS.test(said) || (lang === "es" && MESSAGE_WORDS_ES.test(said))) return reply(words.askName, "name", kept);
+      if (DONE_WORDS.test(said) || PHONE_DONE_WORDS[lang]?.test(said)) return reply(words.thanks(name), "end", kept, { hangup: true });
+      if (MESSAGE_WORDS.test(said) || PHONE_MESSAGE_WORDS[lang]?.test(said)) return reply(words.askName, "name", kept);
       const text = await answer(found, said, lang);
       if (text) return reply(words.more(text), "ask", kept);
       return reply(words.noAnswer(name), "name", { ...kept, question: said });
