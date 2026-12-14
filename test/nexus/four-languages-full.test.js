@@ -178,19 +178,23 @@ test("the speech-to-text for the four uses the larger model and a hint in their 
   const server = read("server.js");
   const hints = /const OPENAI_NATIVE_TRANSCRIPTION_HINTS = \{[\s\S]*?\n\};/.exec(server)[0];
   const english = /const OPENAI_REALTIME_TRANSCRIPTION_HINT = "[^"]+";/.exec(server)[0];
-  const make = new Function(`${hints}\n${english}\n${grabFrom(server, "openAiRealtimeTranscriptionCode")}\n${grabFrom(server, "openAiRealtimeTranscriptionModel")}\n${grabFrom(server, "openAiRealtimeTranscriptionHint")}\nreturn { model: openAiRealtimeTranscriptionModel, hint: openAiRealtimeTranscriptionHint, english: OPENAI_REALTIME_TRANSCRIPTION_HINT };`)();
+  const commands = /const OPENAI_COMMAND_HINTS = \{[\s\S]*?\n\};/.exec(server)[0];
+  const make = new Function(`${hints}\n${english}\n${commands}\n${grabFrom(server, "openAiRealtimeTranscriptionCode")}\n${grabFrom(server, "openAiRealtimeTranscriptionModel")}\n${grabFrom(server, "openAiRealtimeTranscriptionHint")}\nreturn { model: openAiRealtimeTranscriptionModel, hint: openAiRealtimeTranscriptionHint, english: OPENAI_REALTIME_TRANSCRIPTION_HINT };`)();
   for (const code of FOUR) {
     assert.equal(make.model(code, {}), "gpt-4o-transcribe", code);
     assert.equal(make.model(`${code}-NG`, { OPENAI_REALTIME_NATIVE_TRANSCRIBE_MODEL: "gpt-x" }), "gpt-x", "it can be changed without a release");
     const hint = make.hint(code);
     assert.notEqual(hint, make.english, `${code} has its own hint`);
     assert.ok(hint.includes("Koach Learn") && hint.includes("English: Switch to English, Hausa, Amharic, Yoruba, Igbo, Kiswahili, French, Arabic, Spanish or Portuguese. Close the screen."), `${code}: names and the English commands (without them "Close the screen" was written in ${code})`);
-    assert.ok(hint.length < 220, "short: a long list can be echoed back on silence");
+    assert.ok(hint.length < 400, "short: a long list can be echoed back on silence (the page drops an echo: kyroIsHintEcho)");
   }
   assert.match(make.hint("am"), /[ሀ-፿]/, "the Amharic hint is in Ethiopic letters");
-  for (const code of ["en", "es", "fr", "sw", "ar", "pt"]) {
-    assert.equal(make.model(code, {}), "gpt-4o-mini-transcribe", `${code} is as before`);
-    assert.equal(make.hint(code), make.english);
+  assert.equal(make.model("en", {}), "gpt-4o-mini-transcribe", "English is as before");
+  assert.equal(make.hint("en"), make.english);
+  // (14 Dec 2026: the small model misheard their short commands: "Ghairi" as "Gyri", "Annuler" as "On me")
+  for (const code of ["es", "fr", "sw", "ar", "pt"]) {
+    assert.equal(make.model(code, {}), "gpt-4o-transcribe", code);
+    assert.ok(make.hint(code).startsWith(make.english) && make.hint(code).length > make.english.length, `${code} has its command words`);
   }
   const config = server.slice(server.indexOf("function openAiRealtimeSessionConfig("), server.indexOf("function openAiAgentsRealtimeClientConfig("));
   assert.ok(config.includes("model: openAiRealtimeTranscriptionModel(language, env),"));

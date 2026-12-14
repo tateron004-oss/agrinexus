@@ -108,9 +108,10 @@ async function findKoachLearnCourses(catalog, request, { defaultLang = "en" } = 
   // A Hausa, Amharic, Yoruba or Igbo speaker's request reaches here in English: the voice model writes the tools' request in English ("find Koach Learn courses about farming in Hausa"),
   // since a word of theirs can mean something else in English ("noma", farming, came back as a disease and a restaurant: live voice run, 25 Nov 2026). The answer is then in the person's
   // own language, which is the language of the courses asked for, and without the English topic word in the middle of it (the course names are in their language).
-  const englishForTheirs = request?.wordsLang === "en" && fallback !== "en" && request?.courseLang === fallback;
+  // (no language named for the courses counts the same: "Koach Learn." alone gave a Hausa speaker the English courses, computer voice, 14 Dec 2026)
+  const englishForTheirs = request?.wordsLang === "en" && fallback !== "en" && (!request?.courseLang || request.courseLang === fallback);
   const replyLang = englishForTheirs ? fallback : (request?.wordsLang || fallback);
-  const courseLang = request?.courseLang || request?.wordsLang || fallback;
+  const courseLang = request?.courseLang || (englishForTheirs ? fallback : request?.wordsLang) || fallback;
   const terms = Array.isArray(request?.terms) ? request.terms : [];
   const base = { replyLang, courseLang, terms, topic: String(request?.topic || terms.join(" ")), ...(englishForTheirs ? { topicInEnglish: true } : {}) };
   try {

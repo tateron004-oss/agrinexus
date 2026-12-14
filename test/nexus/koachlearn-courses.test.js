@@ -229,3 +229,11 @@ test("a long English request from the voice model still finds the subject's cour
   const result = await kl.findKoachLearnCourses(catalog, extra, { defaultLang: "ha" });
   assert.deepEqual([result.kind, result.courses.map(course => course.i)], ["found", [20]]);
 });
+
+test("Koach Learn's name alone, from someone using another language, is answered in that language with its courses", async () => {
+  const catalog = kl.createKoachLearnCatalog({ fetchImpl: stubFetch().impl });
+  const theirs = await kl.findKoachLearnCourses(catalog, matcher.courseRequest("Koach Learn."), { defaultLang: "ha" });
+  assert.deepEqual([theirs.replyLang, theirs.courseLang], ["ha", "ha"]);
+  const english = await kl.findKoachLearnCourses(catalog, matcher.courseRequest("Koach Learn."), { defaultLang: "en" });
+  assert.deepEqual([english.replyLang, english.courseLang], ["en", "en"]);
+});

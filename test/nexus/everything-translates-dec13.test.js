@@ -313,3 +313,21 @@ test("Swahili care and childbirth words do not open Learning", () => {
   for (const said of ["Onyesha sehemu ya kujifungua", "Onyesha kujitunza", "Onyesha matunzo"]) assert.equal(open(said), "", said);
   assert.equal(open("Fungua kojifonsa"), "learning");
 });
+
+test("the hint written back by the speech-to-text is not taken for something said (computer voice, 14 Dec 2026)", () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "..", "public", "app.js"), "utf8");
+  const from = source.indexOf("function kyroIsHintEcho(");
+  const echo = new Function("let kyroTranscriptionHint = '';\n" + source.slice(from, source.indexOf("\n}\n", from) + 3) + "return kyroIsHintEcho;")();
+  const server = fs.readFileSync(path.join(__dirname, "..", "..", "server.js"), "utf8");
+  const sw = /sw: "((?:\\.|[^"\\])*Ninazungumza(?:\\.|[^"\\])*)"/.exec(server)[1];
+  const hint = "Write only the words said. Kyro, AgriNexus, Koach Learn. Close it. Close the screen. Show my notes, reminders, checklists." + JSON.parse('"' + sw + '"');
+  // what came back on silence and on noise
+  for (const heard of ["Fungua kujifunza, ghairi, nisaidie, nitafutie kozi.", "Ninazungumza Kiswahili. Naweza kusema: fungua kujifunza, ghairi, nisaidie, nitafutie kozi.", "Close it. Close the screen. Show my notes, reminders, checklists."]) assert.equal(echo(heard, hint), true, heard);
+  // what a person says
+  for (const said of ["Ghairi.", "Fungua kujifunza.", "Close the screen", "Nisaidie kuandika mpango wa biashara.", "Nitafutie kozi kuhusu kilimo.", ""]) assert.equal(echo(said, hint), false, said);
+});
+
+test("the other ways of saying cancel stop a guided form", () => {
+  const { classifyControl } = require("../../public/kyro-voice-intake.js");
+  for (const said of ["Annulez.", "Annule", "Cancela", "Cancele.", "ألغ", "إلغاء."]) assert.equal(classifyControl(said), "cancel", said);
+});
