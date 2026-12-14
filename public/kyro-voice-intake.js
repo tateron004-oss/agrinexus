@@ -368,7 +368,7 @@
     let lang = ((code) => (["sw", "ha", "am", "yo", "ig"].includes(code) || (["es", "fr", "pt", "ar"].includes(code) && definition[code]) ? code : "en"))(String(options.language || "").trim().toLowerCase().split(/[-_]/)[0]);
     if (options.seedUtterance && options.seedUtterance.text) {
       const seedLang = detectLanguage(options.seedUtterance.text, { strict: false });
-      if (seedLang && !(definition.keepsLanguage && seedLang === "en" && lang !== "en")) lang = seedLang;
+      if (seedLang && !((definition.keepsLanguage || options.keepLanguage) && seedLang === "en" && lang !== "en")) lang = seedLang;
     }
     const say = (key, params) => fill(MSG[lang][key], params);
     const textOf = (holder, prop) => {

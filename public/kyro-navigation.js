@@ -68,7 +68,135 @@
   // English is the fallback. The Swahili is a first draft that needs a fluent speaker to review it (see nexus/i18n/sw.js). The server words each
   // turn ("Turn left onto ..."); these are the phone's own sentences around them.
   const TEXT = {
-    en: {
+    es: {
+      fewMeters: "unos pocos metros", meters: "{n} metros", kilometer: "{n} kilómetro", kilometers: "{n} kilómetros",
+      lessThanMinute: "menos de un minuto", minute: "{n} minuto", minutes: "{n} minutos", hour: "{n} hora", hours: "{n} horas", hoursMinutes: "{h} h y {m} minutos", hourMinutes: "{h} {m} minutos",
+      about: "{distance}, aproximadamente {duration}", now: "Ahora, {words}.", inDistance: "En {distance}, {words}.", arrived: "Ha llegado.", willArrive: "llegará",
+      denied: "No puedo ver su ubicación. Permita la ubicación para este sitio en los ajustes de su navegador y vuelva a preguntar.",
+      slow: "No pude obtener su ubicación a tiempo. Vaya a un lugar donde se vea mejor el cielo e inténtelo otra vez.",
+      unknown: "No pude saber dónde está. Revise que la ubicación esté encendida en su teléfono e inténtelo otra vez.",
+      near: "Está cerca de {place}. ",
+      where: "{near}Su posición es {lat} {ns}, {lng} {ew}, con un margen de unos {m} metros. Su código plus es {code}. Léaselo a cualquier persona y podrá encontrarle. Diga \"guardar este lugar como casa\" para guardarlo.",
+      north: "N", south: "S", east: "E", west: "O",
+      nameIt: "¿Qué nombre le pongo a este lugar?",
+      fullPlaces: "Ya tiene cincuenta lugares guardados. Primero olvide uno, como \"olvidar lugar mercado\".",
+      noStorage: "No pude guardarlo en este teléfono. Puede que la memoria esté llena o desactivada.",
+      saved: "Guardé este lugar como {key}. Se queda solo en este teléfono. Diga \"lléveme {go}\" cuando necesite el camino.",
+      goHome: "a casa", goTo: "a {key}",
+      placesList: "Tiene {n} {word} en su lista: {names}.", placeWord: "lugar", placesWord: "lugares",
+      noPlaces: "No tiene lugares guardados. Párese en un lugar y diga \"guardar este lugar como casa\".",
+      noSuchPlace: "No tengo ningún lugar llamado {key}.", forgot: "Olvidé {key}.",
+      stopped: "Se detuvo la navegación.", notGuiding: "Ahora no le estoy guiando a ningún lado.",
+      off: "Se salió de la ruta. Estoy buscando un camino nuevo.", newRoute: "Ruta nueva, {about}.",
+      noConnection: "No puedo hacer una ruta nueva sin conexión. Regrese hacia la ruta y volveré a guiarle.",
+      askWhere: "¿A dónde quiere ir? Diga \"lléveme a\" y el lugar, o \"lléveme a casa\" cuando ya haya guardado su casa.",
+      noHome: "Todavía no sé dónde está su casa. Párese en su casa y diga \"guardar este lugar como casa\".",
+      routeFailed: "No pude hacer la ruta. Revise su conexión e inténtelo otra vez.",
+      betweenNoPlace: "No pude encontrar {place} en el mapa.",
+      between: "De {from} a {to}: {about}. {steps}{more}",
+      betweenMore: " Hay {n} pasos más. Para que le guíe vuelta por vuelta desde donde está, diga \"lléveme a {to}\".",
+      walking: "Le llevo a pie", taking: "Le llevo", destination: "su destino",
+      start: "{verb} hasta {label}: {about}. {first} Deje la pantalla encendida, porque el navegador no puede guiar con la pantalla apagada. {disclosure}Diga \"detener navegación\" para terminar.",
+      disclosure: "Uso la ubicación de su teléfono solo mientras le guío y la envío a un servicio de rutas para encontrar el camino; no la guardo. ",
+      toGo: "Faltan {distance}, aproximadamente {duration}.",
+      panelStop: "Detener navegación", panelNext: "En {distance}: {instruction}", panelTo: "Hacia {destination}. ", panelRemaining: "Faltan {remaining}."
+    }, fr: {
+      fewMeters: "quelques mètres", meters: "{n} mètres", kilometer: "{n} kilomètre", kilometers: "{n} kilomètres",
+      lessThanMinute: "moins d'une minute", minute: "{n} minute", minutes: "{n} minutes", hour: "{n} heure", hours: "{n} heures", hoursMinutes: "{h} et {m} minutes", hourMinutes: "{h} {m} minutes",
+      about: "{distance}, environ {duration}", now: "Maintenant, {words}.", inDistance: "Dans {distance}, {words}.", arrived: "Vous êtes arrivé.", willArrive: "vous serez arrivé",
+      denied: "Je ne peux pas voir votre position. Autorisez la localisation pour ce site dans les réglages de votre navigateur, puis redemandez.",
+      slow: "Je n'ai pas pu obtenir votre position à temps. Allez à un endroit où le ciel est bien visible et réessayez.",
+      unknown: "Je n'ai pas pu savoir où vous êtes. Vérifiez que la localisation est activée sur votre téléphone, puis réessayez.",
+      near: "Vous êtes près de {place}. ",
+      where: "{near}Votre position est {lat} {ns}, {lng} {ew}, à environ {m} mètres près. Votre code plus est {code}. Lisez-le à n'importe qui et on pourra vous trouver. Dites « enregistre ce lieu comme maison » pour le garder.",
+      north: "N", south: "S", east: "E", west: "O",
+      nameIt: "Comment dois-je appeler ce lieu ?",
+      fullPlaces: "Vous avez déjà cinquante lieux enregistrés. Oubliez-en un d'abord, par exemple « oublie le lieu marché ».",
+      noStorage: "Je n'ai pas pu enregistrer cela sur ce téléphone. Sa mémoire est peut-être pleine ou désactivée.",
+      saved: "Ce lieu est enregistré sous le nom {key}. Il reste seulement sur ce téléphone. Dites « emmène-moi {go} » quand vous voulez le chemin.",
+      goHome: "à la maison", goTo: "à {key}",
+      placesList: "Vous avez {n} {word} : {names}.", placeWord: "lieu enregistré", placesWord: "lieux enregistrés",
+      noPlaces: "Vous n'avez aucun lieu enregistré. Placez-vous à un endroit et dites « enregistre ce lieu comme maison ».",
+      noSuchPlace: "Je n'ai pas de lieu qui s'appelle {key}.", forgot: "J'ai oublié {key}.",
+      stopped: "Guidage arrêté.", notGuiding: "Je ne vous guide nulle part en ce moment.",
+      off: "Vous avez quitté le chemin. Je cherche une nouvelle route.", newRoute: "Nouvelle route, {about}.",
+      noConnection: "Je ne peux pas préparer une nouvelle route sans connexion. Retournez vers le chemin et je reprendrai.",
+      askWhere: "Où voulez-vous aller ? Dites « emmène-moi à » et un lieu, ou « emmène-moi à la maison » quand la maison est enregistrée.",
+      noHome: "Je ne sais pas encore où est votre maison. Placez-vous à la maison et dites « enregistre ce lieu comme maison ».",
+      routeFailed: "Je n'ai pas pu préparer le chemin. Vérifiez votre connexion et réessayez.",
+      betweenNoPlace: "Je n'ai pas trouvé {place} sur la carte.",
+      between: "De {from} à {to} : {about}. {steps}{more}",
+      betweenMore: " Il reste {n} étapes. Pour être guidé pas à pas depuis l'endroit où vous êtes, dites « emmène-moi à {to} ».",
+      walking: "Je vous accompagne à pied", taking: "Je vous emmène", destination: "votre destination",
+      start: "{verb} jusqu'à {label} : {about}. {first} Gardez l'écran allumé, car un navigateur ne peut pas vous guider quand l'écran est éteint. {disclosure}Dites « arrête la navigation » pour terminer.",
+      disclosure: "J'utilise la position de votre téléphone seulement pendant que je vous guide et je l'envoie à un service d'itinéraire pour trouver le chemin ; je ne la garde pas. ",
+      toGo: "Encore {distance}, environ {duration}.",
+      panelStop: "Arrêter le guidage", panelNext: "Dans {distance} : {instruction}", panelTo: "Vers {destination}. ", panelRemaining: "Encore {remaining}."
+    }, pt: {
+      fewMeters: "poucos metros", meters: "{n} metros", kilometer: "{n} quilômetro", kilometers: "{n} quilômetros",
+      lessThanMinute: "menos de um minuto", minute: "{n} minuto", minutes: "{n} minutos", hour: "{n} hora", hours: "{n} horas", hoursMinutes: "{h} h e {m} minutos", hourMinutes: "{h} {m} minutos",
+      about: "{distance}, cerca de {duration}", now: "Agora, {words}.", inDistance: "Em {distance}, {words}.", arrived: "Você chegou.", willArrive: "você vai chegar",
+      denied: "Não consigo ver sua localização. Permita a localização para este site nas configurações do navegador e peça de novo.",
+      slow: "Não consegui pegar sua localização a tempo. Vá para um lugar onde dê para ver melhor o céu e tente de novo.",
+      unknown: "Não consegui descobrir onde você está. Veja se a localização está ligada no seu telefone e tente de novo.",
+      near: "Você está perto de {place}. ",
+      where: "{near}Sua posição é {lat} {ns}, {lng} {ew}, com margem de uns {m} metros. Seu código plus é {code}. Leia o código para qualquer pessoa e ela poderá encontrar você. Diga \"salvar este lugar como casa\" para guardar.",
+      north: "N", south: "S", east: "L", west: "O",
+      nameIt: "Que nome eu dou a este lugar?",
+      fullPlaces: "Você já tem cinquenta lugares salvos. Primeiro apague um, como \"esquecer lugar mercado\".",
+      noStorage: "Não consegui salvar neste telefone. A memória pode estar cheia ou desligada.",
+      saved: "Salvei este lugar como {key}. Ele fica só neste telefone. Diga \"me leve {go}\" sempre que precisar do caminho.",
+      goHome: "para casa", goTo: "para {key}",
+      placesList: "Você tem {n} {word} na sua lista: {names}.", placeWord: "lugar", placesWord: "lugares",
+      noPlaces: "Você não tem lugares salvos. Fique em um lugar e diga \"salvar este lugar como casa\".",
+      noSuchPlace: "Não tenho um lugar chamado {key}.", forgot: "Esqueci {key}.",
+      stopped: "Navegação encerrada.", notGuiding: "Não estou guiando você para lugar nenhum agora.",
+      off: "Você saiu da rota. Estou procurando um novo caminho.", newRoute: "Nova rota, {about}.",
+      noConnection: "Não consigo fazer uma nova rota sem conexão. Volte na direção da rota e eu continuo guiando você.",
+      askWhere: "Para onde você quer ir? Diga \"me leve para\" e o lugar, ou \"me leve para casa\" depois de salvar sua casa.",
+      noHome: "Ainda não sei onde é a sua casa. Fique em casa e diga \"salvar este lugar como casa\".",
+      routeFailed: "Não consegui fazer a rota. Confira sua conexão e tente de novo.",
+      betweenNoPlace: "Não encontrei {place} no mapa.",
+      between: "De {from} até {to}: {about}. {steps}{more}",
+      betweenMore: " Há mais {n} passos. Para ser guiado curva por curva de onde você está, diga \"me leve para {to}\".",
+      walking: "Vou levar você a pé", taking: "Vou levar você", destination: "o seu destino",
+      start: "{verb} até {label}: {about}. {first} Deixe a tela ligada, porque o navegador não consegue guiar com a tela desligada. {disclosure}Diga \"parar navegação\" para terminar.",
+      disclosure: "Uso a localização do seu telefone só enquanto estou guiando você e a envio a um serviço de rotas para achar o caminho; eu não a guardo. ",
+      toGo: "Faltam {distance}, cerca de {duration}.",
+      panelStop: "Parar navegação", panelNext: "Em {distance}: {instruction}", panelTo: "Indo para {destination}. ", panelRemaining: "Faltam {remaining}."
+    }, ar: {
+      fewMeters: "بضعة أمتار", meters: "{n} متر", kilometer: "{n} كيلومتر", kilometers: "{n} كيلومتر",
+      lessThanMinute: "أقل من دقيقة", minute: "{n} دقيقة", minutes: "{n} دقيقة", hour: "{n} ساعة", hours: "{n} ساعة", hoursMinutes: "{h} و{m} دقيقة", hourMinutes: "{h} و{m} دقيقة",
+      about: "{distance}، حوالي {duration}", now: "الآن، {words}.", inDistance: "بعد {distance}، {words}.", arrived: "لقد وصلت.", willArrive: "ستصل",
+      denied: "لا أستطيع رؤية موقعك. اسمح بالموقع لهذا الموقع الإلكتروني من إعدادات المتصفح، ثم اطلب مرة أخرى.",
+      slow: "لم أستطع معرفة موقعك في الوقت المناسب. اذهب إلى مكان ترى منه السماء بوضوح وحاول مرة أخرى.",
+      unknown: "لم أستطع معرفة مكانك. تأكد من أن خدمة الموقع تعمل في هاتفك، ثم حاول مرة أخرى.",
+      near: "أنت قرب {place}. ",
+      where: "{near}موقعك هو {lat} {ns}، {lng} {ew}، بدقة حوالي {m} متر. رمزك المكاني (plus code) هو {code}. اقرأه لأي شخص ليتمكن من إيجادك. قل «احفظ هذا المكان باسم البيت» لتحتفظ به.",
+      north: "شمالًا", south: "جنوبًا", east: "شرقًا", west: "غربًا",
+      nameIt: "ماذا أسمّي هذا المكان؟",
+      fullPlaces: "عندك خمسون مكانًا محفوظًا. انسَ واحدًا أولًا، مثلًا «انسَ مكان السوق».",
+      noStorage: "لم أستطع حفظ ذلك في هذا الهاتف. ربما ذاكرته ممتلئة أو متوقفة.",
+      saved: "حفظت هذا المكان باسم {key}. يبقى في هذا الهاتف فقط. قل «خذني {go}» متى احتجت إلى الطريق.",
+      goHome: "إلى البيت", goTo: "إلى {key}",
+      placesList: "عدد {word} عندك {n}: {names}.", placeWord: "الأماكن المحفوظة", placesWord: "الأماكن المحفوظة",
+      noPlaces: "ليس عندك أماكن محفوظة. قف في المكان وقل «احفظ هذا المكان باسم البيت».",
+      noSuchPlace: "ليس عندي مكان اسمه {key}.", forgot: "نسيت {key}.",
+      stopped: "توقف الإرشاد.", notGuiding: "أنا لا أرشدك إلى أي مكان الآن.",
+      off: "خرجت عن الطريق. أبحث عن طريق جديد.", newRoute: "طريق جديد، {about}.",
+      noConnection: "لا أستطيع تحديد طريق جديد بدون اتصال. ارجع نحو الطريق وسأتابع معك.",
+      askWhere: "إلى أين تريد أن تذهب؟ قل «خذني إلى» ثم اسم المكان، أو «خذني إلى البيت» بعد أن تحفظ البيت.",
+      noHome: "لا أعرف بعد أين البيت. قف عند البيت وقل «احفظ هذا المكان باسم البيت».",
+      routeFailed: "لم أستطع تحديد الطريق. تأكد من الاتصال وحاول مرة أخرى.",
+      betweenNoPlace: "لم أجد {place} على الخريطة.",
+      between: "من {from} إلى {to}: {about}. {steps}{more}",
+      betweenMore: " بقيت خطوات أخرى عددها {n}. لأرشدك خطوة بخطوة من مكانك، قل «خذني إلى {to}».",
+      walking: "أرافقك مشيًا", taking: "آخذك", destination: "وجهتك",
+      start: "{verb} إلى {label}: {about}. {first} أبقِ الشاشة مضاءة، لأن المتصفح لا يستطيع إرشادك والشاشة مطفأة. {disclosure}قل «أوقف الإرشاد» للإنهاء.",
+      disclosure: "أستخدم موقع هاتفك فقط أثناء إرشادك، وأرسله إلى خدمة اتجاهات لإيجاد الطريق؛ ولا أحتفظ به. ",
+      toGo: "بقي {distance}، حوالي {duration}.",
+      panelStop: "أوقف الإرشاد", panelNext: "بعد {distance}: {instruction}", panelTo: "إلى {destination}. ", panelRemaining: "بقي {remaining}."
+    }, en: {
       fewMeters: "a few meters", meters: "{n} meters", kilometer: "{n} kilometer", kilometers: "{n} kilometers",
       lessThanMinute: "less than a minute", minute: "{n} minute", minutes: "{n} minutes", hour: "{n} hour", hours: "{n} hours", hoursMinutes: "{h} and {m} minutes", hourMinutes: "{h} {m} minutes",
       about: "{distance}, about {duration}", now: "Now, {words}.", inDistance: "In {distance}, {words}.", arrived: "You have arrived.", willArrive: "you will arrive",
@@ -267,7 +395,7 @@
       panelStop: "Kwụsị nduzi", panelNext: "Mgbe {distance} gachara: {instruction}", panelTo: "Na {destination}. ", panelRemaining: "{remaining} fọdụrụ."
     }
   };
-  const languageOf = value => (((code) => (["sw", "ha", "am", "yo", "ig"].includes(code) ? code : "en"))(String(value || "").trim().toLowerCase().split(/[-_]/)[0]));
+  const languageOf = value => (((code) => (["es", "fr", "pt", "ar", "sw", "ha", "am", "yo", "ig"].includes(code) ? code : "en"))(String(value || "").trim().toLowerCase().split(/[-_]/)[0]));
   const tx = (language, key, params = {}) => String(TEXT[language]?.[key] ?? TEXT.en[key]).replace(/\{(\w+)\}/g, (whole, name) => (params[name] === undefined ? whole : String(params[name])));
 
   function sayDistance(meters, language = "en") {
@@ -282,7 +410,7 @@
     if (minutes < 1) return tx(language, "lessThanMinute");
     if (minutes < 60) return tx(language, minutes === 1 ? "minute" : "minutes", { n: minutes });
     const hours = Math.floor(minutes / 60); const rest = minutes % 60; const hourWord = tx(language, hours === 1 ? "hour" : "hours", { n: hours });
-    return rest ? (language === "sw" ? tx(language, "hoursMinutes", { h: hours, m: rest }) : `${hourWord} ${rest} minutes`) : hourWord;
+    return rest ? (language === "sw" ? tx(language, "hoursMinutes", { h: hours, m: rest }) : `${hourWord} ${tx(language, rest === 1 ? "minute" : "minutes", { n: rest })}`) : hourWord;
   }
   const lowerFirst = text => `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
   const about = (meters, seconds, language) => (Number(seconds) > 0 ? tx(language, "about", { distance: sayDistance(meters, language), duration: sayDuration(seconds, language) }) : sayDistance(meters, language));

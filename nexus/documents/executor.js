@@ -131,7 +131,7 @@ function createDocumentsCreateExecutor({ env = process.env, documents = null, pi
         const bytes = require("node:fs").readFileSync(data.localPath);
         const checksum = crypto.createHash("sha256").update(bytes).digest("hex");
         const document = existing ? { document_id: existing.document_id } : await documents.create({ tenantId: context.tenantId, ownerId: context.userId,
-          taskId, title: body.title, documentType: body.format,
+          taskId, title: body.title, documentType: String(data.filename || "").split(".").pop() || body.format, // (a PDF that could not hold the letters was made as a Word file)
           // fingerprint: an optional short label a caller can use to recognise "this exact thing was already saved" (see nexus/resume/executor.js).
           metadata: { exportId: data.exportId, filename: data.filename, bytes: data.bytes, ...(design ? { design } : {}), ...(Number(data.pictureCount) > 0 ? { pictures: picturesLib.summariseForMetadata(pictures) } : {}), ...(typeof input.fingerprint === "string" && input.fingerprint ? { fingerprint: input.fingerprint.slice(0, 80) } : {}) } });
         const version = await documents.addVersion({ documentId: document.document_id, tenantId: context.tenantId,

@@ -69,4 +69,43 @@ function createPromptTranslator({ env = process.env, fetchFn = globalThis.fetch,
   };
 }
 
-module.exports = Object.freeze({ createPromptTranslator, promptLanguage });
+// A document made from a set of questions (a business plan, a money plan ...) has English headings and the person's own answers: the whole of it is put into their
+// language before it is saved. Null when that cannot be done, and the English document is saved.
+function createDocumentTranslator({ env = process.env, fetchFn = globalThis.fetch, timeoutMs = 45000 } = {}) {
+  const apiKey = env.OPENAI_API_KEY;
+  if (!apiKey || typeof fetchFn !== "function") return null;
+  const model = env.OPENAI_TRANSLATION_MODEL || env.OPENAI_AGENT_MODEL || env.OPENAI_MODEL || "gpt-5.4-mini";
+  return async function translateDocument(text, language) {
+    const code = promptLanguage(language);
+    const source = String(text || "").trim();
+    if (code === "en" || !source) return null;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetchFn("https://api.openai.com/v1/responses", {
+        method: "POST",
+        signal: controller.signal,
+        headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({
+          model,
+          input: [
+            { role: "system", content: `Put this document into ${LANGUAGE_NAMES[code]}. Keep every line, heading, list mark and blank line. Keep names, places, numbers, amounts, dates, web addresses and phone numbers as they are. Words already in ${LANGUAGE_NAMES[code]} stay as they are. Add nothing and leave nothing out. Return only the document. The document is the whole of the next message.` },
+            { role: "user", content: source }
+          ],
+          max_output_tokens: Math.min(16000, 800 + source.length * 3)
+        })
+      });
+      if (!response?.ok) return null;
+      const payload = await response.json().catch(() => ({}));
+      if (payload?.status === "incomplete") return null; // (a document cut short is worse than one in English)
+      const translated = responseText(payload);
+      return translated && translated.length > source.length * 0.4 ? translated : null;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+}
+
+module.exports = Object.freeze({ createPromptTranslator, createDocumentTranslator, promptLanguage });

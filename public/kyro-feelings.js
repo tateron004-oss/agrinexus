@@ -58,7 +58,7 @@
   }
 
   const SAFETY = {
-    en: " If you ever think about hurting yourself, tell me, and call your local emergency number.",
+    es: " Si alguna vez piensa en hacerse daño, dígamelo, y llame al número de emergencias de su zona.", fr: " Si un jour vous pensez à vous faire du mal, dites-le-moi, et appelez le numéro d'urgence de votre pays.", pt: " Se alguma vez você pensar em se machucar, me conte, e ligue para o número de emergência da sua região.", ar: " إذا فكرت يومًا في إيذاء نفسك، فأخبرني، واتصل برقم الطوارئ في بلدك.", en: " If you ever think about hurting yourself, tell me, and call your local emergency number.",
     sw: " Ukifikiria kujidhuru wakati wowote, niambie, na piga namba ya dharura ya eneo lako.",
     ha: " Idan ka taɓa tunanin cutar da kanka, ka faɗa mini, ka kuma kira lambar gaggawa ta yankinku.",
     am: " ራስዎን ለመጉዳት ካሰቡ፣ ይንገሩኝ፣ እና የአካባቢዎን የአደጋ ጊዜ ቁጥር ይደውሉ።",
@@ -67,7 +67,35 @@
   };
 
   const REPLIES = {
-    en: {
+    es: {
+      sad: "Siento que esté triste. Está bien sentirse así, y no tiene que resolverlo solo. ¿Quiere contarme qué ha pasado, o respirar despacio conmigo durante un minuto?",
+      anxious: "Eso se siente muy incómodo. La ansiedad es difícil, y se puede calmar. Vamos despacio juntos: tome aire contando hasta cuatro, aguante contando hasta cuatro y suéltelo contando hasta seis. ¿Quiere hacerlo ahora, o contarme qué le preocupa?",
+      stressed: "Eso es mucho peso para cargar. Vamos una cosa a la vez. ¿Qué es lo que más le pesa ahora? Si quiere, primero podemos respirar despacio durante un minuto.",
+      lonely: "Siento que se sienta solo. Aquí estoy, y con gusto conversamos. ¿Hay alguien de confianza a quien pueda buscar hoy, aunque sea con un mensaje corto? O cuénteme qué está pensando.",
+      overwhelmed: "Es mucho al mismo tiempo. Vamos más despacio. Respire lento conmigo, tome aire contando hasta cuatro y suéltelo contando hasta seis. Después dígame lo que más le pesa, y empezamos por ahí.",
+      depressed: `Gracias por contármelo. La depresión es difícil de cargar, y vale la pena hablar con un médico, una enfermera o un consejero, que de verdad pueden ayudar. Ahora puedo escucharle y ayudarle a preparar lo que les va a decir. ¿Cómo se ha sentido últimamente?`
+    }, fr: {
+      sad: "Je suis désolé que vous vous sentiez triste. C'est normal de ressentir cela, et vous n'avez pas à vous en sortir seul. Voulez-vous me raconter ce qui s'est passé, ou respirer lentement avec moi pendant une minute ?",
+      anxious: "Cela doit être très désagréable. L'inquiétude est dure à vivre, et elle peut se calmer. Ralentissons ensemble : inspirez en comptant jusqu'à quatre, retenez jusqu'à quatre, et soufflez jusqu'à six. Voulez-vous le faire maintenant, ou me dire ce qui vous inquiète ?",
+      stressed: "Cela fait beaucoup à porter. Prenons une chose à la fois. Qu'est-ce qui vous pèse le plus en ce moment ? Si vous voulez, nous pouvons d'abord respirer lentement pendant une minute.",
+      lonely: "Je suis désolé que vous vous sentiez seul. Je suis là, et je suis content de parler avec vous. Y a-t-il une personne de confiance que vous pourriez joindre aujourd'hui, même avec un petit message ? Ou dites-moi ce que vous avez sur le cœur.",
+      overwhelmed: "C'est beaucoup d'un seul coup. Ralentissons. Respirez lentement avec moi : inspirez jusqu'à quatre et soufflez jusqu'à six. Ensuite, dites-moi la chose qui pèse le plus, et nous commencerons par là.",
+      depressed: `Merci de me l'avoir dit. La déprime est lourde à porter, et cela vaut la peine d'en parler à un médecin, un infirmier ou un conseiller, qui peut vraiment aider. Je peux vous écouter maintenant et vous aider à préparer ce que vous allez leur dire. Comment cela s'est-il passé ces derniers temps ?`
+    }, pt: {
+      sad: "Sinto muito que você esteja triste. Tudo bem se sentir assim, e você não precisa resolver isso sem ajuda. Quer me contar o que aconteceu, ou respirar devagar comigo por um minuto?",
+      anxious: "Isso parece muito desconfortável. A ansiedade é difícil, e ela pode passar. Vamos desacelerar juntos: puxe o ar contando até quatro, segure contando até quatro e solte contando até seis. Quer fazer isso agora, ou me contar o que está deixando você ansioso?",
+      stressed: "Parece que é muita coisa para carregar. Vamos uma coisa de cada vez. O que está pesando mais em você agora? Se quiser, antes podemos respirar devagar por um minuto.",
+      lonely: "Sinto muito que você esteja se sentindo só. Eu estou aqui, e vai ser bom conversar. Tem alguém de confiança que você possa procurar hoje, mesmo com uma mensagem curta? Ou me conte o que está pensando.",
+      overwhelmed: "É muita coisa de uma vez. Vamos mais devagar. Respire fundo comigo, puxando o ar até quatro e soltando até seis. Depois me diga a coisa que está mais pesada, e começamos por ela.",
+      depressed: `Obrigado por me contar. A depressão é difícil de carregar, e vale a pena conversar com um médico, uma enfermeira ou um psicólogo, que podem ajudar de verdade. Agora eu posso ouvir você e ajudar a preparar o que dizer a eles. Como têm sido os últimos dias?`
+    }, ar: {
+      sad: "يؤسفني أنك تشعر بالحزن. لا بأس أن تشعر هكذا، ولست مضطرًا إلى مواجهته وحدك. هل تحب أن تخبرني بما حدث، أو أن تتنفس معي ببطء لمدة دقيقة؟",
+      anxious: "هذا شعور مزعج حقًا. القلق صعب، ويمكن أن يهدأ. لنبطئ معًا: خذ نفسًا وأنت تعدّ إلى أربعة، واحبسه حتى أربعة، ثم أخرجه حتى ستة. هل تريد أن تفعل ذلك الآن، أو أن تخبرني بما يقلقك؟",
+      stressed: "يبدو أنك تحمل الكثير. لنأخذ الأمور واحدًا واحدًا. ما أكثر شيء يثقل عليك الآن؟ وإن أحببت، يمكننا أولًا أن نتنفس ببطء لمدة دقيقة.",
+      lonely: "يؤسفني أنك تشعر بالوحدة. أنا هنا، ويسعدني أن نتكلم. هل هناك شخص تثق به يمكنك التواصل معه اليوم، ولو برسالة قصيرة؟ أو أخبرني بما يدور في بالك.",
+      overwhelmed: "هذا كثير دفعة واحدة. لنبطئ قليلًا. خذ معي نفسًا بطيئًا، شهيقًا حتى أربعة وزفيرًا حتى ستة. ثم أخبرني بأثقل شيء عليك، ونبدأ به.",
+      depressed: `شكرًا لأنك أخبرتني. الاكتئاب حمل ثقيل، ومن المفيد أن تتكلم مع طبيب أو ممرض أو مستشار نفسي، فهم يستطيعون المساعدة حقًا. أستطيع أن أسمعك الآن وأساعدك على تحضير ما ستقوله لهم. كيف كانت حالك في الفترة الأخيرة؟`
+    }, en: {
       sad: "I'm sorry you're feeling sad. It's okay to feel this way, and you don't have to sort it out alone. Would you like to tell me what has been happening, or take one minute of slow breathing with me?",
       anxious: "That sounds really uncomfortable. Anxious feelings are hard, and they can ease. Let's slow down together: breathe in for four, hold for four, and out for six. Would you like to do that now, or tell me what is making you anxious?",
       stressed: "That sounds like a lot to carry. Let's take it one thing at a time. What is weighing on you most right now? If you like, we can do one minute of slow breathing first.",
@@ -118,7 +146,7 @@
   };
 
   function reply(feeling, language) {
-    const lang = ((code) => (["sw", "ha", "am", "yo", "ig"].includes(code) ? code : "en"))(String(language || "").trim().toLowerCase().split(/[-_]/)[0]);
+    const lang = ((code) => (["es", "fr", "pt", "ar", "sw", "ha", "am", "yo", "ig"].includes(code) ? code : "en"))(String(language || "").trim().toLowerCase().split(/[-_]/)[0]);
     const text = (REPLIES[lang] || REPLIES.en)[feeling];
     if (!text) return "";
     // the heavier words (depressed) carry the safety line; everyone else is asked gently what is on their mind

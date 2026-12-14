@@ -12,7 +12,7 @@
   "use strict";
 
   const TEXT = {
-    en: { hold: "Hold it up to the camera. I will take the picture in", go: "Taking the picture", close: "Close", noCamera: "I can't open the camera here. Choose a photo instead.", choose: "Choose a photo", looking: "Looking at it now.", seconds: n => `${n}` },
+    es: { hold: "Póngalo frente a la cámara. Voy a tomar la foto en", go: "Tomando la foto", close: "Cerrar", noCamera: "No puedo abrir la cámara aquí. Mejor elija una foto.", choose: "Elegir una foto", looking: "La estoy mirando.", seconds: n => `${n}` }, fr: { hold: "Montrez-le à la caméra. Je vais prendre la photo dans", go: "Je prends la photo", close: "Fermer", noCamera: "Je ne peux pas ouvrir la caméra ici. Choisissez plutôt une photo.", choose: "Choisir une photo", looking: "Je la regarde maintenant.", seconds: n => `${n}` }, pt: { hold: "Mostre para a câmera. Vou tirar a foto em", go: "Tirando a foto", close: "Fechar", noCamera: "Não consigo abrir a câmera aqui. Escolha uma foto.", choose: "Escolher uma foto", looking: "Estou olhando agora.", seconds: n => `${n}` }, ar: { hold: "ضعه أمام الكاميرا. سألتقط الصورة بعد", go: "ألتقط الصورة الآن", close: "إغلاق", noCamera: "لا أستطيع فتح الكاميرا هنا. اختر صورة بدلًا من ذلك.", choose: "اختر صورة", looking: "أنظر إليها الآن.", seconds: n => `${n}` }, en: { hold: "Hold it up to the camera. I will take the picture in", go: "Taking the picture", close: "Close", noCamera: "I can't open the camera here. Choose a photo instead.", choose: "Choose a photo", looking: "Looking at it now.", seconds: n => `${n}` },
     sw: { hold: "Ishike mbele ya kamera. Nitapiga picha baada ya", go: "Napiga picha", close: "Funga", noCamera: "Siwezi kufungua kamera hapa. Chagua picha badala yake.", choose: "Chagua picha", looking: "Naiangalia sasa.", seconds: n => `${n}` },
     ha: { hold: "Ka riƙe shi a gaban kamara. Zan ɗauki hoton cikin", go: "Ana ɗaukar hoto", close: "Rufe", noCamera: "Ba zan iya buɗe kamara a nan ba. Zaɓi hoto maimakon haka.", choose: "Zaɓi hoto", looking: "Ina dubawa yanzu.", seconds: n => `${n}` },
     am: { hold: "ወደ ካሜራው ያቅርቡት። ፎቶውን የማነሳው በ", go: "ፎቶ እየተነሳ ነው", close: "ዝጋ", noCamera: "እዚህ ካሜራውን መክፈት አልችልም። በምትኩ ፎቶ ይምረጡ።", choose: "ፎቶ ይምረጡ", looking: "አሁን እየተመለከትኩት ነው።", seconds: n => `${n}` },
@@ -59,7 +59,7 @@
   function open(doc, nav, handlers = {}, options = {}) {
     if (!doc || !doc.body) return null;
     remove(doc);
-    const lang = (["sw", "ha", "am", "yo", "ig"].includes(options.lang) ? options.lang : "en");
+    const lang = (["es", "fr", "pt", "ar", "sw", "ha", "am", "yo", "ig"].includes(options.lang) ? options.lang : "en");
     const seconds = Number.isFinite(options.seconds) ? options.seconds : 3;
     const wait = typeof options.wait === "function" ? options.wait : (fn, ms) => setTimeout(fn, ms);
     if (!doc.getElementById(STYLE_ID)) { const style = doc.createElement("style"); style.id = STYLE_ID; style.textContent = STYLE; (doc.head || doc.body).appendChild(style); }

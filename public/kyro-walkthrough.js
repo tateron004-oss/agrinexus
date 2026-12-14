@@ -16,7 +16,27 @@
   const KEEP_MS = 30 * 24 * 3600 * 1000;
 
   const TEXT = {
-    en: {
+    es: {
+      step: (n, total) => `Paso ${n} de ${total}`, you: "Va a necesitar:", done: "Termina este paso cuando:", words: "Palabras que va a ver:", open: "Abrir", next: "Siguiente paso", back: "Atrás", repeat: "Repetir", close: "Cerrar",
+      last: "Ese fue el último paso. Usted mismo lo envía: yo nunca hago la solicitud por usted. Diga empezar de nuevo para repasarlo.", sayNext: "Diga siguiente cuando haya hecho esto.", lastStep: "Este es el último paso. Lo hace usted mismo; yo nunca hago la solicitud por usted.",
+      resumed: n => `Qué bueno que volvió. Estaba en el paso ${n}.`, started: "Yo solo le guío: usted hace cada paso, y yo nunca hago la solicitud por usted.", checked: date => `Revisado el ${date}`, finished: "Ya se mostraron todos los pasos", note: "Usted hace cada paso. Yo nunca hago la solicitud por usted.",
+      pages: "Página oficial de este paso", sources: "Fuentes"
+    }, fr: {
+      step: (n, total) => `Étape ${n} sur ${total}`, you: "Il vous faudra :", done: "Vous avez fini cette étape quand :", words: "Les mots que vous allez voir :", open: "Ouvrir", next: "Étape suivante", back: "Retour", repeat: "Répéter", close: "Fermer",
+      last: "C'était la dernière étape. C'est vous qui envoyez la demande : je ne postule jamais à votre place. Dites recommencer pour tout revoir.", sayNext: "Dites suivant quand vous l'avez fait.", lastStep: "C'est la dernière étape. Vous la faites vous-même ; je ne postule jamais à votre place.",
+      resumed: n => `Content de vous revoir. Vous étiez à l'étape ${n}.`, started: "Je vous guide seulement : vous faites chaque étape vous-même, et je ne postule jamais à votre place.", checked: date => `Vérifié le ${date}`, finished: "Toutes les étapes ont été montrées", note: "Vous faites chaque étape vous-même. Je ne postule jamais à votre place.",
+      pages: "Page officielle pour cette étape", sources: "Sources"
+    }, pt: {
+      step: (n, total) => `Passo ${n} de ${total}`, you: "Você vai precisar de:", done: "Você termina este passo quando:", words: "Palavras que você vai ver:", open: "Abrir", next: "Próximo passo", back: "Voltar", repeat: "Repetir", close: "Fechar",
+      last: "Esse foi o último passo. Você mesmo envia: eu nunca faço o pedido por você. Diga começar de novo para ver tudo outra vez.", sayNext: "Diga próximo quando tiver feito isto.", lastStep: "Este é o último passo. Você mesmo faz; eu nunca faço o pedido por você.",
+      resumed: n => `Que bom que você voltou. Você estava no passo ${n}.`, started: "Eu só guio você: você faz cada passo, e eu nunca faço o pedido por você.", checked: date => `Conferido em ${date}`, finished: "Todos os passos foram mostrados", note: "Você faz cada passo. Eu nunca faço o pedido por você.",
+      pages: "Página oficial deste passo", sources: "Fontes"
+    }, ar: {
+      step: (n, total) => `الخطوة ${n} من ${total}`, you: "ستحتاج إلى:", done: "تكون قد أنهيت هذه الخطوة عندما:", words: "كلمات ستقابلها:", open: "افتح", next: "الخطوة التالية", back: "ارجع", repeat: "أعد", close: "إغلاق",
+      last: "كانت هذه آخر خطوة. أنت من يرسل الطلب بنفسك: أنا لا أقدّم الطلب عنك أبدًا. قل «ابدأ من جديد» لتمرّ على الخطوات مرة أخرى.", sayNext: "قل «التالي» عندما تنتهي من هذا.", lastStep: "هذه آخر خطوة. تقوم بها بنفسك؛ أنا لا أقدّم الطلب عنك أبدًا.",
+      resumed: n => `أهلًا بعودتك. كنت في الخطوة ${n}.`, started: "أنا أرشدك فقط: أنت تقوم بكل خطوة بنفسك، وأنا لا أقدّم الطلب عنك أبدًا.", checked: date => `تم التحقق في ${date}`, finished: "عُرضت كل الخطوات", note: "أنت تقوم بكل خطوة بنفسك. أنا لا أقدّم الطلب عنك أبدًا.",
+      pages: "الصفحة الرسمية لهذه الخطوة", sources: "المصادر"
+    }, en: {
       step: (n, total) => `Step ${n} of ${total}`, you: "You will need:", done: "You are finished with this step when:", words: "Words you will meet:", open: "Open", next: "Next step", back: "Back", repeat: "Say it again", close: "Close",
       last: "That was the last step. You submit it yourself: I never apply for you. Say start over to go through it again.", sayNext: "Say next when you have done this.", lastStep: "This is the last step. You do it yourself; I never apply for you.",
       resumed: n => `Welcome back. You were on step ${n}.`, started: "I only guide you: you do each step yourself, and I never apply for you.", checked: date => `Checked ${date}`, finished: "All steps shown", note: "You do each step yourself. I never apply for you.",

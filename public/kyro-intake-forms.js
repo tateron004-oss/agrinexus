@@ -12,6 +12,27 @@
 
   function clean(value) { return String(value ?? "").replace(/\s+/g, " ").trim(); }
 
+  // The same questions in the other nine languages (public/kyro-form-words.js, loaded before this file). Words written here in a form win over that file.
+  const FORM_WORDS = (typeof module === "object" && module && module.exports ? require("./kyro-form-words.js") : globalThis.KyroFormWords) || {};
+  const extraOf = lang => FORM_WORDS[lang]?.extra || null;
+  function inEveryLanguage(id, form) {
+    const added = { ...form };
+    let tail = form.confirmTail && typeof form.confirmTail === "string" ? { en: form.confirmTail } : form.confirmTail ? { ...form.confirmTail } : null;
+    for (const [lang, words] of Object.entries(FORM_WORDS)) {
+      const own = words.forms?.[id];
+      if (!own) continue;
+      added[lang] = { title: own.title, ...(own.intro ? { intro: own.intro } : {}), ...(own.restartLine ? { restartLine: own.restartLine } : {}),
+        ...(own.pausedLine ? { pausedLine: own.pausedLine } : {}), ...(form[lang] || {}) };
+      if (tail && own.confirmTail && !tail[lang]) tail[lang] = own.confirmTail;
+      for (const field of form.fields) {
+        const said = own.fields?.[field.key];
+        if (said) field[lang] = { ...said, ...(field.retryPrompt && own.retry ? { retryPrompt: own.retry } : {}), ...(field[lang] || {}) };
+      }
+    }
+    if (tail) added.confirmTail = tail;
+    return Object.freeze(added);
+  }
+
   // --- résumé -----------------------------------------------------------------------------------
   // Field keys map 1:1 to nexus/resume/build.js's buildResume() input shape, so the collected
   // answers can be submitted directly with no extra translation step. "experience" is collected as
@@ -68,25 +89,33 @@
   function resumeValidate(values, context = {}) {
     const hasContent = clean(values.skills) || (Array.isArray(values.experience) && values.experience.length) || clean(values.education);
     if (hasContent) return null;
-    const lang = (["sw", "ha", "am", "yo", "ig"].includes(context.lang) ? context.lang : "en");
+    const needs = RESUME_NEEDS[context.lang] || extraOf(context.lang)?.resumeNeeds || RESUME_NEEDS.en;
     const misses = Math.max(0, Number(context.misses) || 0);
-    if (misses === 0) return { fieldKey: "experience", message: RESUME_NEEDS[lang][0] };
-    if (misses === 1) return { fieldKey: "skills", message: RESUME_NEEDS[lang][1] };
-    return { fieldKey: "skills", pause: true, message: RESUME_NEEDS[lang][2] };
+    if (misses === 0) return { fieldKey: "experience", message: needs[0] };
+    if (misses === 1) return { fieldKey: "skills", message: needs[1] };
+    return { fieldKey: "skills", pause: true, message: needs[2] };
   }
 
+  // the words of a read-back: English and Kiswahili as they were written here, the others from the words file
+  const READBACK = {
+    en: { here: "Here is what I have.", labels: { name: "Name", town: "Town", work: "Work", skills: "Skills", education: "Education", languages: "Languages", phone: "Phone", email: "Email", visitFor: "Visit for", started: "Started", otherSymptoms: "Other symptoms" } },
+    sw: { here: "Hivi ndivyo nilivyoandika.", labels: { name: "Jina", town: "Mji", work: "Kazi", skills: "Ujuzi", education: "Elimu", languages: "Lugha", phone: "Simu", email: "Barua pepe", visitFor: "Sababu", started: "Ilianza", otherSymptoms: "Dalili nyingine" } }
+  };
+  const readbackWords = lang => READBACK[lang] || (extraOf(lang) ? { here: extraOf(lang).hereIsWhatIHave, labels: extraOf(lang).labels } : READBACK.en);
+
   function resumeReadback(values, lang = "en") {
-    const sw = lang === "sw";
+    const { here, labels } = readbackWords(lang);
     const parts = [];
-    if (values.name) parts.push(`${sw ? "Jina" : "Name"}: ${values.name}.`);
-    if (values.location) parts.push(`${sw ? "Mji" : "Town"}: ${values.location}.`);
-    if (Array.isArray(values.experience) && values.experience.length) parts.push(`${sw ? "Kazi" : "Work"}: ${values.experience.join("; ")}.`);
-    if (values.skills) parts.push(`${sw ? "Ujuzi" : "Skills"}: ${values.skills}.`);
-    if (values.education) parts.push(`${sw ? "Elimu" : "Education"}: ${values.education}.`);
-    if (values.languages) parts.push(`${sw ? "Lugha" : "Languages"}: ${values.languages}.`);
-    if (values.phone) parts.push(`${sw ? "Simu" : "Phone"}: ${values.phone}.`);
-    if (values.email) parts.push(`${sw ? "Barua pepe" : "Email"}: ${values.email}.`);
-    return `${sw ? "Hivi ndivyo nilivyoandika." : "Here is what I have."} ${parts.join(" ")}`;
+    const add = (label, value) => { if (value) parts.push(`${label}: ${value}.`); };
+    add(labels.name, values.name);
+    add(labels.town, values.location);
+    add(labels.work, Array.isArray(values.experience) ? values.experience.join("; ") : "");
+    add(labels.skills, values.skills);
+    add(labels.education, values.education);
+    add(labels.languages, values.languages);
+    add(labels.phone, values.phone);
+    add(labels.email, values.email);
+    return `${here} ${parts.join(" ")}`;
   }
 
   function resumeToRequest(values) {
@@ -215,9 +244,9 @@
   }
   function saleReadback(values, lang = "en") {
     const what = clean(saleCommand(values).replace(/^Post for sale:\s*/, ""));
-    return lang === "sw"
-      ? `Nitaweka sokoni: ${what}. Kila mtu katika jamii yako ataiona, bila namba yako ya simu.`
-      : `I will post this for sale: ${what}. Everyone in your community can see it, never your phone number.`;
+    if (lang === "sw") return `Nitaweka sokoni: ${what}. Kila mtu katika jamii yako ataiona, bila namba yako ya simu.`;
+    const line = extraOf(lang)?.saleReadback || "I will post this for sale: {what}. Everyone in your community can see it, never your phone number.";
+    return line.replace("{what}", () => what);
   }
   const SALE_FIELDS = [
     { key: "product", label: "What", question: "What are you selling?", required: true, kind: "text", aliases: ["product", "what", "crop", "bidhaa", "zao"], sw: { label: "Bidhaa", question: "Unauza nini?" } },
@@ -225,7 +254,7 @@
     { key: "price", label: "Price", question: "What price do you want? For example: 3000 per bag.", required: true, kind: "text", aliases: ["price", "bei"], sw: { label: "Bei", question: "Unataka bei gani? Kwa mfano: 3000 kwa mfuko." } },
     { key: "location", label: "Where", question: "Where is it? Say a town, or say 'skip'.", required: false, kind: "place", aliases: ["location", "where", "town", "mji", "mahali"], sw: { label: "Mahali", question: "Iko wapi? Taja mji, au sema 'ruka'." } }
   ];
-  const sale = Object.freeze({
+  const sale = inEveryLanguage("sale", {
     id: "sale",
     title: "Sell on the community board",
     intro: "",
@@ -261,8 +290,23 @@
     yo: "Ó dà bí pé èyí lè jẹ́ pàjáwìrì. Jọ̀wọ́ pe nọ́mbà pàjáwìrì ní agbègbè rẹ tàbí lọ sí ilé-ìwòsàn tó sún mọ́ ọ jù báyìí. Mo ti dá àwọn ìbéèrè dúró, a kò sì fi nǹkan kan pamọ́.",
     ig: "Nke a dị ka ọ nwere ike ịbụ ihe mberede. Biko kpọọ nọmba mberede mpaghara gị ma ọ bụ gaa n'ụlọ ọgwụ kacha nso ugbu a. Akwụsịla m ajụjụ ndị ahụ, ọ dịghịkwa ihe echekwara."
   };
+  // The danger signs as people say them in the other languages. All of them are listened for, whatever the chosen language: a missed emergency costs more than a
+  // question stopped early. NEEDS A CLINICIAN'S AND NATIVE SPEAKERS' REVIEW, as the English list does.
+  const plain = text => String(text ?? "").normalize("NFC").toLowerCase().replace(/[’]/g, "'");
+  const OTHER_DANGER_SIGNS = Object.values(FORM_WORDS).flatMap(words => words.extra?.dangerSigns || []).map(plain).filter(phrase => phrase.length >= 4);
+  function saysDanger(text) {
+    const said = clean(text);
+    if (DANGER_SIGNS.test(said)) return true;
+    const heard = plain(said);
+    return OTHER_DANGER_SIGNS.some(phrase => {
+      // Arabic and Amharic join little words to the front of a word, so the phrase may sit inside one
+      if (/[\u0600-\u06FF\u1200-\u137F]/.test(phrase)) return heard.includes(phrase);
+      const at = heard.indexOf(phrase);
+      return at >= 0 && !/\p{L}/u.test(heard[at - 1] || " ") && !/\p{L}/u.test(heard[at + phrase.length] || " ");
+    });
+  }
   function teleInterrupt(text, context = {}) {
-    return DANGER_SIGNS.test(clean(text)) ? { say: TELE_EMERGENCY[TELE_EMERGENCY[context.lang] ? context.lang : "en"] } : null;
+    return saysDanger(text) ? { say: TELE_EMERGENCY[context.lang] || extraOf(context.lang)?.teleEmergency || TELE_EMERGENCY.en } : null;
   }
   function teleSummary(values) {
     const parts = [];
@@ -273,13 +317,14 @@
     return parts.join(" ").slice(0, 780);
   }
   function teleReadback(values, lang = "en") {
-    const sw = lang === "sw";
+    const { here, labels } = readbackWords(lang);
     const parts = [];
-    if (values.reason) parts.push(`${sw ? "Sababu" : "Visit for"}: ${clean(values.reason)}.`);
-    if (values.onset) parts.push(`${sw ? "Ilianza" : "Started"}: ${clean(values.onset)}.`);
-    if (values.symptoms) parts.push(`${sw ? "Dalili nyingine" : "Other symptoms"}: ${clean(values.symptoms)}.`);
-    if (values.phone) parts.push(`${sw ? "Simu" : "Phone"}: ${clean(values.phone)}.`);
-    return `${sw ? "Hivi ndivyo nilivyoandika." : "Here is what I have."} ${parts.join(" ")} ${sw ? "Mtoa huduma ataipitia. Si uchunguzi, na hakuna ziara iliyopangwa bado." : "A provider will review it. This is not a diagnosis, and no visit is booked yet."}`;
+    if (values.reason) parts.push(`${labels.visitFor}: ${clean(values.reason)}.`);
+    if (values.onset) parts.push(`${labels.started}: ${clean(values.onset)}.`);
+    if (values.symptoms) parts.push(`${labels.otherSymptoms}: ${clean(values.symptoms)}.`);
+    if (values.phone) parts.push(`${labels.phone}: ${clean(values.phone)}.`);
+    const tail = lang === "sw" ? "Mtoa huduma ataipitia. Si uchunguzi, na hakuna ziara iliyopangwa bado." : extraOf(lang)?.teleTail || "A provider will review it. This is not a diagnosis, and no visit is booked yet.";
+    return `${here} ${parts.join(" ")} ${tail}`;
   }
   const TELE_FIELDS = [
     { key: "reason", label: "Reason", question: "What is the visit for? Tell me in your own words.", required: true, kind: "text", aliases: ["reason", "visit", "sababu"], sw: { label: "Sababu", question: "Ziara hii ni ya nini? Niambie kwa maneno yako mwenyewe." } },
@@ -287,7 +332,7 @@
     { key: "symptoms", label: "Other symptoms", question: "Any other symptoms? Say them, or say 'skip'.", required: false, kind: "sentences", aliases: ["symptoms", "other", "dalili"], sw: { label: "Dalili nyingine", question: "Kuna dalili nyingine? Zitaje, au sema 'ruka'." } },
     { key: "phone", label: "Phone", question: "What phone number can the provider call? Or say 'skip'.", required: false, kind: "phone", aliases: ["phone", "number", "simu", "namba"], sw: { label: "Simu", question: "Mtoa huduma apige simu kwa namba gani? Au sema 'ruka'." } }
   ];
-  const telehealth = Object.freeze({
+  const telehealth = inEveryLanguage("telehealth", {
     id: "telehealth",
     title: "Telehealth request",
     intro: "I will ask a few short questions for a provider. If this is an emergency, call your local emergency number now. You can say repeat, skip, go back, or stop at any time.",
@@ -327,7 +372,7 @@
     for (const field of PRBRIEF_FIELDS) if (clean(values[field.key])) request[field.key] = clean(values[field.key]);
     return request;
   }
-  const prBrief = Object.freeze({
+  const prBrief = inEveryLanguage("prBrief", {
     id: "pr-brief",
     title: "Your PR and events brief",
     intro: "I will ask you ten short questions, one at a time, for a brief you can give to a PR or event firm. You can say repeat, skip, go back, or stop at any time.",
@@ -373,7 +418,7 @@
     for (const field of BP_FIELDS) if (clean(values[field.key])) request[field.key] = clean(values[field.key]);
     return request;
   }
-  const businessPlan = Object.freeze({
+  const businessPlan = inEveryLanguage("businessPlan", {
     id: "business-plan",
     title: "Your business plan",
     intro: "I will ask you ten short questions, one at a time, for a one-page business plan. You can say repeat, skip, go back, or stop at any time.",
@@ -435,7 +480,7 @@
     { key: "contact", label: "How to reach you", question: "How should a sponsor reach you? Or say 'skip'.", required: false, kind: "text", aliases: ["contact", "reach", "phone", "email"] },
     { key: "timeline", label: "Dates", question: "Which dates matter, such as your season, and when do you need an answer? Or say 'skip'.", required: false, kind: "text", aliases: ["dates", "timeline", "season", "deadline"] }
   ];
-  const sponsorshipProposal = Object.freeze({
+  const sponsorshipProposal = inEveryLanguage("sponsorshipProposal", {
     id: "sponsorship-proposal",
     title: "Your sponsorship proposal",
     intro: "I will ask you ten short questions, one at a time, for a sponsorship proposal. You can say repeat, skip, go back, or stop at any time.",
@@ -462,7 +507,7 @@
     { key: "travel", label: "Trips", question: "Do you have trips or tournaments? Say where, when, and how you will travel and stay. Or say 'skip'.", required: false, kind: "sentences", aliases: ["travel", "trips", "tournaments", "away"] },
     { key: "forms", label: "Forms", question: "Which forms must families sign, such as a waiver or a medical form? Or say 'skip'.", required: false, kind: "sentences", aliases: ["forms", "waiver", "medical", "permission"] }
   ];
-  const teamPacket = Object.freeze({
+  const teamPacket = inEveryLanguage("teamPacket", {
     id: "team-packet",
     title: "Your team packet",
     intro: "I will ask you ten short questions, one at a time, for a team packet you can give to families. You can say repeat, skip, go back, or stop at any time.",
@@ -532,7 +577,7 @@
     money("funding", "Funding", "How will you pay for it, and will you offer small savings incentives? Or say 'skip'.", "sentences", ["funding", "grants", "pay", "incentives"]),
     money("measures", "How you will know", "How will you know it worked? For example, people who make a spending plan, start saving or reduce costly debt. Or say 'skip'.", "sentences", ["measures", "results", "worked", "progress"])
   ];
-  const moneyPlan = Object.freeze({
+  const moneyPlan = inEveryLanguage("moneyPlan", {
     id: "money-plan",
     title: "Your 90-day money plan",
     intro: "I will ask you ten short questions, one at a time, to build a plan for the next 90 days. Please do not tell me account numbers, PINs, passwords or your Social Security number. You can say repeat, skip, go back, or stop at any time.",
@@ -544,7 +589,7 @@
     toRequest: requestOf(MONEYPLAN_FIELDS),
     isMoneyPlanRequest
   });
-  const programKit = Object.freeze({
+  const programKit = inEveryLanguage("programKit", {
     id: "program-kit",
     title: "Your financial education program plan",
     intro: "I will ask you ten short questions, one at a time, for a plan for a community financial education program. Please do not tell me account numbers, PINs or passwords. You can say repeat, skip, go back, or stop at any time.",
@@ -587,7 +632,7 @@
     health("access", "What would help", "What would make the visit work: an interpreter, a ride, childcare, or an accessible room? Or say 'skip'.", "sentences", ["interpreter", "ride", "childcare", "access", "help"]),
     health("questions", "Your questions", "What do you want to ask the doctor? Or say 'skip'.", "sentences", ["questions", "ask"])
   ];
-  const doctorVisit = Object.freeze({
+  const doctorVisit = inEveryLanguage("doctorVisit", {
     id: "doctor-visit",
     title: "Get ready for your appointment",
     intro: "I will ask you nine short questions, one at a time, to get you ready to make an appointment. I cannot book it for you, and I do not give medical advice. If this is an emergency, call your local emergency number now. Please do not tell me ID numbers or passwords. You can say repeat, skip, go back, or stop at any time.",
@@ -643,7 +688,7 @@
     isFrontDeskSetupRequest
   });
 
-  const resume = Object.freeze({
+  const resume = inEveryLanguage("resume", {
     id: "resume",
     title: "Your résumé",
     intro: "I will ask you a few short questions, one at a time. You can say repeat, skip, go back, or stop at any time.",

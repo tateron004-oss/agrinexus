@@ -19,7 +19,23 @@
   "use strict";
 
   const TEXT = {
-    en: {
+    es: {
+      close: "Cerrar", open: "Abrir", pages: "Páginas de donde salió esta respuesta", say: "Puede decir:", clinics: "Clínicas cerca de usted", mobile: "Clínicas móviles cerca de usted", pharmacies: "Farmacias cerca de usted",
+      sourceNote: source => `Información de ${source}. Puede que el horario no esté al día. Esto no es una referencia médica.`,
+      hours: hours => `Horario: ${hours}`
+    }, fr: {
+      close: "Fermer", open: "Ouvrir", pages: "Les pages derrière cette réponse", say: "Vous pouvez dire :", clinics: "Centres de santé près de vous", mobile: "Cliniques mobiles près de vous", pharmacies: "Pharmacies près de vous",
+      sourceNote: source => `Source : ${source}. Les heures d'ouverture ont peut-être changé. Ce n'est pas une orientation médicale.`,
+      hours: hours => `Ouvert : ${hours}`
+    }, pt: {
+      close: "Fechar", open: "Abrir", pages: "Páginas de onde veio esta resposta", say: "Você pode dizer:", clinics: "Clínicas perto de você", mobile: "Clínicas móveis perto de você", pharmacies: "Farmácias perto de você",
+      sourceNote: source => `Informação de ${source}. O horário de atendimento pode estar desatualizado. Isto não é um encaminhamento médico.`,
+      hours: hours => `Horário: ${hours}`
+    }, ar: {
+      close: "إغلاق", open: "افتح", pages: "الصفحات التي جاء منها هذا الجواب", say: "يمكنك أن تقول:", clinics: "عيادات قريبة منك", mobile: "عيادات متنقلة قريبة منك", pharmacies: "صيدليات قريبة منك",
+      sourceNote: source => `المصدر: ${source}. قد تكون أوقات العمل قديمة. هذه ليست إحالة طبية.`,
+      hours: hours => `أوقات العمل: ${hours}`
+    }, en: {
       close: "Close", open: "Open", pages: "Pages behind this answer", say: "You can say:", clinics: "Clinics near you", mobile: "Mobile clinics near you", pharmacies: "Pharmacies near you",
       sourceNote: source => `From ${source}. Opening hours may be out of date. This is not a medical referral.`,
       hours: hours => `Open ${hours}`
@@ -151,7 +167,7 @@
 
   function buildBaseModel(result, options = {}) {
     if (!result || typeof result !== "object") return null;
-    const lang = (["sw", "ha", "am", "yo", "ig"].includes(options.lang) ? options.lang : "en");
+    const lang = (["es", "fr", "pt", "ar", "sw", "ha", "am", "yo", "ig"].includes(options.lang) ? options.lang : "en");
     const command = clean(options.command).toLowerCase();
     // which town the lookup used when it could not tell where the person is: from the data when it has it, else the sentence the spoken answer carries
     const locationNote = clean(result.locationNote) || (/I don.t know exactly where you are[^.]*\./.exec(clean(result.response)) || [""])[0];

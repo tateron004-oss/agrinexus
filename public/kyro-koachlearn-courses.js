@@ -61,7 +61,7 @@
 
   // Words that show which language a sentence is in (folded). Some are shared by two languages and count half for each.
   const CUES = Object.freeze({
-    en: "course courses classes find show me the a an about on for i want need what which are there any do you have please learn looking tell give get some",
+    ar: "دورة دورات الدورة الدورات درس دروس الدروس كورس كورسات ابحث إبحث ابحثلي أرني ارني اعرض أظهر اظهر لي ال عن حول في على من إلى الى مع أنا انا أريد اريد أبغى ابغى أحتاج احتاج ما ماذا أي اي التي الذي هل هناك يوجد توجد عندكم عندك لديكم لديك من فضلك رجاء رجاءً أتعلم اتعلم تعلم التعلم أبحث قل أخبرني اخبرني أعطني اعطني احصل بعض و أو او", en: "course courses classes find show me the a an about on for i want need what which are there any do you have please learn looking tell give get some",
     es: "quiero busco muestrame muestra hay necesito puedes quisiera tienes dame los las el en del una unos cursos curso sobre para que aprender de",
     fr: "cours formation formations je cherche veux voudrais montre montrez moi des sur les quels quelles pour apprendre besoin trouve trouvez avez vous il y a une un du",
     pt: "quero procuro mostre mostra tem preciso voce gostaria encontre os as em ha sao uma um do da cursos curso sobre para que aprender de",
