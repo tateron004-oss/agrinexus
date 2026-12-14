@@ -53,6 +53,7 @@ const APP_SHELL = [
   `/kyro-emergency.js?v=kyro-emergency-3`,
   `/kyro-voice-intake.js?v=kyro-voice-intake-4`,
   `/kyro-form-words.js?v=kyro-form-words-1`,
+  `/kyro-shell-words.js?v=kyro-shell-words-1`,
   `/kyro-intake-forms.js?v=kyro-intake-forms-10`,
   `/kyro-business-asks.js?v=kyro-business-asks-1`,
   `/kyro-capture.js?v=kyro-capture-3`,

@@ -111,3 +111,30 @@ test("the voice is told to use the tools for every feature in every language", (
   assert.ok(server.includes("To use any other part of Kyro"));
   assert.equal(server.split("${paperwork}${features}").length - 1, 2);
 });
+
+test("the English-only pages are translated from their own list, and only from it", () => {
+  const { createMatcher } = require("../../public/page-translate.js");
+  for (const lang of OTHERS) {
+    const words = JSON.parse(fs.readFileSync(path.join(__dirname, `../../public/page-words/${lang}.json`), "utf8"));
+    assert.ok(Object.keys(words).length > 450, `${lang}: ${Object.keys(words).length}`);
+  }
+  const translate = createMatcher({ "Changes saved.": "Cambios guardados.", "Download {0}": "Descargar {0}", "{0}: Income {1}": "{0}: Ingresos {1}", "{0} {1}": "{1} {0}" });
+  assert.equal(translate("  Changes saved. "), "  Cambios guardados. ");
+  assert.equal(translate("Download report.pdf"), "Descargar report.pdf");
+  assert.equal(translate("May: Income 40"), "May: Ingresos 40");
+  assert.equal(translate("Grace Wanjiru"), null, "a name is left alone, and a pattern with no words of its own is never used");
+  for (const page of ["business-services", "communications-setup", "status"]) {
+    assert.ok(fs.readFileSync(path.join(__dirname, `../../public/${page}.html`), "utf8").includes('<script src="/page-translate.js" defer></script>'), page);
+  }
+});
+
+test("the sign-in page and the microphone button have their fixed lines in every language", () => {
+  const words = require("../../public/kyro-shell-words.js");
+  for (const lang of OTHERS) {
+    assert.equal(words.counts[lang], words.ENGLISH.length, lang);
+    for (const english of words.ENGLISH) assert.ok(words[lang][english], `${lang}: ${english}`);
+  }
+  const app = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8");
+  assert.ok(app.includes("globalThis.KyroShellWords?.[lang]?.[output.trim()]"));
+  assert.ok(app.includes('if (typeof translateText === "function") button.textContent = translateText(button.textContent);'));
+});

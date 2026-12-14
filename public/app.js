@@ -14553,7 +14553,7 @@ function translateText(value) {
   const map = contentTranslations[lang];
   if (!value || lang === "en") return value;
   let output = String(value);
-  const exact = map?.[output.trim()];
+  const exact = map?.[output.trim()] || globalThis.KyroShellWords?.[lang]?.[output.trim()];
   if (exact) return output.replace(output.trim(), exact);
   Object.entries(map || {})
     .sort((a, b) => b[0].length - a[0].length)
@@ -14594,7 +14594,7 @@ function captureOriginalText(root = document.body) {
 function applyContentTranslations() {
   const map = contentTranslations[languageCode()];
   const roots = [
-    "#loginView", ".topbar", ".sidebar",
+    ".skip-link", "#loginView", ".topbar", ".sidebar",
     "#dashboard", "#learning", "#workforce", "#health", "#trade",
     "#map", "#agent", "#integrations", "#admin", "#profile", "#workflowModal",
     "#workspaceBar", "#globalAssistantBar", "#accessibilityPanel",
@@ -14636,6 +14636,8 @@ function applyContentTranslations() {
 function refreshLanguageEverywhere() {
   applyPlatformLanguage();
   applyContentTranslations();
+  const mic = document.querySelector("#nexusPermanentMicrophoneBtn");
+  if (mic?.dataset?.nexusPermanentMicrophoneState) setNexusPermanentMicrophoneState(mic.dataset.nexusPermanentMicrophoneState, mic.dataset.kyroMicMessage || undefined);
   const active = currentSectionId?.() || "dashboard";
   if (experienceMode === "user") {
     if (active === "dashboard") {
@@ -58816,6 +58818,8 @@ function setNexusPermanentMicrophoneState(state = "ready", message = "Tap the mi
     else if (state === "unavailable") button.textContent = "Kyro can't hear you. Tap to reconnect";
     else if (state === "requesting") button.textContent = "Connecting…";
     else button.textContent = "Tap to talk to Kyro";
+    if (typeof translateText === "function") button.textContent = translateText(button.textContent);
+    button.dataset.kyroMicMessage = message;
   }
   if (status) {
     status.hidden = false;
