@@ -48904,11 +48904,14 @@ function setVoiceResponse(message, speak = false, options = {}) {
       body: { text: responseMessage, sourceLanguage: "en", targetLanguage: languageCode(), context: "voice-response", captionOnly: true } /* (only the translation back, nothing saved: see the /api/translate route) */
     }).then(result => {
       const stale = token !== voiceTranslationToken || interruptToken !== voiceInterruptToken || Boolean(options.turnToken && !isCurrentNexusVoiceTurn(options.turnToken));
-      // (overtaken or interrupted, but the screen is still waiting on "…": the words are still written there; only the speaking is dropped)
-      if (stale && !(waiting && transcript?.textContent === "…")) return;
       // (the "[AM] ..." stand-in a translation that did not happen gives back is the English with a tag on it: the caption keeps the words as they were)
       const offered = String(result.translationResult?.translatedText || "");
       const translated = offered && !/^\[[A-Z]{2}\]\s/.test(offered) ? offered : responseMessage;
+      // (overtaken or interrupted: whatever still reads "…" is given its words, and nothing else is touched or said)
+      if (stale) {
+        if (waiting) [transcript, summary, globalStatus, $("#userCaptionText")].forEach(line => { if (line && line.textContent === "…") line.textContent = translated; });
+        return;
+      }
       lastVoiceResponse = translated;
       if (transcript) transcript.textContent = translated;
       if (summary) summary.textContent = translated;
@@ -48920,9 +48923,10 @@ function setVoiceResponse(message, speak = false, options = {}) {
         assistantSpeaking: nexusOsVoiceRuntimeState.assistantSpeaking === true
       });
       announce(translated);
-      if (!stale && interruptToken === voiceInterruptToken && !duplicateSpeech && (speak || (voiceFirstMode && allowVoiceFirst))) scheduleNexusSpeech(translated, options);
+      if (interruptToken === voiceInterruptToken && !duplicateSpeech && (speak || (voiceFirstMode && allowVoiceFirst))) scheduleNexusSpeech(translated, options);
     }).catch(() => {
-      if (waiting && (token === voiceTranslationToken || transcript?.textContent === "…")) { if (transcript) transcript.textContent = responseMessage; if (summary) summary.textContent = responseMessage; if (globalStatus) globalStatus.textContent = responseMessage; updateUserCaptionPanel(responseMessage); announce(responseMessage); }
+      if (waiting && token === voiceTranslationToken) { if (transcript) transcript.textContent = responseMessage; if (summary) summary.textContent = responseMessage; if (globalStatus) globalStatus.textContent = responseMessage; updateUserCaptionPanel(responseMessage); announce(responseMessage); }
+      else if (waiting) [transcript, summary, globalStatus, $("#userCaptionText")].forEach(line => { if (line && line.textContent === "…") line.textContent = responseMessage; });
       if (interruptToken === voiceInterruptToken && !duplicateSpeech && (!options.turnToken || isCurrentNexusVoiceTurn(options.turnToken)) && (speak || (voiceFirstMode && allowVoiceFirst))) scheduleNexusSpeech(responseMessage, options);
     });
     return;
@@ -57275,7 +57279,7 @@ function kyroOwnOpenCard(said) {
   if (exact) return exact;
   // Swahili only: a long name heard a little wrong still opens it ("Fungua kojifonsa" for "kujifunza": live voice check, 14 December 2026). Seven letters or more, the same first letter, only a few letters out
   // (elsewhere ordinary words are too near: "las canciones" is three letters from "lecciones").
-  if (language !== "sw") return "";
+  if (language !== "sw" || /\b(?:kujifungua|kujitunza|matunzo)\b/.test(rest)) return "";
   const heard = rest.replace(/ /g, "");
   const distance = (a, b) => {
     let row = Array.from({ length: b.length + 1 }, (_, j) => j);

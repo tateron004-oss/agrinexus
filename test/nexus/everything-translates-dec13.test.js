@@ -293,6 +293,23 @@ test("what a second review found: two-word names, near-miss words, statements an
 
 test("a caption waiting for its translation is not left as dots, and the résumé button keeps the language", () => {
   const app = appText();
-  assert.ok(app.includes('if (stale && !(waiting && transcript?.textContent === "…")) return;'));
+  assert.ok(app.includes('if (line && line.textContent === "…") line.textContent = translated;'));
   assert.ok(app.includes('options.source === "tap"'));
+});
+
+test("only an order starts the business plan, in the ways people order one", () => {
+  const forms = require("../../public/kyro-intake-forms.js");
+  for (const said of ["Hazme un plan de negocios", "Dame un plan de negocios", "Me gustaría tener un plan de negocios", "J'aimerais un plan d'affaires", "Il me faut un plan d'affaires", "Donne-moi un plan d'affaires", "Gostaria de um plano de negócios",
+    "Monte um plano de negócios para mim", "Elabore um plano de negócios", "Niandalie mpango wa biashara", "Ningependa mpango wa biashara", "ممكن تكتب لي خطة عمل", "بدي خطة عمل", "Meere m atụmatụ azụmahịa",
+    "Tsarin kasuwanci nake so", "Ètò ìṣòwò ni mo fẹ́", "Atụmatụ azụmahịa ka m chọrọ", "Haz un plan de negocios para mi salón, que es pequeño", "Faça um plano de negócios para o que eu vendo",
+    "Fais-moi un plan d'affaires que je ne peux pas faire seul", "أريد أن أكتب خطة عمل اليوم"]) assert.equal(forms.isBusinessPlanRequest(said), true, said);
+  for (const said of ["Antes de preparar un plan de negocios hay que estudiar el mercado", "Ya preparé mi plan de negocios", "¿Sirve hacer un plan de negocios?", "Il faut préparer un plan d'affaires", "J'ai déjà fait mon plan d'affaires",
+    "Vale a pena fazer um plano de negócios?", "Nimeshaandika mpango wa biashara", "Kabla ya kuandika mpango wa biashara, chunguza soko", "Ṣé ètò ìṣòwò ṣe pàtàkì?"]) assert.equal(forms.isBusinessPlanRequest(said), false, said);
+});
+
+test("Swahili care and childbirth words do not open Learning", () => {
+  const source = piece(appText(), "function kyroOwnOpenCard(said) {", "function kyroExplicitOpenCard(text) {");
+  const open = new Function("languageCode", `${source}; return kyroOwnOpenCard;`)(() => "sw");
+  for (const said of ["Onyesha sehemu ya kujifungua", "Onyesha kujitunza", "Onyesha matunzo"]) assert.equal(open(said), "", said);
+  assert.equal(open("Fungua kojifonsa"), "learning");
 });
