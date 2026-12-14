@@ -297,7 +297,8 @@ test("the intake panel's own words follow the language too", () => {
   assert.equal(sandbox.t("question", "sw", { n: 2, total: 8 }), "Swali 2 kati ya 8");
   assert.equal(sandbox.t("question", "en", { n: 2, total: 8 }), "Question 2 of 8");
   assert.equal(sandbox.t("repeat", "sw"), "Rudia");
-  assert.equal(sandbox.t("review", "fr"), "Review your answers", "a language with no words falls back to English");
+  assert.equal(sandbox.t("review", "fr"), "Vérifiez vos réponses");
+  assert.equal(sandbox.t("review", "de"), "Review your answers", "a language with no words falls back to English");
 });
 
 // 4 November 2026 (owner's test report, everyday-13): "it wouldn't stop asking questions when I said stop, I had to click the exit button". A first "stop" pauses; a second way of saying so ends it by voice.
