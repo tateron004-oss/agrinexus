@@ -20976,7 +20976,7 @@ function openAiRealtimeLanguageInstruction(language = "en") {
   if (code === "en") return "The person chose English. If they speak another language, reply in the language they speak.";
   // (13 Dec 2026: business paperwork must work in every language: the tools make and save the file, and their rules read English)
   const paperwork = ` For a proposal, procedure, budget, invoice, quote, receipt, price list, late payment letter, reply to a customer, a spreadsheet of their sales or customers, a language on their business phone, setting up their front desk, or looking at a photo or letter with the camera: always call a tool, with command in plain English naming the language for any document (for example "Write an invoice for Grace for 50 dollars in ${name}", "Add ${name} to my business phone", "Set up my front desk"). Never make the document up in speech.`;
-  const base = `The person chose ${name}. Always speak and reply in ${name}, from your first word, even when a tool result or a screen text is in English (say it in ${name}). Every sentence you say must be wholly in ${name}: never mix English words or phrases into it, not even "okay", "so", "sorry" or a filler. The plain English you write in a tool's command is never said aloud. Use ${name} words for things like voice, screen, file or app. If the words you heard make no sense, do not guess what was meant: say in one short sentence that you did not catch it and ask the person to say it again. Keep names such as Kyro, Koach Learn and place names as they are. If the person speaks another language, reply in the language they speak. Never say ${name} is not supported: always do your best in ${name}.`;
+  const base = `The person chose ${name}. Always speak and reply in ${name}, from your first word, even when a tool result or a screen text is in English (say it in ${name}). Every sentence you say must be wholly in ${name}: never mix English words or phrases into it, not even "okay", "so", "sorry" or a filler. The plain English you write in a tool's command is never said aloud. Use ${name} words for things like voice, screen, file or app. If the words you heard make no sense, do not guess what was meant: say in one short sentence that you did not catch it and ask the person to say it again. Keep names such as Kyro, Koach Learn and place names as they are. If the person speaks another language, reply in the language they speak. If they ask to change to another language, never say that you will not or cannot: the app changes it, so agree in a few ${name} words. Never say ${name} is not supported: always do your best in ${name}.`;
   // Found on the live voice run, 25 Nov 2026: "Ina so in koyi game da noma" (Hausa: I want to learn about farming) went to the tools word for word, they read English, and "noma" came back
   // as a disease and a restaurant; the Hausa answer was about those. Kyro's tools understand English and the six first languages, not these four.
   // (13 Dec 2026: every feature of Kyro, not only paperwork: the page and the tools recognise a feature from English words)
@@ -21069,7 +21069,8 @@ function nexusRealtimeCallableToolSchemas() {
 const OPENAI_TRANSCRIPTION_LANGUAGES = new Set(["en", "es", "fr", "sw", "ar", "pt"]);
 function openAiRealtimeTranscriptionLanguage(language = "en") {
   const code = String(language || "en").trim().toLowerCase().split(/[-_]/)[0];
-  return OPENAI_TRANSCRIPTION_LANGUAGES.has(code) ? code : undefined;
+  // (Swahili, Arabic and Portuguese are found from the speech too: told the language, the English switch commands were heard wrong: Swahili 1 of 3, 14 Dec 2026)
+  return OPENAI_TRANSCRIPTION_LANGUAGES.has(code) && !["sw", "ar", "pt"].includes(code) ? code : undefined;
 }
 
 // Hausa, Amharic, Yoruba and Igbo: the speech-to-text takes no language for them (above), and with the small model and the English hint it wrote Amharic as Arabic or
@@ -21090,6 +21091,8 @@ const OPENAI_NATIVE_TRANSCRIPTION_HINTS = {
 };
 // Each language's own command words, in a sentence, added to the speech-to-text hint (computer voice, 14 Dec 2026, four takes each: "Fungua kujifunza" heard right 1 -> 4, "Ghairi" 0 -> 3,
 // French "Annuler" 0 -> 4, Arabic "إلغاء" 0 -> 4, Hausa "Soke" 1 -> 4, Yoruba "Fagilé" 1 -> 4, Igbo "Kagbuo" 1 -> 4). The hint can come back as words when there is only noise: the page drops that (kyroIsHintEcho).
+// EVERY hint names the English switch commands: without them the command words alone made "Switch to English" come back as the hint itself in Swahili, Spanish, French, Portuguese and
+// Arabic, and the person could not leave the language by voice (live, 14 Dec 2026). The four have them in OPENAI_NATIVE_TRANSCRIPTION_HINTS above.
 const OPENAI_COMMAND_HINTS = {
   sw: " Ninazungumza Kiswahili. Naweza kusema: fungua kujifunza, ghairi, nisaidie, nitafutie kozi.",
   ar: " أتحدث العربية. يمكنني أن أقول: إلغاء، افتح قسم التعلم، ساعدني، ابحث لي عن دورة.",
@@ -21132,7 +21135,8 @@ function openAiRealtimeTranscriptionModel(language = "en", env = process.env) {
 }
 function openAiRealtimeTranscriptionHint(language = "en") {
   const code = openAiRealtimeTranscriptionCode(language);
-  return `${OPENAI_NATIVE_TRANSCRIPTION_HINTS[code] || OPENAI_REALTIME_TRANSCRIPTION_HINT}${OPENAI_COMMAND_HINTS[code] || ""}`;
+  const switches = !OPENAI_NATIVE_TRANSCRIPTION_HINTS[code] && OPENAI_COMMAND_HINTS[code] ? " English: Switch to English, Hausa, Amharic, Yoruba, Igbo, Kiswahili, French, Arabic, Spanish or Portuguese. Close the screen." : "";
+  return `${OPENAI_NATIVE_TRANSCRIPTION_HINTS[code] || OPENAI_REALTIME_TRANSCRIPTION_HINT}${OPENAI_COMMAND_HINTS[code] || ""}${switches}`;
 }
 
 function openAiRealtimeSessionConfig(user, language = "en", env = process.env) {

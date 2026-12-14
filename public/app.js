@@ -13546,7 +13546,26 @@ function nexusAdaptiveUnderstandingSummary() {
   return `Adaptive understanding is active. Nexus heard: ${stored.original || "nothing yet"}. It normalized that to: ${stored.rewrittenCommand || stored.normalized || "no command yet"}. Intent: ${stored.intent}. Confidence: ${Math.round((stored.confidence || 0) * 100)} percent. Next best question: ${stored.nextQuestion || "What do you need next?"} ${stored.needsHumanCheck ? "For unclear or risky speech, Nexus will confirm before acting." : "Nexus can route this without extra friction."}`;
 }
 
+// A change of language asked for in the person's own language: "Cambia al inglés", "Passe à l'anglais", "Mude para o Hausa", "Badilisha kwenda Kiingereza", "بدل إلى الهوسا". The speech-to-text
+// sometimes writes even the English "Switch to English" that way, and none of these changed the language (computer voice, 14 Dec 2026). A whole sentence only, so "¿Cómo cambia el clima en Egipto?" is not one.
+const KYRO_OWN_SWITCH = new RegExp("^(?:(?:por favor|s il vous plait|s il te plait|tafadhali|من فضلك) )?"
+  + "(?:cambia|cambie|cambiar|cambiame|pasa|pasar|habla|hable|passe|passez|passer|change|changez|changer|parle|parlez|mude|muda|mudar|troque|troca|trocar|fale|fala|falar|badilisha|badili|badilishe|ongea|zungumza|بدل|غير|تحدث|تكلم|حول|سويتش تو)"
+  + "(?: (?:el|al|a|la|le|l|o|para|en|em|idioma|lingua|langue|language|lugha|kwenda|kwa|hadi|الى|اللغة|ل))*"
+  + " (ingles|anglais|kiingereza|الانجليزية|الانجليزيه|انجليزي|انجليزية|انجليش|frances|francais|kifaransa|الفرنسية|فرنسي|suajili|swahili|suahili|suaili|kiswahili|السواحيلية|السواحلية|سواحيلي"
+  + "|arabe|kiarabu|العربية|عربي|espanol|espagnol|espanhol|castellano|kihispania|الاسبانية|اسباني|portugues|portugais|kireno|البرتغالية|برتغالي|hausa|haoussa|haussa|hauca|kihausa|الهوسا|هوسا"
+  + "|amarico|amharico|amharique|amharic|kiamhari|الامهرية|امهرية|yoruba|ioruba|kiyoruba|اليوروبا|يوروبا|igbo|ibo|kiigbo|الايغبو|ايغبو)"
+  + "(?: (?:por favor|s il vous plait|s il te plait|tafadhali|من فضلك))?$");
+const KYRO_OWN_SWITCH_CODES = [["en", /ingles|anglais|kiingereza|نجليز|نجليش/], ["fr", /frances|francais|kifaransa|فرنس/], ["sw", /suajili|swahili|suahili|suaili|سواح/], ["es", /espanol|espagnol|espanhol|castellano|kihispania|اسبان/],
+  ["pt", /portugu|portugais|kireno|برتغال/], ["ar", /arabe|kiarabu|عرب/], ["ha", /hau|haoussa|هوسا/], ["am", /amari|amhari|kiamhari|مهر/], ["yo", /yoruba|ioruba|يوروبا/], ["ig", /igbo|ibo|يغبو/]];
+function kyroOwnLanguageSwitch(command) {
+  const said = String(command || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const name = KYRO_OWN_SWITCH.exec(said)?.[1];
+  return name ? KYRO_OWN_SWITCH_CODES.find(([, pattern]) => pattern.test(name))?.[0] || "" : "";
+}
+
 function languageFromVoiceCommand(command) {
+  const own = typeof kyroOwnLanguageSwitch === "function" ? kyroOwnLanguageSwitch(command) : "";
+  if (own) return own;
   const lower = String(command || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   if (/[\u0627-\u064a]/.test(command)) {
     if (/\u0627\u0646\u062c\u0644\u064a\u0632\u064a|\u0627\u0646\u0643\u0644\u064a\u0632\u064a|\u0627\u0644\u0627\u0646\u062c\u0644\u064a\u0632\u064a\u0629/.test(command)) return "en";
@@ -13707,6 +13726,7 @@ function userLanguageQuickSwitchHtml() {
 }
 
 function isUniversalLanguageCommand(command) {
+  if (typeof kyroOwnLanguageSwitch === "function" && kyroOwnLanguageSwitch(command)) return true;
   // ("sign language", "body language" and the like are about something else, and a country or nationality named in a sentence is not a language asked for unless a verb of changing or speaking is there:
   //  "Where can I find sign language materials for my classroom in Nigeria?" changed the language to English; live voice run, 8 Dec 2026)
   const lowerAll = String(command || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
