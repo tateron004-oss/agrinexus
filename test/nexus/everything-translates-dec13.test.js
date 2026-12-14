@@ -197,7 +197,7 @@ test("the helpline to talk to a person is given in the person's language, with t
 // Live voice run, 13 December 2026: asked in Swahili for a business plan, the model passed "Create my business plan" to the page, and the questions came up in English.
 test("an interview started from the voice model's English wording, or from a button, keeps the person's language", () => {
   const app = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8");
-  assert.ok(app.includes('keepLanguage: options.source === "voice-tool" || options.source === "tool-call" || options.source === "app-screen" ||'));
+  assert.ok(app.includes('keepLanguage: options.source === "voice-tool" || options.source === "tool-call" || options.source === "app-screen" || options.source === "tap" ||'));
   const intake = require("../../public/kyro-voice-intake.js");
   const forms = require("../../public/kyro-intake-forms.js");
   for (const lang of OTHERS) {
@@ -258,4 +258,58 @@ test("an open lesson leaves a request of its own alone, and a lesson's subject i
   const { tutorRequest } = require("../../nexus/tutor/tutor.js");
   assert.equal(tutorRequest("Nataka kujifunza kilimo. Unaweza kunisaidiaje?").subject, "kilimo");
   assert.equal(tutorRequest("Teach me U.S. history").subject, "U.S. history");
+});
+
+test("a long section name heard a little wrong still opens it, and other requests are left alone", () => {
+  const source = piece(appText(), "function kyroOwnOpenCard(said) {", "function kyroExplicitOpenCard(text) {");
+  const open = (lang, said) => new Function("languageCode", `${source}; return kyroOwnOpenCard;`)(() => lang)(said);
+  for (const said of ["Fungua, kojifonsa.", "Fungua koji funza."]) assert.equal(open("sw", said), "learning", said);
+  for (const [lang, said] of [["sw", "Fungua mafuta"], ["sw", "Fungua kufunga"], ["sw", "Fungua redio"], ["es", "Abre la carta"], ["es", "Abre el documento"], ["fr", "Ouvre la fenêtre"], ["pt", "Abra o arquivo"]]) assert.equal(open(lang, said), "", `${lang}: ${said}`);
+});
+
+test("the voice asks again when it did not catch the words", () => {
+  const server = fs.readFileSync(path.join(__dirname, "../../server.js"), "utf8");
+  assert.ok(server.includes("do not guess what was meant"));
+});
+
+test("asking for a loan, or to open or send a plan already made, does not start the questions", () => {
+  const forms = require("../../public/kyro-intake-forms.js");
+  for (const said of ["Nina mpango wa biashara, nisaidie kupata mkopo", "Fungua mpango wa biashara niliotengeneza", "Necesito un préstamo para mi plan de negocios", "Abre mi plan de negocios que hice ayer", "Quero enviar meu plano de negócios",
+    "Je veux envoyer mon plan d'affaires", "أريد قرض لخطة العمل", "Ina so a ba ni rance don tsarin kasuwanci", "Mo fẹ́ ka ètò ìṣòwò mi"]) assert.equal(forms.isBusinessPlanRequest(said), false, said);
+  for (const said of ["Ayúdame a escribir un plan de negocios para pedir un préstamo", "Nisaidie kuandika mpango wa biashara ili nipate mkopo", "ساعدني في كتابة خطة العمل", "Nataka mpango wa biashara"]) assert.equal(forms.isBusinessPlanRequest(said), true, said);
+});
+
+test("what a second review found: two-word names, near-miss words, statements and refusals, plans for a purpose", () => {
+  const source = piece(appText(), "function kyroOwnOpenCard(said) {", "function kyroExplicitOpenCard(text) {");
+  const open = (lang, said) => new Function("languageCode", `${source}; return kyroOwnOpenCard;`)(() => lang)(said);
+  for (const [lang, said, card] of [["yo", "ṣí iṣẹ́", "workforce"], ["yo", "ṣí iṣẹ́ àgbẹ̀", "agriculture"], ["ig", "mepee ọrụ", "workforce"], ["ig", "mepee ọrụ ugbo", "agriculture"], ["sw", "Fungua kojifonsa", "learning"]]) assert.equal(open(lang, said), card, `${lang}: ${said}`);
+  for (const [lang, said] of [["es", "muestra las canciones"], ["es", "abre las opciones"], ["es", "abre el recado"], ["pt", "abre o recado"], ["es", "muestra las elecciones"], ["ig", "gosi m ihe"]]) assert.equal(open(lang, said), "", `${lang}: ${said}`);
+  const forms = require("../../public/kyro-intake-forms.js");
+  for (const said of ["Un plan de negocios ayuda a organizar las ideas", "Le plan d'affaires aide à obtenir des clients", "O plano de negócios ajuda a organizar a empresa", "Mpango wa biashara unasaidia kupanga kazi",
+    "El plan de negocios se hace antes de empezar", "No quiero un plan de negocios", "¿Puedes explicarme cómo hacer un plan de negocios?", "أريد خطة عمل لهذا الأسبوع"]) assert.equal(forms.isBusinessPlanRequest(said), false, said);
+  for (const said of ["Quiero hacer un plan de negocios para abrir una panadería", "Je veux faire un plan d'affaires pour ouvrir un salon", "Quero fazer um plano de negócios para abrir uma padaria", "Nataka kuandika mpango wa biashara ili kufungua duka",
+    "Ina so in rubuta tsarin kasuwanci don bude shago", "ሱቅ ለመክፈት የንግድ እቅድ እፈልጋለሁ", "Achọrọ m ide atụmatụ azụmahịa iji mepee ụlọ ahịa", "Haz un plan de negocios para abril"]) assert.equal(forms.isBusinessPlanRequest(said), true, said);
+});
+
+test("a caption waiting for its translation is not left as dots, and the résumé button keeps the language", () => {
+  const app = appText();
+  assert.ok(app.includes('if (line && line.textContent === "…") line.textContent = translated;'));
+  assert.ok(app.includes('options.source === "tap"'));
+});
+
+test("only an order starts the business plan, in the ways people order one", () => {
+  const forms = require("../../public/kyro-intake-forms.js");
+  for (const said of ["Hazme un plan de negocios", "Dame un plan de negocios", "Me gustaría tener un plan de negocios", "J'aimerais un plan d'affaires", "Il me faut un plan d'affaires", "Donne-moi un plan d'affaires", "Gostaria de um plano de negócios",
+    "Monte um plano de negócios para mim", "Elabore um plano de negócios", "Niandalie mpango wa biashara", "Ningependa mpango wa biashara", "ممكن تكتب لي خطة عمل", "بدي خطة عمل", "Meere m atụmatụ azụmahịa",
+    "Tsarin kasuwanci nake so", "Ètò ìṣòwò ni mo fẹ́", "Atụmatụ azụmahịa ka m chọrọ", "Haz un plan de negocios para mi salón, que es pequeño", "Faça um plano de negócios para o que eu vendo",
+    "Fais-moi un plan d'affaires que je ne peux pas faire seul", "أريد أن أكتب خطة عمل اليوم"]) assert.equal(forms.isBusinessPlanRequest(said), true, said);
+  for (const said of ["Antes de preparar un plan de negocios hay que estudiar el mercado", "Ya preparé mi plan de negocios", "¿Sirve hacer un plan de negocios?", "Il faut préparer un plan d'affaires", "J'ai déjà fait mon plan d'affaires",
+    "Vale a pena fazer um plano de negócios?", "Nimeshaandika mpango wa biashara", "Kabla ya kuandika mpango wa biashara, chunguza soko", "Ṣé ètò ìṣòwò ṣe pàtàkì?"]) assert.equal(forms.isBusinessPlanRequest(said), false, said);
+});
+
+test("Swahili care and childbirth words do not open Learning", () => {
+  const source = piece(appText(), "function kyroOwnOpenCard(said) {", "function kyroExplicitOpenCard(text) {");
+  const open = new Function("languageCode", `${source}; return kyroOwnOpenCard;`)(() => "sw");
+  for (const said of ["Onyesha sehemu ya kujifungua", "Onyesha kujitunza", "Onyesha matunzo"]) assert.equal(open(said), "", said);
+  assert.equal(open("Fungua kojifonsa"), "learning");
 });
