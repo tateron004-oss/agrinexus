@@ -138,3 +138,55 @@ test("the sign-in page and the microphone button have their fixed lines in every
   assert.ok(app.includes("globalThis.KyroShellWords?.[lang]?.[output.trim()]"));
   assert.ok(app.includes('if (typeof translateText === "function") button.textContent = translateText(button.textContent);'));
 });
+
+test("the wording of the app's own panels is there for every language and fetched when one is chosen", () => {
+  for (const lang of OTHERS) {
+    const words = JSON.parse(fs.readFileSync(path.join(__dirname, `../../public/page-words/app-${lang}.json`), "utf8"));
+    assert.ok(Object.keys(words).length > 750, `${lang}: ${Object.keys(words).length}`);
+  }
+  const app = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8");
+  assert.ok(app.includes("globalThis.fetch(`/page-words/app-${lang}.json`)"));
+  assert.ok(app.includes('if (typeof kyroLoadAppWords === "function") kyroLoadAppWords(languageCode());'));
+});
+
+test("yes, no and read are understood in the person's language, as the screen asks", () => {
+  const app = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8").replace(/\r\n/g, "\n");
+  const source = app.slice(app.indexOf("function kyroOwnReply(said) {"), app.indexOf("function isNexusCommandConfirmation(lower) {"));
+  const reply = (lang, said) => new Function("languageCode", `${source}; return kyroOwnReply;`)(() => lang)(said);
+  assert.equal(reply("ha", "Eh."), "yes");
+  assert.equal(reply("am", "አይ።"), "no");
+  assert.equal(reply("yo", "Bẹ́ẹ̀ni"), "yes");
+  assert.equal(reply("ig", "gụọ"), "read");
+  assert.equal(reply("ar", "اقرأ"), "read");
+  assert.equal(reply("en", "eh"), "", "an English speaker saying eh confirms nothing");
+  assert.ok(app.includes('|| kyroReply === "yes") {') && app.includes('|| kyroReply === "no") {'));
+});
+
+test("the service cards and short spoken lines are there in every language", () => {
+  const app = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8").replace(/\r\n/g, "\n");
+  const words = require("../../public/kyro-card-words.js");
+  const screens = app.slice(app.indexOf("const KYRO_APP_SCREENS"), app.indexOf("const KYRO_APP_SW"));
+  const titles = [...screens.matchAll(/(?:title|intro|label|button): "([^"]+)"/g)].map(m => m[1]);
+  assert.ok(titles.length > 40);
+  for (const lang of OTHERS.filter(code => code !== "sw")) {
+    assert.ok(Object.keys(words[lang]).length > 200, `${lang}: ${Object.keys(words[lang]).length}`);
+    const missing = titles.filter(t => !words[lang][t] && !["Kyro", "Spotify", "YouTube"].includes(t));
+    assert.ok(missing.length <= 6, `${lang} missing: ${missing.join(" | ")}`);
+  }
+  assert.ok(app.includes("globalThis.KyroCardWords?.translate?.(languageCode(), text) || text"));
+  assert.equal(words.translate("ha", "Opening the grants page."), words.ha["Opening the grants page."]);
+  assert.ok(words.translate("fr", "That file has only 3 parts.").includes("3"), "a line with a number in it");
+  assert.equal(words.translate("fr", "Grace Wanjiru"), null, "a name is left alone");
+  assert.equal(words.translate("en", "Send"), null);
+});
+
+test("the helpline to talk to a person is given in the person's language, with the same numbers", () => {
+  const lines = require("../../public/kyro-crisis-lines.js");
+  for (const [country, number] of [["Kenya", "+254 722 178 177"], ["Kenya", "1199"], ["Nigeria", "0800 078 7746"], ["United States", "988"]]) {
+    for (const lang of OTHERS) {
+      const line = lines.linesFor(country, lang);
+      assert.ok(line.includes(number), `${lang} ${country}: ${line}`);
+      assert.notEqual(line, lines.linesFor(country, "en"), `${lang} ${country} is still English`);
+    }
+  }
+});

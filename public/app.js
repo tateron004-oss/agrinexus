@@ -14591,13 +14591,30 @@ function captureOriginalText(root = document.body) {
   });
 }
 
+// The wording of the app's own panels is fetched when a language is chosen (/page-words/app-<language>.json); the tables above still come first.
+function kyroLoadAppWords(lang) {
+  const words = globalThis.KyroShellWords?.[lang];
+  const asked = kyroLoadAppWords.asked || (kyroLoadAppWords.asked = new Set());
+  if (!words || asked.has(lang) || typeof globalThis.fetch !== "function") return;
+  asked.add(lang);
+  globalThis.fetch(`/page-words/app-${lang}.json`)
+    .then(response => (response.ok ? response.json() : null))
+    .then(extra => {
+      if (!extra) return asked.delete(lang);
+      Object.assign(words, { ...extra, ...words });
+      if (languageCode() === lang) refreshLanguageEverywhere();
+    })
+    .catch(() => asked.delete(lang)); // (asked again next time)
+}
+
 function applyContentTranslations() {
+  if (typeof kyroLoadAppWords === "function") kyroLoadAppWords(languageCode());
   const map = contentTranslations[languageCode()];
   const roots = [
     ".skip-link", "#loginView", ".topbar", ".sidebar",
     "#dashboard", "#learning", "#workforce", "#health", "#trade",
     "#map", "#agent", "#integrations", "#admin", "#profile", "#workflowModal",
-    "#workspaceBar", "#globalAssistantBar", "#accessibilityPanel",
+    "#workspaceBar", "#globalAssistantBar", "#accessibilityPanel", "#userMobileDock", "#userBackHomeBtn", "#userVoiceDock", "#nexusOnboardingModal", "#jarvisDock",
     "#userWorkspace", "#userLanguagePanel", "#userCaptionPanel", ".user-simple-module"
   ];
   roots.forEach(selector => {
@@ -48782,6 +48799,9 @@ function setVoiceResponse(message, speak = false, options = {}) {
   kyroNoteActivity();
   if (kyroVoiceCapture) kyroVoiceCapture.push(String(message ?? "")); // (a tool call answered by the governed route hands these words to the model: kyroAnswerLikeTyped)
   if (options.turnToken && !isCurrentNexusVoiceTurn(options.turnToken)) return;
+  // A line the page wrote itself in English is shown and spoken from its own translation, with no call to the translator.
+  const kyroOwnWords = typeof kyroCardLine === "function" ? kyroCardLine(message) : message;
+  if (kyroOwnWords !== message) { message = kyroOwnWords; options = { ...options, alreadyTranslated: true }; }
   const realtimeOwnsAudibleResponse = Boolean(
     typeof realtimeVoiceActive === "function"
     && realtimeVoiceActive()
@@ -55790,8 +55810,9 @@ const KYRO_FIELD_STYLE = "width:100%;box-sizing:border-box;padding:12px 14px;bor
 const KYRO_BUTTON_STYLE = "padding:12px 22px;border:0;border-radius:12px;background:#06a77d;color:#fff;font:inherit;font-size:1.05rem;font-weight:600;cursor:pointer;white-space:nowrap;flex:none";
 function kyroMake(tag, attrs, text) {
   const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(attrs || {})) node.setAttribute(key, value);
-  if (text) node.textContent = text;
+  const mine = value => (typeof kyroCardLine === "function" ? kyroCardLine(value) : value);
+  for (const [key, value] of Object.entries(attrs || {})) node.setAttribute(key, key === "aria-label" || key === "placeholder" ? mine(value) : value);
+  if (text) node.textContent = mine(text);
   return node;
 }
 function kyroTwelveHour(time) {
@@ -56085,7 +56106,11 @@ const KYRO_APP_SW = Object.freeze({
 });
 function kyroT(text) {
   try { if (languageCode() === "sw") return KYRO_APP_SW[text] || text; } catch { /* English */ }
-  return text;
+  return typeof kyroCardLine === "function" ? kyroCardLine(text) : text;
+}
+// The service cards and short lines in the other eight languages (public/kyro-card-words.js); anything it does not hold is left as it is.
+function kyroCardLine(text) {
+  try { return globalThis.KyroCardWords?.translate?.(languageCode(), text) || text; } catch { return text; }
 }
 // The offline notes: what is kept on this phone while there is no signal, and a button to send it now. (Found by the Standard User test: "open the offline queue" asked for a confirmation to read a server count that
 // no account can use. What a person has is the notes kept on the phone, so that is what opens.)
@@ -59334,6 +59359,21 @@ function nexusHasOpenWorkflowPrompt() {
   return Boolean((pendingWorkflow && inline) || (modal && !modal.classList.contains("hidden")));
 }
 
+// "Yes", "no" and "read it" in the person's own language: the screen tells them to say these, so they must be understood.
+function kyroOwnReply(said) {
+  const language = typeof languageCode === "function" ? languageCode() : "en";
+  const plain = text => String(text || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/’/g, "'").replace(/[.!?\u061f\u1362]+$/, "");
+  const words = {
+    ha: { yes: ["eh", "ee", "tabbatar"], no: ["a'a", "aa", "soke"], read: ["karanta"] },
+    am: { yes: ["አዎ", "አዎን", "እሺ", "አረጋግጥ"], no: ["አይ", "አይደለም", "ሰርዝ", "የለም"], read: ["አንብብ"] },
+    yo: { yes: ["bẹ́ẹ̀ni", "hẹn", "jẹ́rìí"], no: ["rárá", "bẹ́ẹ̀kọ́", "fagilé"], read: ["kà á"] },
+    ig: { yes: ["ee", "eye", "kwado"], no: ["mba", "kagbuo"], read: ["gụọ"] },
+    es: { read: ["leer", "lee"] }, fr: { read: ["lire", "lis"] }, pt: { read: ["ler", "leia"] }, sw: { read: ["soma"] }, ar: { read: ["اقرأ", "اقرا"] }
+  }[language] || {};
+  const value = plain(said);
+  return ["yes", "no", "read"].find(kind => (words[kind] || []).some(word => plain(word) === value)) || "";
+}
+
 function isNexusCommandConfirmation(lower) {
   const value = String(lower || "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   return /^(yes|yes nexus|yes please|confirm|confirmed|approve|approved|do it|do this|do this now|go ahead|run it|start it|execute|execute it|that is right|correct)$/i.test(value)
@@ -59342,7 +59382,8 @@ function isNexusCommandConfirmation(lower) {
     || /^(oui|oui nexus|confirmer|confirme|vas y|d accord|daccord)$/i.test(value)
     || /^(ndiyo|ndio|sawa|thibitisha|endelea|fanya|fanya sasa)$/i.test(value)
     || /^(?:\u0646\u0639\u0645|\u0627\u0643\u062f|\u062a\u0627\u0643\u064a\u062f|\u0648\u0627\u0641\u0642|\u0627\u0641\u0639\u0644|\u0627\u0646\u0641\u0630)$/i.test(value)
-    || /\b(yes do it|yes go ahead|confirm that|run that|execute that|start that|please do it|si hazlo|oui vas y|ndiyo fanya)\b/i.test(value);
+    || /\b(yes do it|yes go ahead|confirm that|run that|execute that|start that|please do it|si hazlo|oui vas y|ndiyo fanya)\b/i.test(value)
+    || (typeof kyroOwnReply === "function" && kyroOwnReply(lower) === "yes");
 }
 
 function isNexusCommandRejection(lower) {
@@ -59353,7 +59394,8 @@ function isNexusCommandRejection(lower) {
     || /^(non|annuler|annule|arrete|pas ca|autre option)$/i.test(value)
     || /^(hapana|simama|ghairi|si hivyo|chagua nyingine)$/i.test(value)
     || /^(?:\u0644\u0627|\u0627\u0644\u063a\u0627\u0621|\u0627\u0644\u063a|\u062a\u0648\u0642\u0641|\u0644\u064a\u0633 \u0647\u0630\u0627)$/i.test(value)
-    || /\b(cancel that|wrong command|not what i said|do not do that|don't do that|forget it|choose another|otra opcion|pas ca|si hivyo)\b/i.test(value);
+    || /\b(cancel that|wrong command|not what i said|do not do that|don't do that|forget it|choose another|otra opcion|pas ca|si hivyo)\b/i.test(value)
+    || (typeof kyroOwnReply === "function" && kyroOwnReply(lower) === "no");
 }
 
 function visibleWorkflowAnswerOpen() {
@@ -66386,6 +66428,8 @@ async function handleVoiceCommandCore(rawCommand, options = {}) {
     return openWorkflowByVoice("learning", "start", "I can help you learn. I opened Learning and prepared the course start workflow.");
   }
 
+  const kyroReply = typeof languageCode === "function" && languageCode() !== "en" && typeof kyroOwnReply === "function"
+    ? kyroOwnReply(command) || (isNexusCommandConfirmation(command) ? "yes" : isNexusCommandRejection(command) ? "no" : "") : "";
   if (pendingWorkflow && visibleInlineWorkflow) {
     if (isNewServiceRequestOverWorkflow(command)) {
       clearOpenWorkflowForNewVoiceRequest(command);
@@ -66393,15 +66437,15 @@ async function handleVoiceCommandCore(rawCommand, options = {}) {
       return;
     }
     if (fillWorkflowFieldByVoice(command)) return;
-    if (lower === "read" || lower.includes("read this") || lower.includes("read workflow") || lower.includes("repeat")) {
+    if (lower === "read" || lower.includes("read this") || lower.includes("read workflow") || lower.includes("repeat") || kyroReply === "read") {
       readWorkflowModal();
       return;
     }
-    if (lower === "yes" || lower.includes("confirm") || lower.includes("approve") || lower.includes("yes do it") || lower.includes("do it") || lower.includes("do this now") || lower.includes("submit")) {
+    if (lower === "yes" || lower.includes("confirm") || lower.includes("approve") || lower.includes("yes do it") || lower.includes("do it") || lower.includes("do this now") || lower.includes("submit") || kyroReply === "yes") {
       await confirmPendingWorkflow();
       return;
     }
-    if (lower === "no" || lower.includes("cancel") || lower.includes("choose another") || lower.includes("close") || lower.includes("stop")) {
+    if (lower === "no" || lower.includes("cancel") || lower.includes("choose another") || lower.includes("close") || lower.includes("stop") || kyroReply === "no") {
       closeWorkflowModal();
       visibleInlineWorkflow.classList.add("hidden");
       pendingWorkflow = null;
@@ -66413,16 +66457,16 @@ async function handleVoiceCommandCore(rawCommand, options = {}) {
 
   if (!$("#workflowModal").classList.contains("hidden")) {
     if (fillWorkflowFieldByVoice(command)) return;
-    if (lower === "read" || lower.includes("read this") || lower.includes("read workflow") || lower.includes("repeat")) {
+    if (lower === "read" || lower.includes("read this") || lower.includes("read workflow") || lower.includes("repeat") || kyroReply === "read") {
       readWorkflowModal();
       return;
     }
-    if (lower === "yes" || lower.includes("confirm") || lower.includes("approve") || lower.includes("yes do it") || lower.includes("do it") || lower.includes("submit")) {
+    if (lower === "yes" || lower.includes("confirm") || lower.includes("approve") || lower.includes("yes do it") || lower.includes("do it") || lower.includes("submit") || kyroReply === "yes") {
       await confirmPendingWorkflow();
       setVoiceResponse("Confirmed. I completed the staged workflow.", true);
       return;
     }
-    if (lower === "no" || lower.includes("cancel") || lower.includes("close") || lower.includes("stop")) {
+    if (lower === "no" || lower.includes("cancel") || lower.includes("close") || lower.includes("stop") || kyroReply === "no") {
       closeWorkflowModal();
       setVoiceResponse("Canceled the staged workflow.");
       return;
