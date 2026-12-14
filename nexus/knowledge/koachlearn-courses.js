@@ -129,6 +129,8 @@ async function findKoachLearnCourses(catalog, request, { defaultLang = "en" } = 
       found = search(list, terms).map(toTarget).filter(Boolean);
       if (found.length) break;
     }
+    // (only for those English requests: "farming; start by showing the recommended starting point" found no farming course, live voice run, 14 Dec 2026)
+    if (!found.length && englishForTheirs && terms.length > 1) found = search(await catalog.courses("en").catch(() => []), terms.slice(0, 1)).map(toTarget).filter(Boolean);
     const unique = [...new Map(found.map(course => [course.i, course])).values()];
     if (!unique.length) return { ...base, kind: "none", topicIds: orderTopics(topicIds, meta) };
     return { ...base, kind: "found", total: unique.length, courses: unique.slice(0, SHOWN) };
@@ -199,6 +201,19 @@ const TEXT = Object.freeze({
     allLink: "Todos os cursos da Koach Learn em {language}", noLanguage: "Ainda não há cursos da Koach Learn em {language}." }
 });
 
+// The same, without the words searched for: the voice model writes a tool's request in English, so those words are not the person's own and are never put in their sentence.
+const NONE_THAT = Object.freeze({
+  "es": "No encontré ningún curso de Koach Learn en {language} sobre eso. Los temas son: {topics}.",
+  "fr": "Je n'ai trouvé aucun cours Koach Learn en {language} sur ce sujet. Les thèmes sont : {topics}.",
+  "ar": "لم أجد أي دورة من Koach Learn باللغة {language} عن هذا الموضوع. المواضيع هي: {topics}.",
+  "sw": "Sikupata kozi ya Koach Learn kwa {language} kuhusu hilo. Mada ni: {topics}.",
+  "ha": "Ban sami kwas na Koach Learn da {language} game da wannan ba. Batutuwan su ne: {topics}.",
+  "am": "ስለዚህ ጉዳይ በ{language} የKoach Learn ኮርስ አላገኘሁም። ርዕሶቹ፦ {topics}።",
+  "yo": "Mi ò rí ẹ̀kọ́ Koach Learn kankan ní èdè {language} nípa èyí. Àwọn àkòrí ni: {topics}.",
+  "ig": "Ahụghị m ọmụmụ ihe Koach Learn ọ bụla n'asụsụ {language} gbasara nke a. Isiokwu ndị ahụ bụ: {topics}.",
+  "pt": "Não encontrei nenhum curso da Koach Learn em {language} sobre isso. Os temas são: {topics}."
+});
+
 const fill = (template, params) => template.replace(/\{(\w+)\}/g, (whole, name) => (params[name] === undefined ? whole : String(params[name])));
 const topicName = (id, lang) => (TOPIC_NAMES[id] && (TOPIC_NAMES[id][lang] || TOPIC_NAMES[id].en)) || "";
 const cut = (text, length) => (text.length <= length ? text : `${text.slice(0, length).replace(/\s+\S*$/, "")}…`);
@@ -218,7 +233,7 @@ function koachLearnAnswer(result) {
     const example = listJoin([topicName(46, lang), topicName(43, lang)].filter(Boolean).map(name => name.replace(/\s*\(.*\)$/, "").toLowerCase()), lang).replace(/, ([^,]*)$/, lang === "en" ? " or $1" : ", $1");
     return { text: fill(T.topics, { count: result.count, language, topics, example }), sources: [all] };
   }
-  if (result.kind === "none") return { text: fill(T.none, { language, query, topics }), sources: [all] };
+  if (result.kind === "none") return { text: fill((result.topicInEnglish && NONE_THAT[lang]) || T.none, { language, query, topics }), sources: [all] };
   const courses = result.courses || [];
   // each course with the first two things it teaches (read aloud, five full lists took a minute)
   const learns = course => course.s.replace(/…$/, "").split(/[,،፣]\s*/).filter(Boolean).slice(0, 2).join(lang === "ar" ? "، " : lang === "am" ? "፣ " : ", ");

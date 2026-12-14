@@ -181,9 +181,9 @@ test("the page takes a spoken course request itself, loads the matcher, and the 
   const server = fs.readFileSync(path.join(ROOT, "server.js"), "utf8");
   assert.ok(app.includes("function kyroKoachLearnQuestion(text)"));
   assert.ok(app.includes('(typeof kyroKoachLearnQuestion === "function" && kyroKoachLearnQuestion(trimmed))'), "the spoken turn is claimed");
-  assert.ok(html.includes('<script src="/kyro-koachlearn-courses.js?v=kyro-koachlearn-courses-4"></script>'));
+  assert.ok(html.includes('<script src="/kyro-koachlearn-courses.js?v=kyro-koachlearn-courses-5"></script>'));
   assert.ok(html.indexOf("kyro-koachlearn-courses.js") < html.indexOf('src="/app.js'));
-  assert.ok(sw.includes("`/kyro-koachlearn-courses.js?v=kyro-koachlearn-courses-4`"), "the offline copy has it");
+  assert.ok(sw.includes("`/kyro-koachlearn-courses.js?v=kyro-koachlearn-courses-5`"), "the offline copy has it");
   assert.ok(app.includes('const fullAppLanguageCodes = new Set(["en", "fr", "sw", "ar", "es", "pt", "ha", "am", "yo", "ig"]);'), "the four are full languages (25 Nov)");
   assert.ok(app.includes("/api/voice/realtime/session?language=${encodeURIComponent(voiceLanguageCode())}"), "the voice session hears the chosen language");
   assert.ok(app.includes('        locale: typeof voiceLanguageCode === "function" ? voiceLanguageCode() : languageCode(),'), "Kyro's own route is told the chosen language");
@@ -204,4 +204,28 @@ test("a Hausa speaker's course request, written in English by the voice model fo
   const english = await kl.findKoachLearnCourses(catalog, asked, { defaultLang: "en" });
   assert.equal(english.replyLang, "en");
   assert.match(kl.koachLearnAnswer(english).text, /^Here are 1 Koach Learn courses in Hausa about "farming"/);
+});
+
+test("when nothing is found for an English request from the voice model, no English words are put in the person's sentence, in any language", async () => {
+  const catalog = kl.createKoachLearnCatalog({ fetchImpl: stubFetch().impl });
+  const theirs = await kl.findKoachLearnCourses(catalog, matcher.courseRequest("find Koach Learn courses about quantum physics in Hausa"), { defaultLang: "ha" });
+  assert.equal(theirs.kind, "none");
+  assert.match(kl.koachLearnAnswer(theirs).text, /^Ban sami kwas na Koach Learn da Hausa game da wannan ba\. /);
+  for (const lang of matcher.LANGS.filter(code => code !== "en")) {
+    const text = kl.koachLearnAnswer({ kind: "none", replyLang: lang, courseLang: lang, topic: "quantum physics", terms: ["quantum"], topicIds: [46], topicInEnglish: true }).text;
+    assert.ok(!/quantum|physics|\{\w+\}/i.test(text), `${lang}: ${text}`);
+  }
+  // words the person said in their own language are still said back
+  const own = await kl.findKoachLearnCourses(catalog, matcher.courseRequest("Ina son kwas game da kwamfuta"), { defaultLang: "ha" });
+  assert.match(kl.koachLearnAnswer(own).text, /game da "kwamfuta"/);
+});
+
+test("a long English request from the voice model still finds the subject's courses", async () => {
+  const catalog = kl.createKoachLearnCatalog({ fetchImpl: stubFetch().impl });
+  // (live voice run, 14 Dec 2026: this searched for "farming start by showing recommended starting" and found nothing)
+  const asked = matcher.courseRequest("find Koach Learn courses about farming; start by showing recommended starting courses in Hausa");
+  assert.deepEqual([...asked.terms], ["farming"]);
+  const extra = matcher.courseRequest("find Koach Learn courses about farming with a practical point in Hausa");
+  const result = await kl.findKoachLearnCourses(catalog, extra, { defaultLang: "ha" });
+  assert.deepEqual([result.kind, result.courses.map(course => course.i)], ["found", [20]]);
 });

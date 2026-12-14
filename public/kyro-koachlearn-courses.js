@@ -79,6 +79,7 @@
     + "kyro hey hello hi ok okay nexus available new good best free "
     // (the voice model's own English requests for a Hausa, Amharic, Yoruba or Igbo speaker: "show available lessons or courses, ideally in Amharic", "include Yoruba options if available")
     + "ideally include including options option suitable provide user wants if possible lessons "
+    + "start starting show showing recommended by beginner beginners "
     + "quiero busco muestrame muestra hay necesito puedes quisiera tienes dame los las el en del una unos sobre para que aprender de y o con por favor me algun alguno algunos "
     + "je cherche veux voudrais montre montrez moi des sur les quels quelles quel pour apprendre besoin trouve trouvez avez vous il y a une un du le la et ou s'il plait svp "
     + "quero procuro mostre mostra tem preciso voce gostaria encontre os as em ha sao uma um do da no na e ou por favor "
