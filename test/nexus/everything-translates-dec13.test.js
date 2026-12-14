@@ -1,0 +1,192 @@
+"use strict";
+// 13 December 2026, the owner: "we need everything to translate". Every guided question set and every screen table in all ten languages, a feature can be asked for in
+// any of them, and documents made from the questions are written in the person's language.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
+const forms = require("../../public/kyro-intake-forms.js");
+const intake = require("../../public/kyro-voice-intake.js");
+const { grabFunction } = (() => {
+  const app = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8");
+  return { grabFunction: name => {
+    const start = app.search(new RegExp(`(?:async )?function ${name}\\(`));
+    assert.ok(start >= 0, name);
+    const end = app.slice(start).search(/\r?\n\}\r?\n/);
+    return app.slice(start, start + end) + "\n}\n";
+  } };
+})();
+
+const OTHERS = ["es", "fr", "pt", "ar", "sw", "ha", "am", "yo", "ig"];
+const FORMS = ["resume", "sale", "telehealth", "prBrief", "businessPlan", "sponsorshipProposal", "teamPacket", "moneyPlan", "programKit", "doctorVisit", "frontDeskSetup"];
+
+test("every guided question is asked in every language", () => {
+  for (const id of FORMS) {
+    const form = forms[id];
+    for (const lang of OTHERS) {
+      assert.ok(form[lang]?.title, `${id} title ${lang}`);
+      for (const field of form.fields) {
+        assert.ok(field[lang]?.question, `${id}.${field.key} question ${lang}`);
+        assert.ok(field[lang]?.label, `${id}.${field.key} label ${lang}`);
+        assert.notEqual(field[lang].question, field.question, `${id}.${field.key} ${lang} is still English`);
+      }
+      const engine = intake.create(form, { language: lang });
+      assert.ok(engine.start().say.includes(form.fields[0][lang].question), `${id} starts in ${lang}`);
+    }
+  }
+});
+
+test("a question set started by Kyro's own English sentence stays in the chosen language", () => {
+  const seed = { id: "1", text: "Write my business plan" };
+  const kept = intake.create(forms.businessPlan, { language: "ha", seedUtterance: seed, keepLanguage: true });
+  assert.ok(kept.start().say.includes(forms.businessPlan.fields[0].ha.question));
+  // typed in English by someone who chose Hausa: the words they used still win
+  const typed = intake.create(forms.businessPlan, { language: "en", seedUtterance: seed });
+  assert.ok(typed.start().say.includes(forms.businessPlan.fields[0].question));
+});
+
+test("a danger sign stops the health questions in other languages too", () => {
+  const words = require("../../public/kyro-form-words.js");
+  for (const lang of OTHERS) {
+    const chestPain = words[lang].extra.dangerSigns[4];
+    const stop = forms.telehealth.interrupt(`${chestPain}`, { lang });
+    assert.ok(stop, `${lang}: ${chestPain}`);
+    assert.equal(stop.say, lang === "es" || lang === "fr" || lang === "pt" || lang === "ar" ? words[lang].extra.teleEmergency : stop.say);
+  }
+  for (const calm of ["a cough for two days", "tos desde hace dos días", "mal de tête léger", "kikohozi kidogo"]) assert.equal(forms.telehealth.interrupt(calm, {}), null, calm);
+});
+
+test("every screen table that the page reads by language has all of them", () => {
+  const tables = { navigation: require("../../public/kyro-navigation.js").TEXT, capture: require("../../public/kyro-capture.js").TEXT };
+  for (const [name, table] of Object.entries(tables)) {
+    for (const lang of OTHERS) assert.deepEqual(Object.keys(table[lang] || {}).sort(), Object.keys(table.en).sort(), `${name} ${lang}`);
+  }
+  const app = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8");
+  assert.match(app, /return \["es", "fr", "pt", "ar", "sw", "ha", "am", "yo", "ig"\]\.includes\(code\) \? code : "en"; \}/);
+});
+
+test("a feature asked for in another language is understood, and nothing else is rewritten", async () => {
+  let language = "es"; let english = ""; let asked = 0;
+  const window = { KyroIntakeForms: forms };
+  const run = new Function("window", "languageCode", "request", "kyroExplicitOpenCard",
+    `${grabFunction("kyroStarterRequest")}${grabFunction("kyroAskedInEnglish")}return kyroAskedInEnglish;`)(
+    window, () => language, async () => { asked += 1; return { translationResult: { translatedText: english } }; }, () => null);
+  english = "Write my business plan";
+  assert.equal(await run("Escriba mi plan de negocio"), "Write my business plan");
+  english = "Remind me to call Grace tomorrow";
+  assert.equal(await run("Recuérdeme llamar a Grace mañana"), "", "an ordinary request goes on as it was said");
+  english = "[ES] hola";
+  assert.equal(await run("hola"), "");
+  language = "en"; const before = asked;
+  assert.equal(await run("Write my business plan"), "");
+  assert.equal(asked, before, "English is never translated");
+});
+
+test("documents from the questions are written in the person's language, résumés included", async () => {
+  const { AgentService } = require("../../nexus/runtime/agent-service.js");
+  const service = new AgentService({ planner: {}, engine: { create: async () => ({ taskId: "t" }) }, tasks: {}, audit: { record: async () => {} },
+    cutover: { requireAuthoritative: async () => {} }, conversations: { ensure: async () => {}, append: async () => {}, owner: async () => null },
+    translateDocument: async (text, language) => `[${language}] ${text}` });
+  const context = { tenantId: "tenant", userId: "user", permissions: [] };
+  const run = async (intakeId, locale, values) => (await service.intake({ input: { intakeId, locale, channel: "voice", correlationId: "c", values }, context })).plan.steps[0].input;
+  const plan = { business: "Catering", customers: "Families" };
+  assert.match((await run("business-plan", "ha", plan)).content, /^\[ha\] /);
+  assert.doesNotMatch((await run("business-plan", "en", plan)).content, /^\[/);
+  assert.equal((await run("resume", "yo", { name: "Amina", skills: "farming" })).language, "yo");
+  assert.equal((await run("resume", "en", { name: "Amina", skills: "farming" })).language, undefined);
+});
+
+test("a document with letters a PDF cannot hold is made as a Word file", async () => {
+  const { exportDocument } = require("../../server/providers/exportProvider.js");
+  const env = { NEXUS_EXPORT_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "kyro-export-")) };
+  const made = async content => (await exportDocument({ confirmed: true, title: "x", content, format: "pdf" }, env)).body.data.filename.split(".").pop();
+  assert.equal(await made("Résumé — niño, 5 €"), "pdf");
+  for (const content of ["ትምህርት", "مرحبا", "Ẹ kú àárọ̀", "Ịdị", "ƙwai"]) assert.equal(await made(content), "docx", content);
+});
+
+test("the voice is told to use the tools for every feature in every language", () => {
+  const server = fs.readFileSync(path.join(__dirname, "../../server.js"), "utf8");
+  assert.ok(server.includes("To use any other part of Kyro"));
+  assert.equal(server.split("${paperwork}${features}").length - 1, 2);
+});
+
+test("the English-only pages are translated from their own list, and only from it", () => {
+  const { createMatcher } = require("../../public/page-translate.js");
+  for (const lang of OTHERS) {
+    const words = JSON.parse(fs.readFileSync(path.join(__dirname, `../../public/page-words/${lang}.json`), "utf8"));
+    assert.ok(Object.keys(words).length > 450, `${lang}: ${Object.keys(words).length}`);
+  }
+  const translate = createMatcher({ "Changes saved.": "Cambios guardados.", "Download {0}": "Descargar {0}", "{0}: Income {1}": "{0}: Ingresos {1}", "{0} {1}": "{1} {0}" });
+  assert.equal(translate("  Changes saved. "), "  Cambios guardados. ");
+  assert.equal(translate("Download report.pdf"), "Descargar report.pdf");
+  assert.equal(translate("May: Income 40"), "May: Ingresos 40");
+  assert.equal(translate("Grace Wanjiru"), null, "a name is left alone, and a pattern with no words of its own is never used");
+  for (const page of ["business-services", "communications-setup", "status"]) {
+    assert.ok(fs.readFileSync(path.join(__dirname, `../../public/${page}.html`), "utf8").includes('<script src="/page-translate.js" defer></script>'), page);
+  }
+});
+
+test("the sign-in page and the microphone button have their fixed lines in every language", () => {
+  const words = require("../../public/kyro-shell-words.js");
+  for (const lang of OTHERS) {
+    assert.equal(words.counts[lang], words.ENGLISH.length, lang);
+    for (const english of words.ENGLISH) assert.ok(words[lang][english], `${lang}: ${english}`);
+  }
+  const app = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8");
+  assert.ok(app.includes("globalThis.KyroShellWords?.[lang]?.[output.trim()]"));
+  assert.ok(app.includes('if (typeof translateText === "function") button.textContent = translateText(button.textContent);'));
+});
+
+test("the wording of the app's own panels is there for every language and fetched when one is chosen", () => {
+  for (const lang of OTHERS) {
+    const words = JSON.parse(fs.readFileSync(path.join(__dirname, `../../public/page-words/app-${lang}.json`), "utf8"));
+    assert.ok(Object.keys(words).length > 750, `${lang}: ${Object.keys(words).length}`);
+  }
+  const app = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8");
+  assert.ok(app.includes("globalThis.fetch(`/page-words/app-${lang}.json`)"));
+  assert.ok(app.includes('if (typeof kyroLoadAppWords === "function") kyroLoadAppWords(languageCode());'));
+});
+
+test("yes, no and read are understood in the person's language, as the screen asks", () => {
+  const app = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8").replace(/\r\n/g, "\n");
+  const source = app.slice(app.indexOf("function kyroOwnReply(said) {"), app.indexOf("function isNexusCommandConfirmation(lower) {"));
+  const reply = (lang, said) => new Function("languageCode", `${source}; return kyroOwnReply;`)(() => lang)(said);
+  assert.equal(reply("ha", "Eh."), "yes");
+  assert.equal(reply("am", "አይ።"), "no");
+  assert.equal(reply("yo", "Bẹ́ẹ̀ni"), "yes");
+  assert.equal(reply("ig", "gụọ"), "read");
+  assert.equal(reply("ar", "اقرأ"), "read");
+  assert.equal(reply("en", "eh"), "", "an English speaker saying eh confirms nothing");
+  assert.ok(app.includes('|| kyroReply === "yes") {') && app.includes('|| kyroReply === "no") {'));
+});
+
+test("the service cards and short spoken lines are there in every language", () => {
+  const app = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8").replace(/\r\n/g, "\n");
+  const words = require("../../public/kyro-card-words.js");
+  const screens = app.slice(app.indexOf("const KYRO_APP_SCREENS"), app.indexOf("const KYRO_APP_SW"));
+  const titles = [...screens.matchAll(/(?:title|intro|label|button): "([^"]+)"/g)].map(m => m[1]);
+  assert.ok(titles.length > 40);
+  for (const lang of OTHERS.filter(code => code !== "sw")) {
+    assert.ok(Object.keys(words[lang]).length > 200, `${lang}: ${Object.keys(words[lang]).length}`);
+    const missing = titles.filter(t => !words[lang][t] && !["Kyro", "Spotify", "YouTube"].includes(t));
+    assert.ok(missing.length <= 6, `${lang} missing: ${missing.join(" | ")}`);
+  }
+  assert.ok(app.includes("globalThis.KyroCardWords?.translate?.(languageCode(), text) || text"));
+  assert.equal(words.translate("ha", "Opening the grants page."), words.ha["Opening the grants page."]);
+  assert.ok(words.translate("fr", "That file has only 3 parts.").includes("3"), "a line with a number in it");
+  assert.equal(words.translate("fr", "Grace Wanjiru"), null, "a name is left alone");
+  assert.equal(words.translate("en", "Send"), null);
+});
+
+test("the helpline to talk to a person is given in the person's language, with the same numbers", () => {
+  const lines = require("../../public/kyro-crisis-lines.js");
+  for (const [country, number] of [["Kenya", "+254 722 178 177"], ["Kenya", "1199"], ["Nigeria", "0800 078 7746"], ["United States", "988"]]) {
+    for (const lang of OTHERS) {
+      const line = lines.linesFor(country, lang);
+      assert.ok(line.includes(number), `${lang} ${country}: ${line}`);
+      assert.notEqual(line, lines.linesFor(country, "en"), `${lang} ${country} is still English`);
+    }
+  }
+});

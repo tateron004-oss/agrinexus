@@ -4,8 +4,8 @@ const { createCommand } = require("../contracts/command.js");
 const { structuredIntakePlan } = require("../intake/structured-intakes.js");
 
 class AgentService {
-  constructor({ planner, engine, tasks, conversations, audit, cutover = null }) {
-    Object.assign(this, { planner, engine, tasks, conversations, audit, cutover });
+  constructor({ planner, engine, tasks, conversations, audit, cutover = null, translateDocument = null }) {
+    Object.assign(this, { planner, engine, tasks, conversations, audit, cutover, translateDocument });
   }
 
   // The part of committing a plan to a real task that's identical whether the plan came from the
@@ -46,7 +46,7 @@ class AgentService {
   // the answers are already clean structured data, not a sentence that needs re-extracting.
   async intake({ input, context }) {
     const ownConversationId = await this.#ownConversationId({ requestedConversationId: input.conversationId || null, context });
-    const plan = structuredIntakePlan(input.intakeId, input.values);
+    const plan = await this.#inTheirLanguage(structuredIntakePlan(input.intakeId, input.values), input.locale);
     const command = createCommand({ text: plan.goal, channel: input.channel || "voice", locale: input.locale,
       correlationId: input.correlationId, conversationId: ownConversationId, tenantId: context.tenantId, actorId: context.userId });
     await this.conversations?.ensure({ conversationId: command.conversationId, tenantId: context.tenantId,
@@ -55,6 +55,21 @@ class AgentService {
       actorId: context.userId, role: "user", content: `Answered the ${input.intakeId} questions by voice.`,
       provenance: { channel: command.channel, locale: command.locale, correlationId: command.correlationId } });
     return this.#commitPlan({ command, context, plan, priorTask: null, auditMetadata: { structuredIntake: input.intakeId } });
+  }
+
+  // the document an interview makes, in the language the person used (headings included); the English one if that cannot be done
+  async #inTheirLanguage(plan, locale) {
+    const language = String(locale || "en").toLowerCase().split(/[-_]/)[0];
+    if (language === "en") return plan;
+    const steps = [];
+    for (const step of plan.steps) {
+      if (step.toolId && step.input?.content && this.translateDocument) {
+        const content = await this.translateDocument(step.input.content, language);
+        steps.push(content ? { ...step, input: { ...step.input, content } } : step);
+      } else if (step.toolId === "resume.create") steps.push({ ...step, input: { ...step.input, language } }); // (the résumé is written by its tool, which puts it into this language)
+      else steps.push(step);
+    }
+    return { ...plan, steps };
   }
 
   async command({ input, context }) {

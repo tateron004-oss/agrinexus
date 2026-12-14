@@ -7445,7 +7445,61 @@ const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, character =>
   "'": "&#39;"
 }[character]));
 const learningCopy = {
-  en: {
+  es: {
+    studio: "Sala de estudio",
+    title: "Aprender y crecer",
+    intro: "Prepárese con cursos guiados, preguntas de práctica, certificados y destrezas útiles para el trabajo.",
+    readiness: "Preparación",
+    focus: "En qué está ahora",
+    choose: "Elija un curso",
+    emptySummary: "Empiece un curso para comenzar a tener un registro comprobado de lo que aprende.",
+    quiz: "Terminar la prueba",
+    certificate: "Entregar certificado",
+    completeLesson: "Terminar la lección",
+    record: "Registro de aprendizaje",
+    certificates: "Certificados",
+    allTracks: "Todos los temas",
+    complete: "completado",
+    status: "Estado",
+    impact: "Cuánto le ayuda a prepararse",
+    duration: "Duración",
+    continueCourse: "Seguir el curso",
+    startCourse: "Empezar el curso",
+    path: "Camino de aprendizaje",
+    active: "Curso actual",
+    hours: "Horas de estudio",
+    streak: "Días seguidos",
+    score: "Nota de la prueba",
+    noCertificates: "Todavía no tiene certificados.",
+    action: "acción(es)"
+  }, pt: {
+    studio: "Sala de estudos",
+    title: "Aprender e crescer",
+    intro: "Prepare-se com cursos guiados, perguntas para treinar, certificados e habilidades úteis para o trabalho.",
+    readiness: "Preparação",
+    focus: "Onde você está agora",
+    choose: "Escolha um curso",
+    emptySummary: "Comece um curso para começar a ter um registro comprovado do que você aprende.",
+    quiz: "Terminar o teste",
+    certificate: "Emitir certificado",
+    completeLesson: "Terminar a aula",
+    record: "Registro de aprendizado",
+    certificates: "Certificados",
+    allTracks: "Todos os temas",
+    complete: "concluído",
+    status: "Situação",
+    impact: "Quanto ajuda no seu preparo",
+    duration: "Duração",
+    continueCourse: "Continuar o curso",
+    startCourse: "Começar o curso",
+    path: "Caminho de aprendizado",
+    active: "Curso atual",
+    hours: "Horas de estudo",
+    streak: "Dias seguidos",
+    score: "Nota do teste",
+    noCertificates: "Você ainda não tem certificados.",
+    action: "ação(ões)"
+  }, en: {
     studio: "Learning studio",
     title: "Learning & Development",
     intro: "Build readiness through guided courses, quizzes, certificates, and workforce-aligned skills.",
@@ -11840,10 +11894,10 @@ function voiceLanguageCode() {
   return canonicalLanguageCode(data?.user?.language || localStorage.getItem("agrinexusLoginLanguage") || "en", { allowPartial: true });
 }
 
-// The language for Kyro's own screen pieces (answer cards, walkthroughs, forms, the composer, the media player...), whose words are in English, Kiswahili, Hausa, Amharic, Yoruba and Igbo:
+// The language for Kyro's own screen pieces (answer cards, walkthroughs, forms, the composer, the media player...), whose words are in all ten languages (13 December 2026):
 // the person's language when it is one of those, otherwise English (each piece falls back to English for any line it has no words for).
 function kyroModuleLanguage() {
-  try { const code = languageCode(); return ["sw", "ha", "am", "yo", "ig"].includes(code) ? code : "en"; } catch { return "en"; }
+  try { const code = languageCode(); return ["es", "fr", "pt", "ar", "sw", "ha", "am", "yo", "ig"].includes(code) ? code : "en"; } catch { return "en"; }
 }
 
 function voiceLocale() {
@@ -14499,7 +14553,7 @@ function translateText(value) {
   const map = contentTranslations[lang];
   if (!value || lang === "en") return value;
   let output = String(value);
-  const exact = map?.[output.trim()];
+  const exact = map?.[output.trim()] || globalThis.KyroShellWords?.[lang]?.[output.trim()];
   if (exact) return output.replace(output.trim(), exact);
   Object.entries(map || {})
     .sort((a, b) => b[0].length - a[0].length)
@@ -14537,13 +14591,30 @@ function captureOriginalText(root = document.body) {
   });
 }
 
+// The wording of the app's own panels is fetched when a language is chosen (/page-words/app-<language>.json); the tables above still come first.
+function kyroLoadAppWords(lang) {
+  const words = globalThis.KyroShellWords?.[lang];
+  const asked = kyroLoadAppWords.asked || (kyroLoadAppWords.asked = new Set());
+  if (!words || asked.has(lang) || typeof globalThis.fetch !== "function") return;
+  asked.add(lang);
+  globalThis.fetch(`/page-words/app-${lang}.json`)
+    .then(response => (response.ok ? response.json() : null))
+    .then(extra => {
+      if (!extra) return asked.delete(lang);
+      Object.assign(words, { ...extra, ...words });
+      if (languageCode() === lang) refreshLanguageEverywhere();
+    })
+    .catch(() => asked.delete(lang)); // (asked again next time)
+}
+
 function applyContentTranslations() {
+  if (typeof kyroLoadAppWords === "function") kyroLoadAppWords(languageCode());
   const map = contentTranslations[languageCode()];
   const roots = [
-    "#loginView", ".topbar", ".sidebar",
+    ".skip-link", "#loginView", ".topbar", ".sidebar",
     "#dashboard", "#learning", "#workforce", "#health", "#trade",
     "#map", "#agent", "#integrations", "#admin", "#profile", "#workflowModal",
-    "#workspaceBar", "#globalAssistantBar", "#accessibilityPanel",
+    "#workspaceBar", "#globalAssistantBar", "#accessibilityPanel", "#userMobileDock", "#userBackHomeBtn", "#userVoiceDock", "#nexusOnboardingModal", "#jarvisDock",
     "#userWorkspace", "#userLanguagePanel", "#userCaptionPanel", ".user-simple-module"
   ];
   roots.forEach(selector => {
@@ -14582,6 +14653,8 @@ function applyContentTranslations() {
 function refreshLanguageEverywhere() {
   applyPlatformLanguage();
   applyContentTranslations();
+  const mic = document.querySelector("#nexusPermanentMicrophoneBtn");
+  if (mic?.dataset?.nexusPermanentMicrophoneState) setNexusPermanentMicrophoneState(mic.dataset.nexusPermanentMicrophoneState, mic.dataset.kyroMicMessage || undefined);
   const active = currentSectionId?.() || "dashboard";
   if (experienceMode === "user") {
     if (active === "dashboard") {
@@ -14780,7 +14853,7 @@ function courseStatus(course) {
   const enrollment = courseEnrollment(course.id);
   const lang = languageCode();
   const labels = {
-    en: { certified: "Certified", progress: "in progress", notStarted: "Not started" },
+    es: { certified: "Con certificado", progress: "en curso", notStarted: "Sin empezar" }, pt: { certified: "Com certificado", progress: "em andamento", notStarted: "Não começou" }, en: { certified: "Certified", progress: "in progress", notStarted: "Not started" },
     fr: { certified: "Certifie", progress: "en cours", notStarted: "Pas commence" },
     sw: { certified: "Imethibitishwa", progress: "inaendelea", notStarted: "Haijaanza" },
     ar: { certified: "\u0645\u0639\u062a\u0645\u062f", progress: "\u0642\u064a\u062f \u0627\u0644\u062a\u0642\u062f\u0645", notStarted: "\u0644\u0645 \u064a\u0628\u062f\u0623" },
@@ -48726,6 +48799,9 @@ function setVoiceResponse(message, speak = false, options = {}) {
   kyroNoteActivity();
   if (kyroVoiceCapture) kyroVoiceCapture.push(String(message ?? "")); // (a tool call answered by the governed route hands these words to the model: kyroAnswerLikeTyped)
   if (options.turnToken && !isCurrentNexusVoiceTurn(options.turnToken)) return;
+  // A line the page wrote itself in English is shown and spoken from its own translation, with no call to the translator.
+  const kyroOwnWords = typeof kyroCardLine === "function" ? kyroCardLine(message) : message;
+  if (kyroOwnWords !== message) { message = kyroOwnWords; options = { ...options, alreadyTranslated: true }; }
   const realtimeOwnsAudibleResponse = Boolean(
     typeof realtimeVoiceActive === "function"
     && realtimeVoiceActive()
@@ -48830,7 +48906,7 @@ function setVoiceResponse(message, speak = false, options = {}) {
       if (token !== voiceTranslationToken || interruptToken !== voiceInterruptToken || (options.turnToken && !isCurrentNexusVoiceTurn(options.turnToken))) return;
       // (the "[AM] ..." stand-in a translation that did not happen gives back is the English with a tag on it: the caption keeps the words as they were)
       const offered = String(result.translationResult?.translatedText || "");
-      const translated = offered && !/^[[A-Z]{2}]s/.test(offered) ? offered : responseMessage;
+      const translated = offered && !/^\[[A-Z]{2}\]\s/.test(offered) ? offered : responseMessage;
       lastVoiceResponse = translated;
       if (transcript) transcript.textContent = translated;
       if (summary) summary.textContent = translated;
@@ -52729,6 +52805,10 @@ async function callNexusOpenAiRealtimeTool(toolName, args = {}) {
   }
   // The governed route a typed request takes (see kyroAnswerLikeTyped); a question waiting for a yes or a no is always answered there.
   // (a readings summary for a provider is answered by the voice tool's own reader: the planner's answer to the same words varies, sometimes a question, sometimes a card of rows)
+  if (typeof kyroStarterRequest === "function" && typeof languageCode === "function" && languageCode() !== "en" && !kyroActiveVoiceIntake && kyroStarterRequest(command)) {
+    const done = await kyroAnswerLikeTyped(command);
+    if (done) return done;
+  }
   if ((KYRO_GOVERNED_VOICE_TOOLS.has(String(toolName || "")) && !(typeof KYRO_VOICE_TOOL_ANSWERS !== "undefined" && KYRO_VOICE_TOOL_ANSWERS.test(command))) || nexusPendingBehaviorConfirmation) {
     const governed = await kyroAnswerLikeTyped(command);
     if (governed) return governed;
@@ -53108,7 +53188,35 @@ function sendKyroRealtimeEvent(event) {
 // What the intake panel and the intake's own app-side lines say, in the language the person is speaking (the engine tells us: decision.language). Kiswahili is a
 // first draft that a fluent speaker must review. Anything missing falls back to English.
 const KYRO_INTAKE_TEXT = {
-  en: {
+  es: {
+    guided: "Preguntas paso a paso", question: "Pregunta {n} de {total}", review: "Revise sus respuestas", typePlaceholder: "O escriba su respuesta aquí", useAnswer: "Usar esta respuesta",
+    repeat: "Repetir", skip: "Saltar", back: "Atrás", confirm: "Sí, hágalo", stop: "Parar",
+    cancelled: "Está bien, me detuve. No se guardó nada.", signIn: "Primero inicie sesión, y después puedo guardar su currículum.",
+    nameNeeded: "Todavía necesito su nombre para hacer el currículum. ¿Cuál es su nombre completo?",
+    failedRetry: "Eso no funcionó. Diga sí para intentarlo otra vez.", offline: "No pude comunicarme con el servidor de Kyro. Sus respuestas están guardadas. Diga sí para intentarlo otra vez.",
+    ready: "Su currículum está listo. Ya está en la pantalla. Presione el botón Descargar para guardarlo."
+  }, fr: {
+    guided: "Formulaire guidé", question: "Question {n} sur {total}", review: "Vérifiez vos réponses", typePlaceholder: "Ou écrivez votre réponse ici", useAnswer: "Garder cette réponse",
+    repeat: "Répéter", skip: "Passer", back: "Retour", confirm: "Oui, faites-le", stop: "Arrêter",
+    cancelled: "D'accord, j'ai arrêté. Rien n'a été enregistré.", signIn: "Veuillez d'abord vous connecter, puis je pourrai enregistrer votre CV.",
+    nameNeeded: "J'ai encore besoin de votre nom pour faire le CV. Quel est votre nom complet ?",
+    failedRetry: "Cela n'a pas marché. Dites oui pour réessayer.", offline: "Je n'ai pas pu joindre le serveur de Kyro. Vos réponses sont gardées. Dites oui pour réessayer.",
+    ready: "Votre CV est prêt. Il est maintenant à l'écran. Appuyez sur le bouton Télécharger pour le garder."
+  }, pt: {
+    guided: "Perguntas passo a passo", question: "Pergunta {n} de {total}", review: "Confira suas respostas", typePlaceholder: "Ou escreva sua resposta aqui", useAnswer: "Usar esta resposta",
+    repeat: "Repetir", skip: "Pular", back: "Voltar", confirm: "Sim, pode fazer", stop: "Parar",
+    cancelled: "Está bem, eu parei. Nada foi salvo.", signIn: "Primeiro entre na sua conta, e depois eu posso salvar seu currículo.",
+    nameNeeded: "Ainda preciso do seu nome para fazer o currículo. Qual é o seu nome completo?",
+    failedRetry: "Isso não deu certo. Diga sim para tentar de novo.", offline: "Não consegui falar com o servidor do Kyro. Suas respostas estão guardadas. Diga sim para tentar de novo.",
+    ready: "Seu currículo está pronto. Ele já está na tela. Aperte o botão Baixar para guardar."
+  }, ar: {
+    guided: "أسئلة خطوة بخطوة", question: "السؤال {n} من {total}", review: "راجع إجاباتك", typePlaceholder: "أو اكتب إجابتك هنا", useAnswer: "استخدم هذه الإجابة",
+    repeat: "أعد", skip: "تخطي", back: "ارجع", confirm: "نعم، أنشئها", stop: "توقف",
+    cancelled: "حسنًا، توقفت. لم يتم حفظ أي شيء.", signIn: "من فضلك سجّل الدخول أولًا، ثم أستطيع حفظ سيرتك الذاتية.",
+    nameNeeded: "ما زلت أحتاج إلى اسمك لكتابة السيرة الذاتية. ما اسمك الكامل؟",
+    failedRetry: "لم ينجح ذلك. قل نعم للمحاولة مرة أخرى.", offline: "لم أستطع الوصول إلى خادم Kyro. إجاباتك محفوظة. قل نعم للمحاولة مرة أخرى.",
+    ready: "سيرتك الذاتية جاهزة. هي الآن على الشاشة. اضغط زر التنزيل لتحتفظ بها."
+  }, en: {
     guided: "Guided form", question: "Question {n} of {total}", review: "Review your answers", typePlaceholder: "Or type your answer here", useAnswer: "Use this answer",
     repeat: "Repeat", skip: "Skip", back: "Go back", confirm: "Yes, make it", stop: "Stop",
     cancelled: "Okay, I stopped. Nothing was saved.", signIn: "Please sign in first, then I can save your résumé.",
@@ -53157,6 +53265,13 @@ const KYRO_INTAKE_TEXT = {
       ready: "Akwụkwọ akụkọ ọrụ gị adịla njikere. Ọ nọ na ihuenyo ugbu a. Pịa bọtịnụ Budata iji debe ya."
     }
 };
+// The same labels for the forms that are asked in Spanish, French, Portuguese and Arabic (a first draft: a native speaker should read each).
+Object.assign(KYRO_INTAKE_TEXT, {
+  es: {"guided":"Preguntas guiadas","question":"Pregunta {n} de {total}","review":"Revise sus respuestas","typePlaceholder":"O escriba su respuesta aquí","useAnswer":"Usar esta respuesta","repeat":"Repetir","skip":"Saltar","back":"Atrás","confirm":"Sí, hazlo","stop":"Parar","cancelled":"Bien, paré. No se guardó nada.","signIn":"Inicie sesión primero y podré guardarlo.","nameNeeded":"Todavía necesito su nombre. ¿Cuál es su nombre completo?","failedRetry":"No funcionó. Diga sí para probar otra vez.","offline":"No pude conectar con el servidor de Kyro. Sus respuestas están guardadas. Diga sí para probar otra vez.","ready":"Listo. Está en la pantalla."},
+  fr: {"guided":"Questions guidées","question":"Question {n} sur {total}","review":"Vérifiez vos réponses","typePlaceholder":"Ou tapez votre réponse ici","useAnswer":"Utiliser cette réponse","repeat":"Répéter","skip":"Passer","back":"Retour","confirm":"Oui, faites-le","stop":"Arrêter","cancelled":"D'accord, j'ai arrêté. Rien n'a été enregistré.","signIn":"Connectez-vous d'abord, puis je pourrai l'enregistrer.","nameNeeded":"J'ai encore besoin de votre nom. Quel est votre nom complet ?","failedRetry":"Ça n'a pas marché. Dites oui pour réessayer.","offline":"Je n'ai pas pu joindre le serveur de Kyro. Vos réponses sont gardées. Dites oui pour réessayer.","ready":"C'est prêt. C'est à l'écran."},
+  pt: {"guided":"Perguntas guiadas","question":"Pergunta {n} de {total}","review":"Revise suas respostas","typePlaceholder":"Ou digite sua resposta aqui","useAnswer":"Usar esta resposta","repeat":"Repetir","skip":"Pular","back":"Voltar","confirm":"Sim, pode fazer","stop":"Parar","cancelled":"Certo, parei. Nada foi salvo.","signIn":"Entre na sua conta primeiro, depois eu posso salvar.","nameNeeded":"Ainda preciso do seu nome. Qual é o seu nome completo?","failedRetry":"Não funcionou. Diga sim para tentar de novo.","offline":"Não consegui falar com o servidor do Kyro. Suas respostas estão salvas. Diga sim para tentar de novo.","ready":"Pronto. Está na tela."},
+  ar: {"guided":"أسئلة موجهة","question":"السؤال {n} من {total}","review":"راجع إجاباتك","typePlaceholder":"أو اكتب إجابتك هنا","useAnswer":"استخدم هذه الإجابة","repeat":"أعد","skip":"تخط","back":"ارجع","confirm":"نعم، أنجزها","stop":"توقف","cancelled":"حسناً، توقفت. لم يتم حفظ شيء.","signIn":"سجّل الدخول أولاً ثم أستطيع حفظها.","nameNeeded":"ما زلت أحتاج إلى اسمك. ما اسمك الكامل؟","failedRetry":"لم ينجح ذلك. قل نعم للمحاولة مرة أخرى.","offline":"لم أستطع الوصول إلى خادم كيرو. إجاباتك محفوظة. قل نعم للمحاولة مرة أخرى.","ready":"جاهز. إنه على الشاشة الآن."}
+});
 function kyroIntakeText(key, language, params) {
   const table = KYRO_INTAKE_TEXT[String(language || "").trim().toLowerCase().split(/[-_]/)[0]] || KYRO_INTAKE_TEXT.en;
   const template = table[key] !== undefined ? table[key] : KYRO_INTAKE_TEXT.en[key];
@@ -53715,7 +53830,9 @@ function startKyroVoiceIntake(definition, options = {}) {
   if (realtimeVoiceActive()) {
     try { realtimeVoiceSession?.sdkController?.interrupt?.(); } catch {}
   }
-  const engine = KyroVoiceIntake.create(definition, { seedUtterance: options.seedUtterance, language: languageCode(), initialValues: options.initialValues });
+  const engine = KyroVoiceIntake.create(definition, { seedUtterance: options.seedUtterance, language: languageCode(), initialValues: options.initialValues,
+    // (the sentence that started this may be Kyro's own English rendering of what was asked: the questions stay in the chosen language)
+    keepLanguage: options.source === "voice-tool" || (typeof kyroAskedInEnglishAt === "number" && Date.now() - kyroAskedInEnglishAt < 8000) });
   kyroActiveVoiceIntake = { engine, definition, onComplete: options.onComplete, onCancel: options.onCancel, source: options.source || "voice" };
   if (realtimeVoiceActive()) setKyroRealtimeAutoResponse(false);
   kyroArmIntakeSafetyNet();
@@ -53737,6 +53854,10 @@ function kyroVoiceIntakeOwnsTurn(command) {
 const KYRO_PRACTICE_WORDS = /^(?:please\s+)?(?:teach me\s+(?:letters|the alphabet|maths?|numbers|to read|to count)|help me (?:learn|practi[sc]e)\s+(?:letters|the alphabet|maths?|numbers|reading|counting)|(?:give me|start|begin)\s+(?:a\s+)?practice interview)\b/i;
 let kyroStartBusinessSentAt = 0;
 let kyroStartBusinessSaid = ""; // the words the page sent (what the model's own call for them is compared with)
+// "Add French to my business phone" and its undo (nexus/business/front-desk-setup.js): asked of the page as typed, like the pages questions above
+const KYRO_PHONE_LANGUAGE = /^(?:please\s+|can you\s+|could you\s+)?(?:(?:add|turn on|switch on|enable|offer|remove|turn off|switch off|disable|take)\s+(?:spanish|french|portuguese|arabic|swahili|kiswahili|hausa|amharic|yoruba|igbo)\b[^?]{0,20}\b(?:my|our|the)\s+(?:business\s+)?(?:phone|front desk)|(?:answer|make)\s+(?:my|our|the)\s+(?:business\s+)?(?:phone|front desk)\b[^?]{0,30}\bin\s+(?:spanish|french|portuguese|arabic|swahili|kiswahili|hausa|amharic|yoruba|igbo)|stop\s+(?:answering|offering)\b[^?]{0,40}\b(?:spanish|french|portuguese|arabic|swahili|kiswahili|hausa|amharic|yoruba|igbo))\b/i;
+// "Save my sales and expenses as a spreadsheet" (nexus/documents/spreadsheet-export.js): a file needs the screen's document card, so it is asked of the page as typed
+const KYRO_SPREADSHEET = /^(?:please\s+|can you\s+|could you\s+)?(?:(?:save|export|download|put|turn|get|give me|make|create|send me|i need|i want)\b[^?]{0,90}\b(?:my|our|the)\b[^?]{0,60}\b(?:spread\s?sheet|excel|csv)\b|(?:make|create|give me|get me|send me|i need|i want)\s+(?:me\s+)?(?:a|an)\s+(?:spread\s?sheet|excel|csv)\b[^?]{0,20}\b(?:my|our|the)\b[^?]{0,40}\b(?:sales|expenses|income|books|money|transactions|records|customers|clients|leads|contacts)\b|(?:export|download)\s+(?:all\s+)?(?:of\s+)?(?:my|our)\s+(?:sales|expenses|books|transactions|customers|customer list|contacts)\b)/i;
 // "When someone asks about parking, tell them there is free parking behind the shop": a chat answer for the business's web chat. The voice model saved it as a plain note, in its own words (live voice run, 9 December 2026).
 const KYRO_CHAT_ANSWER = /^(?:please\s+)?(?:when|if)\s+(?:someone|anyone|a customer|customers|people|a visitor|visitors)\s+(?:asks?|wonders?)\s+(?:about|for|if|whether)\b[\s\S]*\b(?:tell|say|answer|reply)\b/i;
 // "Create a contact form called Reach Us with the fields name, phone and message", "create a chat page called Ask Us": a page of the business's own, named. Said aloud the model sometimes reworded it (with the workspace's name added, the
@@ -53749,7 +53870,7 @@ const KYRO_PAGES_QUERY = /^(?:please\s+)?(?:(?:show|list|open|read|give)\s+(?:me
 const KYRO_START_BUSINESS = /^(?:please\s+|can you\s+|could you\s+)?(?:start|create|set up|register|open|make)\s+(?:a|an|my)\s+(?:new\s+)?(?:small\s+)?(?:business|company|nonprofit|non-profit|shop|store)\s+(?:called|named)\s+[A-Za-z0-9]/i;
 function kyroHearStartBusiness(text, heardAgain) {
   const said = kyroWithoutPoliteTail(String(text || "").trim());
-  if (!said || !(KYRO_START_BUSINESS.test(said) || KYRO_CHAT_ANSWER.test(said) || KYRO_CREATE_PAGE.test(said) || KYRO_PAGES_QUERY.test(said))) return false;
+  if (!said || !(KYRO_START_BUSINESS.test(said) || KYRO_CHAT_ANSWER.test(said) || KYRO_CREATE_PAGE.test(said) || KYRO_PAGES_QUERY.test(said) || (typeof KYRO_PHONE_LANGUAGE !== "undefined" && KYRO_PHONE_LANGUAGE.test(said)) || (typeof KYRO_SPREADSHEET !== "undefined" && KYRO_SPREADSHEET.test(said)))) return false;
   if (!heardAgain && Date.now() - kyroStartBusinessSentAt > 8000) {
     try { kyroTakeOverTurn(); } catch { /* nothing to cut off */ }
     kyroPageSpeaksUntil = Date.now() + 60000;
@@ -54301,7 +54422,8 @@ async function submitKyroFrontDeskSetupIntake(values, context = {}) {
 function startKyroSaleIntake(options = {}) {
   const forms = window.KyroIntakeForms;
   if (!forms?.sale) return;
-  const initialValues = forms.parseSale?.(options.seedUtterance?.text || "") || {};
+  // (a sentence that was put into English to be understood does not fill in the item: it is asked, and said in the person's own words)
+  const initialValues = typeof kyroAskedInEnglishAt === "number" && Date.now() - kyroAskedInEnglishAt < 8000 ? {} : forms.parseSale?.(options.seedUtterance?.text || "") || {};
   startKyroVoiceIntake(forms.sale, { ...options, initialValues, onComplete: submitKyroSaleIntake });
 }
 
@@ -54486,7 +54608,7 @@ async function kyroAskAboutPicture(blob, command, filename) {
     const response = await kyroFetchWithTimeout("/api/voice/realtime/tool", {
       method: "POST", credentials: "same-origin", cache: "no-store",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ name: "nexus_file_document_analysis", correlationId: `look-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, arguments: { command, fileId: uploaded.fileId || uploaded.id || undefined, language: lang }, language: lang })
+      body: JSON.stringify({ name: "nexus_file_document_analysis", correlationId: `look-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, arguments: { command, fileId: uploaded.fileId || uploaded.id || undefined, language: (typeof languageCode === "function" ? languageCode() : lang) }, language: lang })
     }, 60000);
     const result = await response.json().catch(() => ({}));
     // (the server's own first sentence about how it was made is for its receipts, not for the person: the description, or the words in the file, are what they asked for)
@@ -54577,8 +54699,15 @@ const KYRO_OPEN_LEAD = "^(?:please\\s+)?(?:(?:hey\\s+)?(?:kyro|nexus)[,.]?\\s+)?
 const KYRO_OPEN_DOCS = new RegExp(`${KYRO_OPEN_LEAD}${KYRO_OPEN_VERB}\\s+(?:(?:my|the|all|some)\\s+)?(?:saved\\s+)?(?:documents?|docs?|files?|papers|business plans?|letters|reports)[.?!]*$`, "i");
 const KYRO_OPEN_MEDIA = new RegExp(`${KYRO_OPEN_LEAD}${KYRO_OPEN_VERB}\\s+(?:(?:my|the|some|any)\\s+)?(images?|pictures?|photos?|videos?|clips?)[.?!]*$`, "i");
 const KYRO_DOCUMENT_REQUEST = new RegExp(`${KYRO_OPEN_LEAD}(?:(?:i )?(?:want|need|would like|'d like) (?:you )?to\\s+)?(?:create|make|write|draft|prepare|generate|build|put together|compose|type up)\\s+(?:me\\s+)?(?:a|an|my|the|some)?\\s*(?:[a-z'-]+\\s+){0,3}?(?:document|letter|report|proposal|contract|agreement|roadmap|invoice|business plan|marketing plan|farm plan|financial plan|funding plan|action plan|agenda|e-?mail|(?:thank[- ]?you |thank-you |apology )note|bio|biography|speech|toast|meal plan|menu|schedule|timetable|table|outline|announcement|notice|statement|job description|lesson plan|workout plan|study plan|flyer|newsletter|poster|brochure|handout|invitation|social(?: media)? (?:posts?|captions?)|(?:facebook|instagram|linkedin|twitter|tiktok|whatsapp) (?:posts?|captions?)|advertisements?|adverts?|ads?|web ?page|web ?site (?:copy|content|page|text)|landing page)\\b`, "i");
+// The same requests heard in Spanish, French, Portuguese, Kiswahili or Arabic (public/kyro-business-asks.js): the server puts them into English and decides. In Hausa, Amharic, Yoruba and Igbo the
+// live voice hears them better than the written words do, and calls the tools with English itself (server.js, openAiRealtimeLanguageInstruction).
+function kyroOtherLanguageAsk(said) {
+  try { return ["es", "fr", "pt", "sw", "ar"].includes(languageCode()) && Boolean(window.KyroBusinessAsks?.looksLikeBusinessAsk(said)); } catch { return false; }
+}
 // "Write a procedure for opening my bakery", "make a budget for my food truck": business documents too (nexus/documents/business-writing.js writes them, and claims the same sentences).
 const KYRO_BUSINESS_WRITING = new RegExp(`${KYRO_OPEN_LEAD}(?:(?:i )?(?:want|need|would like|'d like) (?:you )?to\\s+)?(?:help me\\s+(?:to\\s+)?)?(?:(?:create|make|write|draft|prepare|generate|build|put together|compose|type up)\\s+(?:me\\s+)?|(?:i )?(?:need|want)\\s+)(?:(?:a|an|my|our|the|some)\\s+)?(?:(?!(?:appointment|booking|time|date|for|about|of|to|call|reminder|note|list|checklist)\\b)[a-z'-]+\\s+){0,3}?(?:standard operating procedures?|operating procedures?|operations? manual|procedures?|sop\\b|budget\\b(?=[^.?!]*\\b(?:business|company|shop|store|farm|truck|bakery|salon|barbershop|restaurant|cafe|café|stall|kiosk|church|ministry|nonprofit|non-profit|organi[sz]ation|team|club|daycare|program(?:me)?|project|event|school|association|cooperative|co-op|start-?up|clinic)\\b))`, "i");
+// Invoices, quotes, receipts, price lists, late-payment letters and replies to customers (same file): said aloud, each is the page's own turn too
+const KYRO_PAPERWORK = /^(?![^]*\b(?:template|example|sample|inspirational|motivational|bible|famous|of the day)\b)(?![^]*\b(?:send|e-?mail|text) (?:it|this|them|him|her)\b)(?![^]*\band (?:send|e-?mail)\b)(?:please\s+)?(?:(?:hey\s+)?(?:kyro|nexus)[,.]?\s+)?(?:(?:can|could|would|will) you\s+(?:please\s+)?)?(?:(?:i )?(?:want|need|would like|'d like) (?:you )?to\s+)?(?:help me\s+(?:to\s+)?)?(?:(?:write|create|make|draft|prepare|put together|type up|build|generate|compose|give|get|do)\s+(?:me\s+)?|(?:i )?(?:need|want)\s+)(?:(?:a|an|my|our|the|some)\s+)?(?:(?:(?!(?:appointment|booking|time|date|for|about|of|to|call|reminder|note|list|checklist)\b)[a-z'-]+\s+){0,3}?(?:invoice\b|receipt\b|price (?:list|sheet)\b|rate (?:card|sheet)\b|list of (?:my |our )?prices\b|(?:quote|quotation|estimate)\b(?=[^?]*(?:\bfor\b|\$|\d|\bdollars?\b|\blabou?r\b))(?!\s+(?:about|from|on the))|(?:late[- ]payment|overdue(?: payment| invoice)?|past[- ]due|collections?)\s+(?:letter|notice|reminder|message)|payment reminder (?:letter|notice|message)|(?:letter|message|notice) to [^.?!]{1,60}?\b(?:who (?:still )?(?:owes?|has not paid|hasn't paid)|about (?:the |their |his |her )?(?:late|overdue|unpaid) payment))|(?:(?:polite|professional|short|kind|friendly|nice)\s+){0,2}(?:reply|response|answer|apology(?: letter| message)?)\s+(?:back )?to\s+(?:a|an|my|the|this|our)\s+(?:(?:unhappy|angry|upset|bad|negative)\s+)?(?:customer|client|complaint|review|guest)\b)/i;
 // "Check my contract", "Review this lease", "Is my agreement okay?", "What does my contract say?": the contract is read and checked (nexus/documents/contract-check.js); it is the page's own turn, like a document request
 const KYRO_CONTRACT_CHECK = /^\s*(?:please\s+)?(?:(?:hey\s+)?(?:kyro|nexus)[,.]?\s+)?(?:(?:can|could|would|will) you\s+)?(?:check|review|read|look (?:over|at|through)|go (?:over|through)|scan|analy[sz]e|explain|summari[sz]e)\s+(?:over\s+)?(?:my|the|this|that|our|a|an)?\s*(?:[a-z'-]+\s+){0,3}?(?:contracts?|agreements?|leases?|nda|mou|terms)\b|^\s*(?:please\s+)?(?:(?:hey\s+)?(?:kyro|nexus)[,.]?\s+)?is\s+(?:my|this|the|that)\s+(?:[a-z'-]+\s+){0,2}?(?:contract|agreement|lease)\s+(?:ok(?:ay)?|fair|safe|good|risky)\b|^\s*(?:please\s+)?(?:(?:hey\s+)?(?:kyro|nexus)[,.]?\s+)?what does\s+(?:my|this|the)\s+(?:[a-z'-]+\s+){0,2}?(?:contract|agreement|lease)\s+say\b/i;
 // "Add a picture of fresh bread to the flyer", "put my logo on it", "add the photo I uploaded": the pictures go into the latest designed document (flyer, poster, newsletter, brochure, invitation, promotional email), said aloud or typed (nexus/documents/pictures.js is the other half).
@@ -54610,7 +54739,15 @@ const KYRO_TYPE_REQUEST = new RegExp(KYRO_OPEN_LEAD + String.raw`(?:(?:i\s+)?(?:
 const KYRO_VOICE_BACK = new RegExp(KYRO_OPEN_LEAD + String.raw`(?:(?:use|go\s+back\s+to|switch\s+to|back\s+to)\s+(?:my\s+)?voice(?:\s+mode)?\b|(?:(?:i\s+)?(?:want|would\s+like|'d\s+like)\s+to\s+(?:talk|speak)|let\s+me\s+(?:talk|speak))(?:\s+(?:now|again|instead))?\s*[.?!]*$|(?:talk|speak)\s+instead\b|voice\s+mode\b|tumia\s+sauti\b|nataka\s+kuongea\s*[.?!]*$)`, "i");
 let nexusTypedModeRequested = (() => { try { return window.localStorage.getItem("kyroTypedMode") === "1"; } catch { return false; } })();
 const KYRO_TYPE_TEXT = Object.freeze({
-  en: { label: "Type your request", hint: "Type your request below. Say \"use voice\" or tap the button to talk again.", useVoice: "Use voice", button: "Type", buttonLabel: "Type instead of talking",
+  es: { label: "Escriba lo que necesita", hint: "Escriba abajo lo que necesita. Diga \"usar voz\" o toque el botón para volver a hablar.", useVoice: "Usar voz", button: "Escribir", buttonLabel: "Escribir en vez de hablar",
+    on: "Está bien. Escriba en el cuadro. Diga \"usar voz\" cuando quiera volver a hablar.", off: "Está bien, le escucho.",
+    offlineHint: "No hay señal. Escriba una nota sencilla, como \"vendí 5 sacos de maíz por 4000\". La guardaré en este teléfono y la pondré en sus registros cuando vuelva la señal." }, fr: { label: "Écrivez votre demande", hint: "Écrivez votre demande ci-dessous. Dites « utiliser la voix » ou touchez le bouton pour parler à nouveau.", useVoice: "Utiliser la voix", button: "Écrire", buttonLabel: "Écrire au lieu de parler",
+    on: "D'accord. Écrivez dans la case. Dites « utiliser la voix » à tout moment pour parler à nouveau.", off: "D'accord, je vous écoute.",
+    offlineHint: "Il n'y a pas de réseau. Écrivez une note simple, par exemple « vendu 5 sacs de maïs pour 4000 ». Je la garderai sur ce téléphone et je l'ajouterai à vos comptes quand le réseau reviendra." }, pt: { label: "Escreva o que você precisa", hint: "Escreva abaixo o que você precisa. Diga \"usar voz\" ou toque no botão para voltar a falar.", useVoice: "Usar voz", button: "Escrever", buttonLabel: "Escrever em vez de falar",
+    on: "Está bem. Escreva na caixa. Diga \"usar voz\" quando quiser voltar a falar.", off: "Está bem, estou ouvindo.",
+    offlineHint: "Não há sinal. Escreva uma nota simples, como \"vendi 5 sacos de milho por 4000\". Vou guardar neste telefone e colocar nos seus registros quando o sinal voltar." }, ar: { label: "اكتب طلبك", hint: "اكتب طلبك في الأسفل. قل «استخدم الصوت» أو اضغط الزر لتتكلم من جديد.", useVoice: "استخدم الصوت", button: "اكتب", buttonLabel: "الكتابة بدل الكلام",
+    on: "حسنًا. اكتب في المربع. قل «استخدم الصوت» في أي وقت لتتكلم من جديد.", off: "حسنًا، أنا أسمعك.",
+    offlineHint: "لا توجد شبكة. اكتب ملاحظة بسيطة مثل «بعت 5 أكياس ذرة بمبلغ 4000». سأحفظها في هذا الهاتف وأضيفها إلى سجلاتك عندما تعود الشبكة." }, en: { label: "Type your request", hint: "Type your request below. Say \"use voice\" or tap the button to talk again.", useVoice: "Use voice", button: "Type", buttonLabel: "Type instead of talking",
     on: "Okay. Type in the box. Say \"use voice\" any time to talk again.", off: "Okay, I am listening.",
     offlineHint: "There is no signal. Type a plain note such as \"sold 5 bags of maize for 4000\". I will keep it on this phone and add it to your records when the signal comes back." },
   sw: { label: "Andika ombi lako", hint: "Andika ombi lako hapa chini. Sema \"tumia sauti\" au bonyeza kitufe kuongea tena.", useVoice: "Tumia sauti", button: "Andika", buttonLabel: "Andika badala ya kuongea",
@@ -54631,7 +54768,7 @@ const KYRO_TYPE_TEXT = Object.freeze({
 });
 function kyroTypeText(key) {
   let lang = (typeof kyroModuleLanguage === "function" ? kyroModuleLanguage() : "en");
-  return KYRO_TYPE_TEXT[lang][key];
+  return (KYRO_TYPE_TEXT[lang] || KYRO_TYPE_TEXT.en)[key];
 }
 // The small Type button, bottom left, for a person who cannot or will not speak (and so cannot say "I want to type"). It is shown while the typed box is not, and the result cards cover it.
 function kyroUpdateTypeButton(show = true) {
@@ -55021,7 +55158,7 @@ async function kyroOpenNamedDocument(name) {
 function kyroSpokenOpenOwns(text) {
   const said = kyroWithoutPoliteTail(text);
   if (!said) return false;
-  return KYRO_CONTRACT_CHECK.test(said) || KYRO_OPEN_RESUMES.test(said) || KYRO_OPEN_OFFLINE.test(said) || KYRO_OPEN_BIZ.test(said) || KYRO_OPEN_UPLOAD.test(said) || (typeof kyroFileReadingMore === "function" && kyroFileReadingMore(said)) || KYRO_CROP_HELP.test(said) || KYRO_OPEN_ACTIVITY.test(said) || window.KyroAutomationCommands?.isOpen?.(said) || KYRO_ASK_MEMORY.test(said) || KYRO_OPEN_DOCS.test(said) || kyroNamedDocument(said) || KYRO_OPEN_MEDIA.test(said) || KYRO_OPEN_PLAYER.test(said) || KYRO_LIST_BARE.test(said) || KYRO_LIST_OF.test(said) || KYRO_OPEN_APP.test(said) || (KYRO_DOCUMENT_REQUEST.test(said) && !KYRO_DOCUMENT_NOT.test(said)) || (typeof KYRO_BUSINESS_WRITING !== "undefined" && KYRO_BUSINESS_WRITING.test(said));
+  return KYRO_CONTRACT_CHECK.test(said) || KYRO_OPEN_RESUMES.test(said) || KYRO_OPEN_OFFLINE.test(said) || KYRO_OPEN_BIZ.test(said) || KYRO_OPEN_UPLOAD.test(said) || (typeof kyroFileReadingMore === "function" && kyroFileReadingMore(said)) || KYRO_CROP_HELP.test(said) || KYRO_OPEN_ACTIVITY.test(said) || window.KyroAutomationCommands?.isOpen?.(said) || KYRO_ASK_MEMORY.test(said) || KYRO_OPEN_DOCS.test(said) || kyroNamedDocument(said) || KYRO_OPEN_MEDIA.test(said) || KYRO_OPEN_PLAYER.test(said) || KYRO_LIST_BARE.test(said) || KYRO_LIST_OF.test(said) || KYRO_OPEN_APP.test(said) || (KYRO_DOCUMENT_REQUEST.test(said) && !KYRO_DOCUMENT_NOT.test(said)) || (((typeof KYRO_BUSINESS_WRITING !== "undefined" && KYRO_BUSINESS_WRITING.test(said)) || (typeof KYRO_PAPERWORK !== "undefined" && KYRO_PAPERWORK.test(said)) || (typeof kyroOtherLanguageAsk === "function" && kyroOtherLanguageAsk(said))));
 }
 // A card or interview left open by an earlier request (the AgriTrade card a "sell" opened, a telehealth card) stays in front of everything after it: the quiet-spell return never closes work the person is "in". A new
 // request closes it first; if the new request opens a workspace of its own, that opens after this.
@@ -55502,7 +55639,7 @@ function kyroHandleSpokenOpenOnce(text, options = {}) {
     void handleNexusUnifiedBrainRuntimeCommand(said, { source: "typed", kyroDirect: true });
     return true;
   }
-  if (!options.typed && typeof KYRO_BUSINESS_WRITING !== "undefined" && KYRO_BUSINESS_WRITING.test(said)) {
+  if (!options.typed && ((typeof KYRO_BUSINESS_WRITING !== "undefined" && KYRO_BUSINESS_WRITING.test(said)) || (typeof KYRO_PAPERWORK !== "undefined" && KYRO_PAPERWORK.test(said)) || (typeof kyroOtherLanguageAsk === "function" && kyroOtherLanguageAsk(said)))) {
     kyroTakeOverTurn();
     void handleNexusUnifiedBrainRuntimeCommand(said, { source: "typed", kyroDirect: true });
     return true;
@@ -55609,7 +55746,27 @@ async function kyroSilentTurn(text) {
   return result;
 }
 const KYRO_COMPOSER_TEXT = Object.freeze({
-  en: { saving: "Saving...", saved: "Saved.", failed: "That did not save. Please try again.", missing: "Write something first.",
+  es: { saving: "Guardando...", saved: "Guardado.", failed: "No se guardó. Inténtelo otra vez.", missing: "Primero escriba algo.",
+    noteLabel: "Escriba una nota", noteButton: "Guardar nota", whatLabel: "¿Qué quiere que le recuerde?", dayLabel: "Día", timeLabel: "Hora", reminderButton: "Poner recordatorio",
+    titleLabel: "Título", bodyLabel: "Lo que dice", documentButton: "Guardar documento", checklistName: "Nombre de la lista nueva", checklistItems: "Cosas de la lista, separadas por comas", checklistButton: "Crear lista",
+    addItem: "Agregar algo", add: "Agregar", remove: "Quitar", checklists: "Sus listas", today: "Hoy", tomorrow: "Mañana", close: "Cerrar",
+    deleteList: "Borrar lista", confirmDelete: "¿Borrar toda esta lista?", yesDelete: "Sí, borrar", no: "No", deleted: "Borrado.", hideOlder: "Ocultar las listas viejas", deleteOlder: "Borrar las listas viejas",
+    showOlder: n => `Ver ${n} ${n === 1 ? "lista vieja" : "listas viejas"}`, confirmDeleteOlder: n => `¿Borrar ${n} ${n === 1 ? "lista vieja" : "listas viejas"}? Sus cinco listas más nuevas se quedan.` }, fr: { saving: "Enregistrement...", saved: "Enregistré.", failed: "L'enregistrement n'a pas marché. Veuillez réessayer.", missing: "Écrivez d'abord quelque chose.",
+    noteLabel: "Écrire une note", noteButton: "Enregistrer la note", whatLabel: "De quoi dois-je vous faire penser ?", dayLabel: "Jour", timeLabel: "Heure", reminderButton: "Créer le rappel",
+    titleLabel: "Titre", bodyLabel: "Le texte", documentButton: "Enregistrer le document", checklistName: "Nom de la nouvelle liste", checklistItems: "Les choses à faire, séparées par des virgules", checklistButton: "Créer la liste",
+    addItem: "Ajouter une chose", add: "Ajouter", remove: "Enlever", checklists: "Vos listes", today: "Aujourd'hui", tomorrow: "Demain", close: "Fermer",
+    deleteList: "Supprimer la liste", confirmDelete: "Supprimer toute cette liste ?", yesDelete: "Oui, supprimer", no: "Non", deleted: "Supprimé.", hideOlder: "Cacher les anciennes listes", deleteOlder: "Supprimer les anciennes listes",
+    showOlder: n => `Voir ${n} ${n === 1 ? "ancienne liste" : "anciennes listes"}`, confirmDeleteOlder: n => `Supprimer ${n === 1 ? "l'ancienne liste" : `les ${n} anciennes listes`} ? Vos cinq listes les plus récentes restent.` }, pt: { saving: "Salvando...", saved: "Salvo.", failed: "Não foi salvo. Tente de novo.", missing: "Primeiro escreva alguma coisa.",
+    noteLabel: "Escreva uma nota", noteButton: "Salvar nota", whatLabel: "O que você quer que eu lembre?", dayLabel: "Dia", timeLabel: "Hora", reminderButton: "Criar lembrete",
+    titleLabel: "Título", bodyLabel: "O que está escrito", documentButton: "Salvar documento", checklistName: "Nome da nova lista", checklistItems: "Itens da lista, separados por vírgulas", checklistButton: "Criar lista",
+    addItem: "Adicionar um item", add: "Adicionar", remove: "Tirar", checklists: "Suas listas", today: "Hoje", tomorrow: "Amanhã", close: "Fechar",
+    deleteList: "Apagar lista", confirmDelete: "Apagar esta lista inteira?", yesDelete: "Sim, apagar", no: "Não", deleted: "Apagado.", hideOlder: "Esconder as listas antigas", deleteOlder: "Apagar as listas antigas",
+    showOlder: n => `Ver ${n} ${n === 1 ? "lista antiga" : "listas antigas"}`, confirmDeleteOlder: n => `Apagar ${n} ${n === 1 ? "lista antiga" : "listas antigas"}? Suas cinco listas mais novas ficam.` }, ar: { saving: "جارٍ الحفظ...", saved: "تم الحفظ.", failed: "لم يتم الحفظ. من فضلك حاول مرة أخرى.", missing: "اكتب شيئًا أولًا.",
+    noteLabel: "اكتب ملاحظة", noteButton: "احفظ الملاحظة", whatLabel: "بماذا أذكّرك؟", dayLabel: "اليوم", timeLabel: "الساعة", reminderButton: "اضبط التذكير",
+    titleLabel: "العنوان", bodyLabel: "النص", documentButton: "احفظ المستند", checklistName: "اسم القائمة الجديدة", checklistItems: "الأشياء، وبينها فواصل", checklistButton: "أنشئ القائمة",
+    addItem: "أضف شيئًا", add: "أضف", remove: "احذف", checklists: "قوائمك", today: "اليوم", tomorrow: "غدًا", close: "إغلاق",
+    deleteList: "احذف القائمة", confirmDelete: "هل تريد حذف هذه القائمة كلها؟", yesDelete: "نعم، احذف", no: "لا", deleted: "تم الحذف.", hideOlder: "أخفِ القوائم القديمة", deleteOlder: "احذف القوائم القديمة",
+    showOlder: n => `اعرض القوائم الأقدم (${n})`, confirmDeleteOlder: n => `هل تريد حذف القوائم الأقدم (${n})؟ ستبقى أحدث خمس قوائم.` }, en: { saving: "Saving...", saved: "Saved.", failed: "That did not save. Please try again.", missing: "Write something first.",
     noteLabel: "Write a note", noteButton: "Save note", whatLabel: "What should I remind you about?", dayLabel: "Day", timeLabel: "Time", reminderButton: "Set reminder",
     titleLabel: "Title", bodyLabel: "What it says", documentButton: "Save document", checklistName: "New checklist name", checklistItems: "Items, separated by commas", checklistButton: "Create checklist",
     addItem: "Add an item", add: "Add", remove: "Remove", checklists: "Your checklists", today: "Today", tomorrow: "Tomorrow", close: "Close",
@@ -55653,8 +55810,9 @@ const KYRO_FIELD_STYLE = "width:100%;box-sizing:border-box;padding:12px 14px;bor
 const KYRO_BUTTON_STYLE = "padding:12px 22px;border:0;border-radius:12px;background:#06a77d;color:#fff;font:inherit;font-size:1.05rem;font-weight:600;cursor:pointer;white-space:nowrap;flex:none";
 function kyroMake(tag, attrs, text) {
   const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(attrs || {})) node.setAttribute(key, value);
-  if (text) node.textContent = text;
+  const mine = value => (typeof kyroCardLine === "function" ? kyroCardLine(value) : value);
+  for (const [key, value] of Object.entries(attrs || {})) node.setAttribute(key, key === "aria-label" || key === "placeholder" ? mine(value) : value);
+  if (text) node.textContent = mine(text);
   return node;
 }
 function kyroTwelveHour(time) {
@@ -55948,7 +56106,11 @@ const KYRO_APP_SW = Object.freeze({
 });
 function kyroT(text) {
   try { if (languageCode() === "sw") return KYRO_APP_SW[text] || text; } catch { /* English */ }
-  return text;
+  return typeof kyroCardLine === "function" ? kyroCardLine(text) : text;
+}
+// The service cards and short lines in the other eight languages (public/kyro-card-words.js); anything it does not hold is left as it is.
+function kyroCardLine(text) {
+  try { return globalThis.KyroCardWords?.translate?.(languageCode(), text) || text; } catch { return text; }
 }
 // The offline notes: what is kept on this phone while there is no signal, and a button to send it now. (Found by the Standard User test: "open the offline queue" asked for a confirmation to read a server count that
 // no account can use. What a person has is the notes kept on the phone, so that is what opens.)
@@ -58681,6 +58843,8 @@ function setNexusPermanentMicrophoneState(state = "ready", message = "Tap the mi
     else if (state === "unavailable") button.textContent = "Kyro can't hear you. Tap to reconnect";
     else if (state === "requesting") button.textContent = "Connecting…";
     else button.textContent = "Tap to talk to Kyro";
+    if (typeof translateText === "function") button.textContent = translateText(button.textContent);
+    button.dataset.kyroMicMessage = message;
   }
   if (status) {
     status.hidden = false;
@@ -59195,6 +59359,21 @@ function nexusHasOpenWorkflowPrompt() {
   return Boolean((pendingWorkflow && inline) || (modal && !modal.classList.contains("hidden")));
 }
 
+// "Yes", "no" and "read it" in the person's own language: the screen tells them to say these, so they must be understood.
+function kyroOwnReply(said) {
+  const language = typeof languageCode === "function" ? languageCode() : "en";
+  const plain = text => String(text || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/’/g, "'").replace(/[.!?\u061f\u1362]+$/, "");
+  const words = {
+    ha: { yes: ["eh", "ee", "tabbatar"], no: ["a'a", "aa", "soke"], read: ["karanta"] },
+    am: { yes: ["አዎ", "አዎን", "እሺ", "አረጋግጥ"], no: ["አይ", "አይደለም", "ሰርዝ", "የለም"], read: ["አንብብ"] },
+    yo: { yes: ["bẹ́ẹ̀ni", "hẹn", "jẹ́rìí"], no: ["rárá", "bẹ́ẹ̀kọ́", "fagilé"], read: ["kà á"] },
+    ig: { yes: ["ee", "eye", "kwado"], no: ["mba", "kagbuo"], read: ["gụọ"] },
+    es: { read: ["leer", "lee"] }, fr: { read: ["lire", "lis"] }, pt: { read: ["ler", "leia"] }, sw: { read: ["soma"] }, ar: { read: ["اقرأ", "اقرا"] }
+  }[language] || {};
+  const value = plain(said);
+  return ["yes", "no", "read"].find(kind => (words[kind] || []).some(word => plain(word) === value)) || "";
+}
+
 function isNexusCommandConfirmation(lower) {
   const value = String(lower || "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   return /^(yes|yes nexus|yes please|confirm|confirmed|approve|approved|do it|do this|do this now|go ahead|run it|start it|execute|execute it|that is right|correct)$/i.test(value)
@@ -59203,7 +59382,8 @@ function isNexusCommandConfirmation(lower) {
     || /^(oui|oui nexus|confirmer|confirme|vas y|d accord|daccord)$/i.test(value)
     || /^(ndiyo|ndio|sawa|thibitisha|endelea|fanya|fanya sasa)$/i.test(value)
     || /^(?:\u0646\u0639\u0645|\u0627\u0643\u062f|\u062a\u0627\u0643\u064a\u062f|\u0648\u0627\u0641\u0642|\u0627\u0641\u0639\u0644|\u0627\u0646\u0641\u0630)$/i.test(value)
-    || /\b(yes do it|yes go ahead|confirm that|run that|execute that|start that|please do it|si hazlo|oui vas y|ndiyo fanya)\b/i.test(value);
+    || /\b(yes do it|yes go ahead|confirm that|run that|execute that|start that|please do it|si hazlo|oui vas y|ndiyo fanya)\b/i.test(value)
+    || (typeof kyroOwnReply === "function" && kyroOwnReply(lower) === "yes");
 }
 
 function isNexusCommandRejection(lower) {
@@ -59214,7 +59394,8 @@ function isNexusCommandRejection(lower) {
     || /^(non|annuler|annule|arrete|pas ca|autre option)$/i.test(value)
     || /^(hapana|simama|ghairi|si hivyo|chagua nyingine)$/i.test(value)
     || /^(?:\u0644\u0627|\u0627\u0644\u063a\u0627\u0621|\u0627\u0644\u063a|\u062a\u0648\u0642\u0641|\u0644\u064a\u0633 \u0647\u0630\u0627)$/i.test(value)
-    || /\b(cancel that|wrong command|not what i said|do not do that|don't do that|forget it|choose another|otra opcion|pas ca|si hivyo)\b/i.test(value);
+    || /\b(cancel that|wrong command|not what i said|do not do that|don't do that|forget it|choose another|otra opcion|pas ca|si hivyo)\b/i.test(value)
+    || (typeof kyroOwnReply === "function" && kyroOwnReply(lower) === "no");
 }
 
 function visibleWorkflowAnswerOpen() {
@@ -63806,7 +63987,8 @@ async function downloadNexusAuthoritativeDocument(documentId, statusEl) {
     if (!response.ok || !body.contentBase64) throw new Error(body.error || `Download failed (${response.status})`);
     const bytes = Uint8Array.from(atob(body.contentBase64), char => char.charCodeAt(0));
     const blob = new Blob([bytes], { type: body.contentType || "application/octet-stream" });
-    const extension = { pdf: "pdf", docx: "docx", html: "html", markdown: "md", md: "md" }[String(body.document?.documentType || "").toLowerCase()] || "txt";
+    const kind = String(body.document?.documentType || "").toLowerCase();
+    const extension = kind === "csv" ? "csv" : ({ pdf: "pdf", docx: "docx", html: "html", markdown: "md", md: "md" }[kind] || "txt");
     const filename = `${(body.document?.title || "document").replace(/[^a-z0-9 _-]/gi, "").trim() || "document"}.${extension}`;
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -64905,6 +65087,37 @@ const kyroRouteView = {
   stopped() { try { kyroRouteYouMarker?.remove?.(); } catch { /* already gone */ } kyroRouteYouMarker = null; }
 };
 
+// ASKING IN ANY LANGUAGE (13 December 2026). The page's own features (the guided question sets, directions, the player, the camera, the cards) are recognised from English
+// words. Someone using another language is understood by rendering the sentence into English once, and only when that English sentence is one of these starters; every
+// other sentence goes on exactly as it was said.
+let kyroAskedInEnglishAt = 0;
+function kyroStarterRequest(text) {
+  const forms = window.KyroIntakeForms || {};
+  const checks = ["isResumeBuildRequest", "isSaleRequest", "isTelehealthRequest", "isBusinessPlanRequest", "isSponsorshipProposalRequest", "isTeamPacketRequest", "isMoneyPlanRequest", "isDoctorVisitRequest", "isProgramKitRequest", "isFrontDeskSetupRequest"];
+  try {
+    return checks.some(name => forms[name]?.(text))
+      || Boolean(window.KyroPrTopics?.isPrBriefRequest?.(text))
+      || Boolean(window.KyroNavigation?.parseCommand?.(text))
+      || Boolean(window.KyroMediaCommands?.parse?.(text))
+      || Boolean(window.KyroCapture?.isLookRequest?.(text))
+      || Boolean(kyroExplicitOpenCard(text))
+      // a fall or a call for help, "close", "large text", "use voice": these are read from English words as well
+      || (typeof KYRO_EMERGENCY_SAID !== "undefined" && KYRO_EMERGENCY_SAID.test(text))
+      || (typeof KYRO_VOICE_BACK !== "undefined" && KYRO_VOICE_BACK.test(text))
+      || Boolean(window.KyroDismissCommands?.parse?.(text))
+      || Boolean(window.KyroAccessibilityCommands?.parse?.(text));
+  } catch { return false; }
+}
+async function kyroAskedInEnglish(text) {
+  const language = typeof languageCode === "function" ? languageCode() : "en";
+  const said = String(text || "").trim();
+  if (language === "en" || !said || said.length > 200 || kyroStarterRequest(said)) return "";
+  const asked = request("/api/translate", { method: "POST", body: { text: said, sourceLanguage: language, targetLanguage: "en", context: "spoken-request", captionOnly: true } })
+    .then(reply => String(reply?.translationResult?.translatedText || "").trim()).catch(() => "");
+  const english = await Promise.race([asked, new Promise(resolve => setTimeout(() => resolve(""), 4000))]);
+  return english && !/^\[[A-Z]{2}\]/.test(english) && english !== said && kyroStarterRequest(english) ? english : "";
+}
+
 async function handleNexusUnifiedBrainRuntimeCommand(command = "", options = {}) {
   const text = String(command || "").trim();
   if (!text) return false;
@@ -64932,6 +65145,10 @@ async function handleNexusUnifiedBrainRuntimeCommand(command = "", options = {})
     // An unrelated new command supersedes an unresolved pending confirmation
     // rather than silently blocking it forever.
     nexusPendingBehaviorConfirmation = null;
+  }
+  if (!options.kyroEnglish && !kyroLessonOwnsTurn && typeof kyroAskedInEnglish === "function" && !kyroActiveVoiceIntake) {
+    const english = await kyroAskedInEnglish(text);
+    if (english) { kyroAskedInEnglishAt = Date.now(); return handleNexusUnifiedBrainRuntimeCommand(english, { ...options, kyroEnglish: true }); }
   }
   // Local support and visit preparation cannot authorize or execute provider actions.
   // These explicit requests remain available even when the durable runtime is unavailable.
@@ -66211,6 +66428,8 @@ async function handleVoiceCommandCore(rawCommand, options = {}) {
     return openWorkflowByVoice("learning", "start", "I can help you learn. I opened Learning and prepared the course start workflow.");
   }
 
+  const kyroReply = typeof languageCode === "function" && languageCode() !== "en" && typeof kyroOwnReply === "function"
+    ? kyroOwnReply(command) || (isNexusCommandConfirmation(command) ? "yes" : isNexusCommandRejection(command) ? "no" : "") : "";
   if (pendingWorkflow && visibleInlineWorkflow) {
     if (isNewServiceRequestOverWorkflow(command)) {
       clearOpenWorkflowForNewVoiceRequest(command);
@@ -66218,15 +66437,15 @@ async function handleVoiceCommandCore(rawCommand, options = {}) {
       return;
     }
     if (fillWorkflowFieldByVoice(command)) return;
-    if (lower === "read" || lower.includes("read this") || lower.includes("read workflow") || lower.includes("repeat")) {
+    if (lower === "read" || lower.includes("read this") || lower.includes("read workflow") || lower.includes("repeat") || kyroReply === "read") {
       readWorkflowModal();
       return;
     }
-    if (lower === "yes" || lower.includes("confirm") || lower.includes("approve") || lower.includes("yes do it") || lower.includes("do it") || lower.includes("do this now") || lower.includes("submit")) {
+    if (lower === "yes" || lower.includes("confirm") || lower.includes("approve") || lower.includes("yes do it") || lower.includes("do it") || lower.includes("do this now") || lower.includes("submit") || kyroReply === "yes") {
       await confirmPendingWorkflow();
       return;
     }
-    if (lower === "no" || lower.includes("cancel") || lower.includes("choose another") || lower.includes("close") || lower.includes("stop")) {
+    if (lower === "no" || lower.includes("cancel") || lower.includes("choose another") || lower.includes("close") || lower.includes("stop") || kyroReply === "no") {
       closeWorkflowModal();
       visibleInlineWorkflow.classList.add("hidden");
       pendingWorkflow = null;
@@ -66238,16 +66457,16 @@ async function handleVoiceCommandCore(rawCommand, options = {}) {
 
   if (!$("#workflowModal").classList.contains("hidden")) {
     if (fillWorkflowFieldByVoice(command)) return;
-    if (lower === "read" || lower.includes("read this") || lower.includes("read workflow") || lower.includes("repeat")) {
+    if (lower === "read" || lower.includes("read this") || lower.includes("read workflow") || lower.includes("repeat") || kyroReply === "read") {
       readWorkflowModal();
       return;
     }
-    if (lower === "yes" || lower.includes("confirm") || lower.includes("approve") || lower.includes("yes do it") || lower.includes("do it") || lower.includes("submit")) {
+    if (lower === "yes" || lower.includes("confirm") || lower.includes("approve") || lower.includes("yes do it") || lower.includes("do it") || lower.includes("submit") || kyroReply === "yes") {
       await confirmPendingWorkflow();
       setVoiceResponse("Confirmed. I completed the staged workflow.", true);
       return;
     }
-    if (lower === "no" || lower.includes("cancel") || lower.includes("close") || lower.includes("stop")) {
+    if (lower === "no" || lower.includes("cancel") || lower.includes("close") || lower.includes("stop") || kyroReply === "no") {
       closeWorkflowModal();
       setVoiceResponse("Canceled the staged workflow.");
       return;

@@ -11,7 +11,7 @@
   "use strict";
 
   const TEXT = {
-    en: { largeText: "Large text", highContrast: "High contrast", reducedMotion: "Reduced motion", screenReader: "Screen reader mode", on: "on", off: "off" },
+    es: { largeText: "Letra grande", highContrast: "Alto contraste", reducedMotion: "Menos movimiento", screenReader: "Modo lector de pantalla", on: "activado", off: "apagado" }, fr: { largeText: "Grand texte", highContrast: "Contraste fort", reducedMotion: "Moins d'animations", screenReader: "Mode lecteur d'écran", on: "activé", off: "désactivé" }, pt: { largeText: "Letras grandes", highContrast: "Alto contraste", reducedMotion: "Menos movimento", screenReader: "Modo leitor de tela", on: "ligado", off: "desligado" }, ar: { largeText: "خط كبير", highContrast: "تباين عالٍ", reducedMotion: "حركة أقل", screenReader: "وضع قارئ الشاشة", on: "مفعّل", off: "متوقف" }, en: { largeText: "Large text", highContrast: "High contrast", reducedMotion: "Reduced motion", screenReader: "Screen reader mode", on: "on", off: "off" },
     sw: { largeText: "Maandishi makubwa", highContrast: "Utofautishaji wa juu", reducedMotion: "Mwendo uliopunguzwa", screenReader: "Hali ya kisoma-skrini", on: "imewashwa", off: "imezimwa" },
     ha: {"largeText":"Babban rubutu","highContrast":"Bambancin launi mai ƙarfi","reducedMotion":"Rage motsi","screenReader":"Yanayin mai karanta allo","on":"a kunne","off":"a kashe"},
     am: {"largeText":"ትልቅ ጽሑፍ","highContrast":"ከፍተኛ ንፅፅር","reducedMotion":"የተቀነሰ እንቅስቃሴ","screenReader":"የስክሪን አንባቢ ሁኔታ","on":"በርቷል","off":"ጠፍቷል"},

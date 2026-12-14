@@ -97,6 +97,16 @@ function createBusinessWorkspaceCounter({ repository, access, consents, env }) {
   };
 }
 
+// The person's own business workspaces with what is recorded in them, read the way the business tools read them (the same access check); used to make their spreadsheet.
+function createBusinessClients({ repository, access, consents, env }) {
+  let api = null;
+  return async function clients(context) {
+    api ||= createBusinessApi({ access, consents, agent: null }, { env, repository });
+    const listed = await api.handle({ method: "GET", pathname: "/api/nexus/runtime/business/clients", context });
+    return Array.isArray(listed?.body?.clients) ? listed.body.clients : [];
+  };
+}
+
 // The spoken path to the business or nonprofit workspace, with no plan, no tool step and no AI model: "how is my nonprofit doing this month", "which grants are due soon", and also the changes an owner makes most --
 // "add a bill from the landlord for 800 dollars due the 1st", "mark the electric bill paid". The spoken path (see planner.js, deterministicOnly) can only return a finished answer, so it asks for the whole turn directly.
 //
@@ -105,7 +115,7 @@ function createBusinessWorkspaceCounter({ repository, access, consents, env }) {
 // is left to the screen-based path, as is anything that is not about the workspace at all. The pending request lives in this process's memory only: if the server restarts between the question and the yes, the yes is not
 // understood and nothing is changed.
 // Resolves to the spoken answer, or null when this is not for the workspace.
-const SPOKEN_WRITES = new Set(["addLead", "performIntake", "logTransaction", "createInvoice", "addInvoiceItem", "addGrant", "updateGrantStatus", "addTask", "updateTaskStatus", "addAppointment", "markInvoicePaid", "setFollowUp",
+const SPOKEN_WRITES = new Set(["phoneLanguageOn", "phoneLanguageOff", "addLead", "performIntake", "logTransaction", "createInvoice", "addInvoiceItem", "addGrant", "updateGrantStatus", "addTask", "updateTaskStatus", "addAppointment", "markInvoicePaid", "setFollowUp",
   "createWorkspace", "addListing", "updateListingStatus", ...financeVoice.FINANCE_WRITE_INTENTS, ...programsVoice.PROGRAM_WRITE_INTENTS, ...operationsVoice.OPERATIONS_WRITE_INTENTS, ...scheduleVoice.SCHEDULE_WRITE_INTENTS, ...campaignVoice.CAMPAIGN_WRITE_INTENTS, ...pipelineVoice.PIPELINE_WRITE_INTENTS, ...sequenceVoice.SEQUENCE_WRITE_INTENTS, ...pagesVoice.PAGE_WRITE_INTENTS]);
 const PENDING_MS = 2 * 60 * 1000;
 const YES = /^(?:(?:ok|okay)[,.]?\s+)?(?:yes|yeah|yep|yup|sure|ok|okay|go ahead|do it|confirm|confirmed|correct|that is right|that's right|please do|yes please|sure thing)(?:[ ,.]+(?:please|go ahead|do it|thanks|thank you))?[ .!]*$/i;
@@ -185,4 +195,4 @@ function verifyBusinessOutcome({ result }) {
   return { verified, method: "real_business_workspace_write", reason: verified ? null : "business_outcome_incomplete" };
 }
 
-module.exports = Object.freeze({ canSendFor, makeSendMessage, createBusinessExecutor, createBusinessWorkspaceCounter, createBusinessReader, createBusinessPreview, verifyBusinessOutcome });
+module.exports = Object.freeze({ canSendFor, makeSendMessage, createBusinessExecutor, createBusinessWorkspaceCounter, createBusinessClients, createBusinessReader, createBusinessPreview, verifyBusinessOutcome });

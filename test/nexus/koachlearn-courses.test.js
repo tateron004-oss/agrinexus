@@ -181,9 +181,9 @@ test("the page takes a spoken course request itself, loads the matcher, and the 
   const server = fs.readFileSync(path.join(ROOT, "server.js"), "utf8");
   assert.ok(app.includes("function kyroKoachLearnQuestion(text)"));
   assert.ok(app.includes('(typeof kyroKoachLearnQuestion === "function" && kyroKoachLearnQuestion(trimmed))'), "the spoken turn is claimed");
-  assert.ok(html.includes('<script src="/kyro-koachlearn-courses.js?v=kyro-koachlearn-courses-3"></script>'));
+  assert.ok(html.includes('<script src="/kyro-koachlearn-courses.js?v=kyro-koachlearn-courses-4"></script>'));
   assert.ok(html.indexOf("kyro-koachlearn-courses.js") < html.indexOf('src="/app.js'));
-  assert.ok(sw.includes("`/kyro-koachlearn-courses.js?v=kyro-koachlearn-courses-3`"), "the offline copy has it");
+  assert.ok(sw.includes("`/kyro-koachlearn-courses.js?v=kyro-koachlearn-courses-4`"), "the offline copy has it");
   assert.ok(app.includes('const fullAppLanguageCodes = new Set(["en", "fr", "sw", "ar", "es", "pt", "ha", "am", "yo", "ig"]);'), "the four are full languages (25 Nov)");
   assert.ok(app.includes("/api/voice/realtime/session?language=${encodeURIComponent(voiceLanguageCode())}"), "the voice session hears the chosen language");
   assert.ok(app.includes('        locale: typeof voiceLanguageCode === "function" ? voiceLanguageCode() : languageCode(),'), "Kyro's own route is told the chosen language");

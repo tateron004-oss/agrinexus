@@ -148,6 +148,11 @@ async function renderDocxBuffer(title, content) {
   return Packer.toBuffer(doc);
 }
 
+// pdfkit's built-in fonts only have Western European letters: Amharic, Arabic, and the dotted and hooked letters of Yoruba, Igbo and Hausa print as garbage.
+// Such a document is made as a Word file instead, which keeps every letter (13 December 2026).
+const PDF_LETTERS = /^[\u0000-\u00FF\u0152\u0153\u0160\u0161\u0178\u017D\u017E\u0192\u02C6\u02DC\u2013\u2014\u2018-\u201A\u201C-\u201E\u2020-\u2022\u2026\u2030\u2039\u203A\u20AC\u2122]*$/;
+const pdfCanWrite = text => PDF_LETTERS.test(String(text ?? "").normalize("NFC"));
+
 async function exportDocument(body = {}, env = process.env) {
   const provider = "nexus-local-export";
   const action = "document.export";
@@ -156,9 +161,11 @@ async function exportDocument(body = {}, env = process.env) {
   if (confirmation) return confirmation;
   const title = clean(body.title || "Nexus export");
   const content = clean(body.content || body.text || body.command);
-  const format = clean(body.format || "txt").toLowerCase();
+  const asked = clean(body.format || "txt").toLowerCase();
+  const format = asked === "pdf" && !pdfCanWrite(`${title}\n${content}`) ? "docx" : asked;
   if (!content) return blockedResponse(provider, action, "Export content is required.");
-  if (!["json", "txt", "md", "pdf", "docx", "html"].includes(format)) return blockedResponse(provider, action, "Only json, txt, md, pdf, and docx exports are currently enabled.");
+  // ("csv" is only for a spreadsheet of the person's own records, marked by its maker; a request to export ordinary writing as CSV is still refused)
+  if (!["json", "txt", "md", "pdf", "docx", "html", ...(body.spreadsheet === true ? ["csv"] : [])].includes(format)) return blockedResponse(provider, action, "Only json, txt, md, pdf, and docx exports are currently enabled.");
   // a web page is only made for a designed document (a flyer, newsletter, email, ...): it is how a designed email is copied into an email program
   if (format === "html" && !designKind(body.design)) return blockedResponse(provider, action, "A web page can only be made from a designed flyer, newsletter, invitation, brochure or email.");
   try {
@@ -191,6 +198,9 @@ async function exportDocument(body = {}, env = process.env) {
       payload = await renderPdfBuffer(title, content);
     } else if (format === "docx") {
       payload = await renderDocxBuffer(title, content);
+    } else if (format === "csv") {
+      // a spreadsheet: the rows as they are (no heading line of ours), with the mark that makes Excel read accented letters correctly
+      payload = `\uFEFF${content}\r\n`;
     } else if (format === "json") {
       payload = JSON.stringify({ id, title, content, createdAt: new Date().toISOString(), source: "nexus-openai-native" }, null, 2);
     } else {

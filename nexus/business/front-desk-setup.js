@@ -12,6 +12,7 @@
 const scheduleVoice = require("./scheduling-voice.js");
 const pagesVoice = require("./pages-voice.js");
 const chatVoice = require("./chat-voice.js");
+const { PHONE_LANGUAGES, MAX_PHONE_LANGUAGES, phoneLanguagesOf } = require("./phone-lines.js");
 
 const lower = value => String(value || "").toLowerCase();
 const clean = value => String(value ?? "").replace(/\s+/g, " ").trim();
@@ -37,7 +38,42 @@ const WEEK_ORDER = Object.freeze(["monday", "tuesday", "wednesday", "thursday", 
 // The sentence the finished interview sends (with the answers in args.frontDesk). It is never what a person says: "set up my front desk" starts the interview on the page.
 const SAVE_COMMAND = "Save my front desk setup answers";
 const SAVE_PATTERN = /^save my front desk setup answers\.?$/i;
-const classifySetup = command => (SAVE_PATTERN.test(clean(command)) ? "frontDeskSetup" : null);
+// "Add French to my business phone", "answer my business phone in Arabic too", "take Hausa off my phone line"
+const PHONE_NAMES = Object.freeze({ spanish: "es", french: "fr", portuguese: "pt", arabic: "ar", swahili: "sw", kiswahili: "sw", hausa: "ha", amharic: "am", yoruba: "yo", igbo: "ig" });
+const NAMES = `(${Object.keys(PHONE_NAMES).join("|")})`;
+const LEAD = "^(?:(?:please|kyro|nexus)[, ]+|(?:can|could) you\\s+)*";
+const PHONE = "(?:my|our|the)\\s+(?:business\\s+)?(?:phone(?: line| front desk)?|front desk)";
+const PHONE_ON = [new RegExp(`${LEAD}(?:add|turn on|switch on|enable|offer)\\s+${NAMES}\\s+(?:to|on|for)\\s+${PHONE}[.!?]*$`, "i"), new RegExp(`${LEAD}(?:answer|make)\\s+${PHONE}\\s+(?:answer\\s+)?(?:(?:also|too)\\s+)?in\\s+${NAMES}(?:\\s+(?:too|also|as well))?[.!?]*$`, "i")];
+const PHONE_OFF = [new RegExp(`${LEAD}(?:remove|turn off|switch off|disable|take)\\s+${NAMES}\\s+(?:off\\s+|from\\s+|on\\s+|for\\s+|off of\\s+)?${PHONE}[.!?]*$`, "i"), new RegExp(`${LEAD}stop\\s+(?:answering|offering)\\s+(?:${PHONE}\\s+in\\s+)?${NAMES}(?:\\s+on\\s+${PHONE})?[.!?]*$`, "i")];
+// -> { on, language: "fr" } or null
+function phoneLanguageRequest(command) {
+  const said = clean(command);
+  for (const [on, patterns] of [[false, PHONE_OFF], [true, PHONE_ON]]) for (const pattern of patterns) { const found = pattern.exec(said); if (found) return { on, language: PHONE_NAMES[found[1].toLowerCase()] }; }
+  return null;
+}
+const classifySetup = command => {
+  if (SAVE_PATTERN.test(clean(command))) return "frontDeskSetup";
+  const phone = phoneLanguageRequest(command);
+  return phone ? (phone.on ? "phoneLanguageOn" : "phoneLanguageOff") : null;
+};
+
+function planPhoneLanguage({ on, language, editable = {}, workspace = "your workspace" }) {
+  const name = `"${workspace}"`;
+  const current = phoneLanguagesOf(editable.phoneLanguages);
+  const spoken = PHONE_LANGUAGES[language]?.name;
+  if (!spoken) return { response: "I can add Spanish, French, Portuguese, Arabic, Kiswahili, Hausa, Amharic, Yoruba or Igbo to your business phone. Which one?", info: true };
+  if (on === current.includes(language)) return { response: on ? `${spoken} is already offered on the business phone for ${name}.` : `${spoken} is not turned on for the business phone of ${name}.`, info: true };
+  if (on && current.length >= MAX_PHONE_LANGUAGES) return { response: `The business phone for ${name} already offers ${current.map(code => PHONE_LANGUAGES[code].name).join(", ")} besides English. A longer menu loses callers. Take one off first.`, info: true };
+  const next = on ? [...current, language] : current.filter(code => code !== language);
+  const menu = next.map((code, index) => `press ${index + 2} for ${PHONE_LANGUAGES[code].name}`).join(", ");
+  return {
+    prompt: on
+      ? `I will add ${spoken} to the business phone for ${name}. After the English greeting callers will hear: ${menu}. A caller who chooses one is answered in that language from what you wrote down. Should I go ahead?`
+      : `I will take ${spoken} off the business phone for ${name}. ${next.length ? `Callers will hear: ${menu}.` : "Callers will hear English only."} Should I go ahead?`,
+    apply: saved => ({ ...saved, phoneLanguages: next.join(",") }),
+    done: on ? `${spoken} is now offered on the business phone for ${name}.` : `${spoken} is no longer offered on the business phone for ${name}.`
+  };
+}
 
 // "Monday to Friday 8 to 6, Saturday 9 to 1, closed Sunday" -> the opening hours, when EVERY part can be read; otherwise null (the owner's words are then kept as a chat answer).
 function hoursFrom(answer, { editable, workspace, today }) {
@@ -119,4 +155,4 @@ function planFrontDeskSetup({ args = {}, editable = {}, workspace = "your worksp
   return { prompt, apply, done };
 }
 
-module.exports = Object.freeze({ SETUP_TOPICS, SETUP_KEYS, SAVE_COMMAND, CHAT_PAGE_TITLE, classifySetup, planFrontDeskSetup, hoursFrom });
+module.exports = Object.freeze({ SETUP_TOPICS, SETUP_KEYS, SAVE_COMMAND, CHAT_PAGE_TITLE, classifySetup, planFrontDeskSetup, planPhoneLanguage, phoneLanguageRequest, hoursFrom });

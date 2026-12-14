@@ -19913,13 +19913,40 @@ const PHONE_FRONT_DESK_MAX_TURNS = Math.max(4, Math.min(30, Number(process.env.P
 function phoneFrontDeskLanguage(env = process.env) {
   return /^[a-z]{2}-[A-Z]{2}$/.test(String(env.PHONE_FRONT_DESK_LANGUAGE || "")) ? env.PHONE_FRONT_DESK_LANGUAGE : "en-US";
 }
+// What a caller said, from the recording Twilio made of it: fetched from Twilio only, written down, and deleted there. "" when it cannot be (the front desk then asks them to say it again).
+async function phoneRecordedSpeech(body, language = "", env = process.env) {
+  const url = String(body.RecordingUrl || "");
+  if (!/^https:\/\/api\.twilio\.com\//.test(url)) return "";
+  const sender = senderOverride.resolve(env);
+  const authorization = `Basic ${Buffer.from(`${sender.TWILIO_ACCOUNT_SID}:${sender.TWILIO_AUTH_TOKEN}`).toString("base64")}`;
+  try {
+    // (Twilio can call back a moment before the file is ready: tried three times)
+    let response = null;
+    for (let attempt = 0; attempt < 3 && !response?.ok; attempt += 1) {
+      if (attempt) await new Promise(resolve => setTimeout(resolve, 700));
+      response = await fetch(`${url}.wav`, { headers: { Authorization: authorization }, signal: AbortSignal.timeout(5000) });
+    }
+    if (!response.ok) return "";
+    const audioBase64 = Buffer.from(await response.arrayBuffer()).toString("base64");
+    // (the transcriber takes no language code for Hausa, Amharic, Yoruba and Igbo; a hint written in the language is what made it hear them, as for the live voice)
+    const hint = OPENAI_NATIVE_TRANSCRIPTION_HINTS[language];
+    const heard = await openAiTranscribeAudio({ audioBase64, mimeType: "audio/wav", filename: "caller.wav", language: language === "sw" ? "sw" : undefined, prompt: hint, model: "gpt-4o-transcribe" });
+    return String(heard?.transcript || "");
+  } catch {
+    return "";
+  } finally {
+    if (/^RE[0-9a-f]{32}$/i.test(String(body.RecordingSid || ""))) {
+      fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sender.TWILIO_ACCOUNT_SID || "")}/Recordings/${body.RecordingSid}.json`, { method: "DELETE", headers: { Authorization: authorization } }).catch(() => {});
+    }
+  }
+}
 async function phoneFrontDeskStep(db, body, startStep = "") {
   const language = phoneFrontDeskLanguage(process.env);
   const session = getPhoneVoiceSession(db, `front-desk:${phoneSessionKey(body)}`);
   const turns = Number(session.turnCount || 0) + 1;
-  const goodbye = async text => `<?xml version="1.0" encoding="UTF-8"?>
+  const goodbye = async (text, spokenIn = language) => `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  ${await phoneVoicePrompt(text, language)}
+  ${await phoneVoicePrompt(text, spokenIn)}
   <Hangup/>
 </Response>`;
   if (turns > PHONE_FRONT_DESK_MAX_TURNS) {
@@ -19929,8 +19956,8 @@ async function phoneFrontDeskStep(db, body, startStep = "") {
   }
   let turn = null;
   try {
-    turn = await authoritativeNexusRuntime.phoneFrontDeskTurn({ tenantId: currentTenantId(), step: startStep || session.frontDeskStep || "start", speech: sanitizePilotText(body.SpeechResult || body.speechResult || "", 400),
-      callerNumber: phoneExternalPartyNumber(body), memo: session.frontDeskMemo || {},
+    turn = await authoritativeNexusRuntime.phoneFrontDeskTurn({ tenantId: currentTenantId(), step: startStep || session.frontDeskStep || "start", speech: sanitizePilotText(body.SpeechResult || body.speechResult || (body.RecordingUrl ? await phoneRecordedSpeech(body, session.frontDeskMemo?.lang) : ""), 400),
+      digits: String(body.Digits || "").slice(0, 4), callerNumber: phoneExternalPartyNumber(body), memo: session.frontDeskMemo || {},
       // the phone time since the last turn, counted against the business's monthly minutes (front-desk-plans.js)
       seconds: startStep ? 0 : Math.max(0, Math.min(600, (Date.now() - (Date.parse(session.frontDeskLastAt || "") || Date.now())) / 1000)) });
   } catch (error) {
@@ -19945,14 +19972,29 @@ async function phoneFrontDeskStep(db, body, startStep = "") {
   updatePhoneVoiceSession(db, session, { turnCount: turns, frontDeskStep: turn.next, frontDeskMemo: turn.hangup ? {} : turn.memo || {}, frontDeskLastAt: new Date().toISOString() });
   if (startStep || turn.next === "end") logIntegration(db, { providerId: "phone-voice", module: "AI", action: startStep ? "phone.front_desk_started" : "phone.front_desk_ended", detail: startStep ? "A customer reached the business's phone front desk." : "A phone front desk call ended.", metadata: { from: redactPhoneNumber(phoneExternalPartyNumber(body)), callSid: body.CallSid || body.callSid || null } });
   await writeDb(db);
-  if (turn.hangup) return goodbye(turn.say);
+  // a Spanish call (the caller chose it on a business that offers it) is spoken and heard in Spanish
+  const spoken = turn.language || language;
+  if (turn.hangup) return goodbye(turn.say, spoken);
   const action = `${process.env.PUBLIC_BASE_URL || ""}/api/voice/phone/front-desk`;
+  // the other languages this business offers, each said in itself after the greeting ("Para español, oprima 2.")
+  let offers = "";
+  for (const offer of turn.offers || []) offers += await phoneVoicePrompt(offer.say, offer.language);
+  // a language the phone service's speech recognition does not hear is recorded instead, written down by the transcriber (phoneRecordedSpeech below) and the recording deleted
+  if (turn.hears === "record") {
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  ${await phoneVoicePrompt(turn.say, spoken)}
+  <Record action="${xmlEscape(action)}" method="POST" maxLength="20" timeout="3" playBeep="false" trim="trim-silence"/>
+  ${await phoneVoicePrompt(turn.silence, spoken)}
+  <Hangup/>
+</Response>`;
+  }
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Gather input="speech" action="${xmlEscape(action)}" method="POST" language="${xmlEscape(language)}" speechTimeout="auto" actionOnEmptyResult="true">
-    ${await phoneVoicePrompt(turn.say, language)}
+  <Gather input="${turn.offers ? "speech dtmf" : "speech"}"${turn.offers ? ' numDigits="1"' : ""} action="${xmlEscape(action)}" method="POST" language="${xmlEscape(spoken)}" speechTimeout="auto" actionOnEmptyResult="true">
+    ${await phoneVoicePrompt(turn.say, spoken)}${offers}
   </Gather>
-  ${twilioSay("I did not hear anything. Goodbye.", language)}
+  ${turn.language ? await phoneVoicePrompt(turn.silence, spoken) : twilioSay("I did not hear anything. Goodbye.", spoken)}
   <Hangup/>
 </Response>`;
 }
@@ -20102,13 +20144,14 @@ function phoneCommandPrompt(name = "", label = "English") {
   return `${greeting} I will use ${label}.`;
 }
 
-async function openAiTranscribeAudio({ audioBase64, mimeType = "audio/webm", filename = "agrinexus-voice.webm", language }) {
+async function openAiTranscribeAudio({ audioBase64, mimeType = "audio/webm", filename = "agrinexus-voice.webm", language, prompt, model }) {
   if (!process.env.OPENAI_API_KEY || !audioBase64) return null;
   const bytes = Buffer.from(String(audioBase64).replace(/^data:[^,]+,/, ""), "base64");
   const form = new FormData();
   form.append("file", new Blob([bytes], { type: mimeType }), filename);
-  form.append("model", process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe");
+  form.append("model", model || process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe");
   if (language) form.append("language", language);
+  if (prompt) form.append("prompt", prompt);
   const response = await fetch("https://api.openai.com/v1/audio/transcriptions", {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
@@ -20931,14 +20974,18 @@ function openAiRealtimeLanguageInstruction(language = "en") {
   const code = canonicalVoiceLanguage(language);
   const name = VOICE_LANGUAGE_NAMES[code] || "English";
   if (code === "en") return "The person chose English. If they speak another language, reply in the language they speak.";
+  // (13 Dec 2026: business paperwork must work in every language: the tools make and save the file, and their rules read English)
+  const paperwork = ` For a proposal, procedure, budget, invoice, quote, receipt, price list, late payment letter, reply to a customer, a spreadsheet of their sales or customers, a language on their business phone, setting up their front desk, or looking at a photo or letter with the camera: always call a tool, with command in plain English naming the language for any document (for example "Write an invoice for Grace for 50 dollars in ${name}", "Add ${name} to my business phone", "Set up my front desk"). Never make the document up in speech.`;
   const base = `The person chose ${name}. Always speak and reply in ${name}, from your first word, even when a tool result or a screen text is in English (say it in ${name}). Keep names such as Kyro, Koach Learn and place names as they are. If the person speaks another language, reply in the language they speak. Never say ${name} is not supported: always do your best in ${name}.`;
   // Found on the live voice run, 25 Nov 2026: "Ina so in koyi game da noma" (Hausa: I want to learn about farming) went to the tools word for word, they read English, and "noma" came back
   // as a disease and a restaurant; the Hausa answer was about those. Kyro's tools understand English and the six first languages, not these four.
-  if (!OPENAI_NATIVE_TOOL_ENGLISH_LANGUAGES.has(code)) return base;
+  // (13 Dec 2026: every feature of Kyro, not only paperwork: the page and the tools recognise a feature from English words)
+  const features = ` To use any other part of Kyro (a résumé, business plan, sponsorship proposal, team packet, money plan, program plan, PR brief, doctor appointment sheet, telehealth request, selling something, directions, music or video, the camera, opening a screen), call a tool with command in plain English (for example "Write my business plan", "Take me to the nearest pharmacy", "Play some music"), keeping names, places and the person's own message exactly as they said them.`;
+  if (!OPENAI_NATIVE_TOOL_ENGLISH_LANGUAGES.has(code)) return `${base}${paperwork}${features}`;
   // Found on the live sweep, 26 Nov 2026: Igbo "Ike gwụrụ m" (I am tired) was written down word for word, but the model read it word by word ("ike", strength or power;
   // "gwụ", run out) and talked about a battery running out. Everyday sayings are meant by what a speaker means by them; one example per language shows that.
   const readAloud = typeof OPENAI_PAGE_SPOKEN_LANGUAGES !== "undefined" && OPENAI_PAGE_SPOKEN_LANGUAGES.has(code) ? ` Your answers are written down and then read aloud to the person: write them exactly as you would say them, short and warm, with no lists, symbols or markdown.` : "";
-  return `${base}${readAloud} ${OPENAI_NATIVE_MEANING_NOTES[code] || ""} Kyro's tools read English, not ${name}: whenever you call a tool, write command and query in English with the person's meaning (for example "I want to learn about farming", "show tomorrow's weather in Kano"), never their ${name} words as they are, because a ${name} word can mean something quite different in English. Keep it short and plain. When they want to learn about something or want courses or lessons, ask for Koach Learn's courses in ${name}: "find Koach Learn courses about farming in ${name}". Then answer the person in ${name}.`;
+  return `${base}${readAloud} ${OPENAI_NATIVE_MEANING_NOTES[code] || ""} Kyro's tools read English, not ${name}: whenever you call a tool, write command and query in English with the person's meaning (for example "I want to learn about farming", "show tomorrow's weather in Kano"), never their ${name} words as they are, because a ${name} word can mean something quite different in English. Keep it short and plain. When they want to learn about something or want courses or lessons, ask for Koach Learn's courses in ${name}: "find Koach Learn courses about farming in ${name}". Then answer the person in ${name}.${paperwork}${features}`;
 }
 
 function openAiRealtimeInstructions(user, language = "en") {
@@ -23259,7 +23306,8 @@ async function executeNexusOpenAiNativeTool(db, user, toolName = "", args = {}, 
       fileId,
       text: args.text || args.content,
       part: args.part,
-      command
+      command,
+      language: args.language || user?.language || db.profile?.accessibilityProfile?.language || "en"
     }, process.env, user);
     // Found live: the real extracted PDF text / real vision description
     // lives only in body.data.excerpt / body.data.description --

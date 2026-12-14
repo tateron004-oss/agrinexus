@@ -58,7 +58,7 @@
   const WOMENS_CARE_SEARCH = /\b(?:women'?s (?:health|clinic|care)|family planning|antenatal|ante-?natal|prenatal|pre-?natal|maternity|well[- ]woman|gyn(?:a)?ecolog\w*|ob-?gyn|reproductive health)\b/i;
   function isWomensCareSearch(text) { return WOMENS_CARE_SEARCH.test(String(text || "")); }
   const WOMENS_CARE_NOTE = Object.freeze({
-    en: "I cannot tell which of these offer women's health care, so ask when you call.",
+    es: "No puedo saber cuáles de estos lugares atienden la salud de la mujer, así que pregunte cuando llame.", fr: "Je ne peux pas savoir lesquels proposent des soins de santé pour les femmes, alors demandez quand vous appelez.", pt: "Não consigo saber quais destes lugares atendem a saúde da mulher, então pergunte quando ligar.", ar: "لا أستطيع أن أعرف أيّها يقدّم رعاية صحية للنساء، فاسأل عندما تتصل.", en: "I cannot tell which of these offer women's health care, so ask when you call.",
     sw: "Siwezi kujua ni zipi kati ya hizi zinatoa huduma za afya ya wanawake, kwa hiyo uliza unapopiga simu.",
     ha: "Ba zan iya sanin wanne daga cikin waɗannan ke ba da kulawar lafiyar mata ba, don haka ka tambaya idan ka kira.",
     am: "ከእነዚህ ውስጥ የትኛው የሴቶች ጤና አገልግሎት እንደሚሰጥ ማወቅ አልችልም፣ ስለዚህ ሲደውሉ ይጠይቁ።",

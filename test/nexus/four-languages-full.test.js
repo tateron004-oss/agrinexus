@@ -479,7 +479,7 @@ test("a translation into these languages is given time to finish, and the Englis
   const call = server.slice(server.indexOf('"Use plain language suitable for rural, low-tech users."'), server.indexOf('provider = "openai-translation";'));
   assert.ok(call.includes("}, OPENAI_TRANSLATION_TIMEOUT_MS);"));
   const app = read("public/app.js");
-  assert.ok(app.includes('const translated = offered && !/^\[[A-Z]{2}\]\s/.test(offered) ? offered : responseMessage;'), "a caption keeps its words when no translation happened");
+  assert.ok(app.includes(String.raw`const translated = offered && !/^\[[A-Z]{2}\]\s/.test(offered) ? offered : responseMessage;`), "a caption keeps its words when no translation happened");
 });
 
 test("the sweep's fixes: the four keep the semantic turn detector, the line after a switch is said by the page, a no is answered in the person's language, and a translation is plain text", () => {

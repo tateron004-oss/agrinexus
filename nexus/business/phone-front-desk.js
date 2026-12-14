@@ -15,6 +15,9 @@ const receptionist = require("../pages/receptionist.js");
 const { readSubmission, applySubmission } = require("../pages/public-pages.js");
 const { normalizeEditable } = require("./service.js");
 const frontDeskPlans = require("./front-desk-plans.js");
+// OTHER LANGUAGES ON THE PHONE (phone-lines.js): when the owner has added one ("add French to my business phone"), the greeting offers it by number and the whole call is then spoken and heard
+// in it. The owner's written answers may be in English, so a question in another language goes to the AI, which answers in the caller's language from those facts only.
+const { PHONE_LANGUAGES, PHONE_MESSAGE_WORDS, PHONE_DONE_WORDS, PHONE_NAME_LEADS, phoneLanguagesOf } = require("./phone-lines.js");
 
 const STEPS = Object.freeze(["start", "ask", "name", "message"]);
 const SAVE_ATTEMPTS = 4;
@@ -25,7 +28,7 @@ const NAME_LEAD = /^(?:(?:hi|hello|hey|yes|yeah|sure|ok|okay)[,.]?\s+)?(?:my nam
 
 const tidy = (value, max) => String(value || "").replace(/\s+/g, " ").trim().slice(0, max);
 function callerName(said) {
-  const name = tidy(said, 200).replace(NAME_LEAD, "").replace(/[.!?,]+$/, "").trim();
+  const name = PHONE_NAME_LEADS.reduce((text, lead) => text.replace(lead, ""), tidy(said, 200).replace(NAME_LEAD, "")).replace(/[.!?,።؟]+$/, "").trim();
   return name.split(" ").slice(0, 4).join(" ").slice(0, 60);
 }
 
@@ -46,8 +49,9 @@ function createPhoneFrontDesk({ runtime, env = process.env, now = () => new Date
     return { active, repository, record, editable, name };
   }
 
-  async function answer(found, question) {
-    const written = chatAnswer.answerFor(found.editable, question, found.name);
+  async function answer(found, question, lang = "en") {
+    // (the owner's own words are read out exactly as written only to an English caller; anyone else is answered in their own language from the same facts)
+    const written = lang === "en" ? chatAnswer.answerFor(found.editable, question, found.name) : { kind: "none" };
     if (written.kind !== "none" && written.text) return written.text;
     if (env.KYRO_FRONT_DESK_AI === "0") return "";
     const frontDesk = model === undefined ? found.active?.planner?.model || null : model;
@@ -103,34 +107,44 @@ function createPhoneFrontDesk({ runtime, env = process.env, now = () => new Date
     return current;
   }
 
-  async function turn({ tenantId, step = "start", speech = "", callerNumber = "", memo = {}, seconds = 0 } = {}) {
+  async function turn({ tenantId, step = "start", speech = "", digits = "", callerNumber = "", memo = {}, seconds = 0 } = {}) {
     let found = await business(tenantId);
     if (!found) return null;
     found = await countSeconds(found, seconds);
     const name = found.name;
     const said = tidy(speech, 400);
-    const kept = { name: tidy(memo.name, 60), question: tidy(memo.question, 400) };
+    const offered = phoneLanguagesOf(found.editable.phoneLanguages);
+    let lang = offered.includes(memo.lang) ? memo.lang : "en";
+    // the number the caller pressed for a language, offered only until one is chosen
+    const picked = lang === "en" && step === "ask" ? offered[Number(String(digits)) - 2] : undefined;
+    if (picked) lang = picked;
+    const words = PHONE_LANGUAGES[lang];
+    const kept = { name: tidy(memo.name, 60), question: tidy(memo.question, 400), ...(lang === "en" ? {} : { lang }) };
+    // every reply in another language says so (the server sets the voice from it, and how the caller is heard)
+    const reply = (say, next, keep, more = {}) => ({ say, next, memo: keep, ...(lang === "en" ? {} : { language: words.locale, hears: words.hears, lang }), silence: words.silence, ...more });
     if (!STEPS.includes(step) || step === "start") {
-      return { say: `Hello, you've reached ${name}. I'm Kyro, an automatic helper, not a person. I can answer questions about ${name}, or take a message. How can I help?`, next: "ask", memo: {} };
+      const offers = offered.map((code, index) => ({ say: PHONE_LANGUAGES[code].offer(index + 2), language: PHONE_LANGUAGES[code].locale }));
+      return reply(words.hello(name), "ask", {}, offers.length ? { offers } : {});
     }
+    if (picked) return reply(words.hello(name), "ask", kept);
     if (step === "ask") {
-      if (!said) return { say: "Sorry, I didn't catch that. What would you like to know?", next: "ask", memo: kept };
-      if (DONE_WORDS.test(said)) return { say: `Thank you for calling ${name}. Goodbye.`, next: "end", memo: kept, hangup: true };
-      if (MESSAGE_WORDS.test(said)) return { say: "Of course. What is your name?", next: "name", memo: kept };
-      const text = await answer(found, said);
-      if (text) return { say: `${text} Is there anything else? You can also say "leave a message".`, next: "ask", memo: kept };
-      return { say: `I'm sorry, I don't have an answer to that. I can take a message so ${name} can call you back. What is your name?`, next: "name", memo: { ...kept, question: said } };
+      if (!said) return reply(words.again, "ask", kept);
+      if (DONE_WORDS.test(said) || PHONE_DONE_WORDS[lang]?.test(said)) return reply(words.thanks(name), "end", kept, { hangup: true });
+      if (MESSAGE_WORDS.test(said) || PHONE_MESSAGE_WORDS[lang]?.test(said)) return reply(words.askName, "name", kept);
+      const text = await answer(found, said, lang);
+      if (text) return reply(words.more(text), "ask", kept);
+      return reply(words.noAnswer(name), "name", { ...kept, question: said });
     }
     if (step === "name") {
       const caller = callerName(said);
-      if (!caller) return { say: "Sorry, what is your name?", next: "name", memo: kept };
-      return { say: `Thank you, ${caller}. Please say your message now, and I'll pass it on.`, next: "message", memo: { ...kept, name: caller } };
+      if (!caller) return reply(words.nameAgain, "name", kept);
+      return reply(words.say(caller), "message", { ...kept, name: caller });
     }
     const message = said || kept.question;
-    if (!message) return { say: "Sorry, I didn't catch that. Please say your message.", next: "message", memo: kept };
+    if (!message) return reply(words.messageAgain, "message", kept);
     const saved = await save(found, { name: kept.name, message, callerNumber });
-    if (!saved) return { say: `I'm sorry, I couldn't save your message just now. Please call ${name} again later. Goodbye.`, next: "end", memo: {}, hangup: true };
-    return { say: `Thank you. Your message has been passed on to ${name}. ${tidy(callerNumber, 40) ? "They will call you back at this number." : "They will be in touch."} Goodbye.`, next: "end", memo: {}, hangup: true };
+    if (!saved) return reply(words.failed(name), "end", {}, { hangup: true });
+    return reply(words.passed(name, tidy(callerNumber, 40)), "end", {}, { hangup: true });
   }
 
   return Object.freeze({ turn, business });

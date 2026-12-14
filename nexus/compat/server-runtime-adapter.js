@@ -806,7 +806,7 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
         // download route above.
         if (String(document.object_key || "").startsWith("local:")) {
           const filename = document.object_key.slice("local:".length);
-          if (!/^[0-9a-f-]+\.(json|txt|md|pdf|docx|html)$/i.test(filename)) { send(res, 404, { error: "Document not found.", code: "document_not_found" }); return true; }
+          if (!/^[0-9a-f-]+\.(json|txt|md|pdf|docx|html|csv)$/i.test(filename)) { send(res, 404, { error: "Document not found.", code: "document_not_found" }); return true; }
           const exportRoot = path.resolve(String(env.NEXUS_EXPORT_DIR || "").trim() || path.join(process.cwd(), "output", "nexus-exports"));
           const filePath = path.join(exportRoot, filename);
           if (!filePath.startsWith(exportRoot)) { send(res, 403, { error: "Forbidden.", code: "path_traversal_rejected" }); return true; }
@@ -1191,7 +1191,7 @@ async function executeProductionFaultIsolation({ active, principal, releaseSha, 
 }
 
 const DOCUMENT_CONTENT_TYPES = Object.freeze({ json: "application/json", txt: "text/plain", md: "text/markdown",
-  pdf: "application/pdf", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", html: "text/html; charset=utf-8" });
+  pdf: "application/pdf", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", html: "text/html; charset=utf-8", csv: "text/csv; charset=utf-8" });
 function contentTypeForFormat(format) { return DOCUMENT_CONTENT_TYPES[String(format || "").toLowerCase()] || "application/octet-stream"; }
 function formatDocumentSummary(row) {
   // the design (flyer, newsletter, email, ...) a document was made in, so the screen can offer pictures and the other file types for it

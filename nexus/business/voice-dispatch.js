@@ -1203,6 +1203,19 @@ async function run({ command = "", args = {}, confirmed, businessRequest, timeZo
     return { status: "completed", localOnly: true, response: plan.done, businessRecord: updated?.body || null, summary: plan.done };
   }
 
+  // "Add French to my business phone" (front-desk-setup.js)
+  if (intent === "phoneLanguageOn" || intent === "phoneLanguageOff") {
+    const resolved = await resolveBusinessClient(businessRequest, command);
+    if (!resolved.client) return { status: "needs-input", response: "You do not have a business or nonprofit workspace yet. Tell me its name and I can start one.", missingInformation: ["businessName"] };
+    const editable = resolved.client.data.editable;
+    const plan = frontDeskSetup.planPhoneLanguage({ ...frontDeskSetup.phoneLanguageRequest(command), editable, workspace: resolved.client.data?.info?.businessName || "your workspace" });
+    if (plan.response) return { status: "completed", localOnly: true, response: plan.response, summary: plan.response };
+    if (!isConfirmed) return { status: "needs-confirmation", requiresConfirmation: true, response: plan.prompt };
+    const updated = await businessRequest({ method: "PUT", pathname: `/api/nexus/runtime/business/clients/${resolved.client.record_id}`,
+      body: { expectedVersion: resolved.client.version, info: resolved.client.data.info, editable: plan.apply(editable) } });
+    return { status: "completed", localOnly: true, response: plan.done, businessRecord: updated?.body || null, summary: plan.done };
+  }
+
   // Kyro for Business: what plan the business is on and its phone minutes, and subscribing (a yes first, then a Stripe payment page; the plan starts when Stripe says it is paid)
   if (planVoice.PLAN_READ_INTENTS.includes(intent) || planVoice.PLAN_WRITE_INTENTS.includes(intent)) {
     const resolved = await resolveBusinessClient(businessRequest, command);

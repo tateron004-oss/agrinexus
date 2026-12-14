@@ -36,10 +36,11 @@ test("every English key has a Kiswahili key, and the other way round, with the s
 test("language choice: sw and sw-KE are Kiswahili, anything else is English, a missing word falls back to English", () => {
   assert.equal(languageOf("sw"), "sw");
   assert.equal(languageOf("SW-ke"), "sw");
-  for (const other of ["en", "fr", "ar", "", undefined, null, "swedish"]) assert.equal(languageOf(other), "en");
+  for (const other of ["en", "de", "", undefined, null, "swedish"]) assert.equal(languageOf(other), "en");
+  for (const full of ["es", "fr", "pt", "ar"]) assert.equal(languageOf(full), full);
   assert.equal(tx("sw", "team.h1"), "Timu yangu");
   assert.equal(tx("en", "team.h1"), "My team");
-  assert.equal(tx("fr", "team.h1"), "My team", "a language with no words yet shows English");
+  assert.equal(tx("de", "team.h1"), "My team", "a language with no words yet shows English");
   assert.equal(tx("sw", "no.such.key"), "no.such.key");
   assert.equal(tx("sw", "team.switchedOff", { name: "Mary" }), "Mary amezimwa. Hawezi kuingia, na simu yake haipokelewi tena.");
   const saved = TEXT.sw["team.h1"];

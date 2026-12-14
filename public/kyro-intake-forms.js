@@ -12,6 +12,27 @@
 
   function clean(value) { return String(value ?? "").replace(/\s+/g, " ").trim(); }
 
+  // The same questions in the other nine languages (public/kyro-form-words.js, loaded before this file). Words written here in a form win over that file.
+  const FORM_WORDS = (typeof module === "object" && module && module.exports ? require("./kyro-form-words.js") : globalThis.KyroFormWords) || {};
+  const extraOf = lang => FORM_WORDS[lang]?.extra || null;
+  function inEveryLanguage(id, form) {
+    const added = { ...form };
+    let tail = form.confirmTail && typeof form.confirmTail === "string" ? { en: form.confirmTail } : form.confirmTail ? { ...form.confirmTail } : null;
+    for (const [lang, words] of Object.entries(FORM_WORDS)) {
+      const own = words.forms?.[id];
+      if (!own) continue;
+      added[lang] = { title: own.title, ...(own.intro ? { intro: own.intro } : {}), ...(own.restartLine ? { restartLine: own.restartLine } : {}),
+        ...(own.pausedLine ? { pausedLine: own.pausedLine } : {}), ...(form[lang] || {}) };
+      if (tail && own.confirmTail && !tail[lang]) tail[lang] = own.confirmTail;
+      for (const field of form.fields) {
+        const said = own.fields?.[field.key];
+        if (said) field[lang] = { ...said, ...(field.retryPrompt && own.retry ? { retryPrompt: own.retry } : {}), ...(field[lang] || {}) };
+      }
+    }
+    if (tail) added.confirmTail = tail;
+    return Object.freeze(added);
+  }
+
   // --- résumé -----------------------------------------------------------------------------------
   // Field keys map 1:1 to nexus/resume/build.js's buildResume() input shape, so the collected
   // answers can be submitted directly with no extra translation step. "experience" is collected as
@@ -68,25 +89,33 @@
   function resumeValidate(values, context = {}) {
     const hasContent = clean(values.skills) || (Array.isArray(values.experience) && values.experience.length) || clean(values.education);
     if (hasContent) return null;
-    const lang = (["sw", "ha", "am", "yo", "ig"].includes(context.lang) ? context.lang : "en");
+    const needs = RESUME_NEEDS[context.lang] || extraOf(context.lang)?.resumeNeeds || RESUME_NEEDS.en;
     const misses = Math.max(0, Number(context.misses) || 0);
-    if (misses === 0) return { fieldKey: "experience", message: RESUME_NEEDS[lang][0] };
-    if (misses === 1) return { fieldKey: "skills", message: RESUME_NEEDS[lang][1] };
-    return { fieldKey: "skills", pause: true, message: RESUME_NEEDS[lang][2] };
+    if (misses === 0) return { fieldKey: "experience", message: needs[0] };
+    if (misses === 1) return { fieldKey: "skills", message: needs[1] };
+    return { fieldKey: "skills", pause: true, message: needs[2] };
   }
 
+  // the words of a read-back: English and Kiswahili as they were written here, the others from the words file
+  const READBACK = {
+    en: { here: "Here is what I have.", labels: { name: "Name", town: "Town", work: "Work", skills: "Skills", education: "Education", languages: "Languages", phone: "Phone", email: "Email", visitFor: "Visit for", started: "Started", otherSymptoms: "Other symptoms" } },
+    sw: { here: "Hivi ndivyo nilivyoandika.", labels: { name: "Jina", town: "Mji", work: "Kazi", skills: "Ujuzi", education: "Elimu", languages: "Lugha", phone: "Simu", email: "Barua pepe", visitFor: "Sababu", started: "Ilianza", otherSymptoms: "Dalili nyingine" } }
+  };
+  const readbackWords = lang => READBACK[lang] || (extraOf(lang) ? { here: extraOf(lang).hereIsWhatIHave, labels: extraOf(lang).labels } : READBACK.en);
+
   function resumeReadback(values, lang = "en") {
-    const sw = lang === "sw";
+    const { here, labels } = readbackWords(lang);
     const parts = [];
-    if (values.name) parts.push(`${sw ? "Jina" : "Name"}: ${values.name}.`);
-    if (values.location) parts.push(`${sw ? "Mji" : "Town"}: ${values.location}.`);
-    if (Array.isArray(values.experience) && values.experience.length) parts.push(`${sw ? "Kazi" : "Work"}: ${values.experience.join("; ")}.`);
-    if (values.skills) parts.push(`${sw ? "Ujuzi" : "Skills"}: ${values.skills}.`);
-    if (values.education) parts.push(`${sw ? "Elimu" : "Education"}: ${values.education}.`);
-    if (values.languages) parts.push(`${sw ? "Lugha" : "Languages"}: ${values.languages}.`);
-    if (values.phone) parts.push(`${sw ? "Simu" : "Phone"}: ${values.phone}.`);
-    if (values.email) parts.push(`${sw ? "Barua pepe" : "Email"}: ${values.email}.`);
-    return `${sw ? "Hivi ndivyo nilivyoandika." : "Here is what I have."} ${parts.join(" ")}`;
+    const add = (label, value) => { if (value) parts.push(`${label}: ${value}.`); };
+    add(labels.name, values.name);
+    add(labels.town, values.location);
+    add(labels.work, Array.isArray(values.experience) ? values.experience.join("; ") : "");
+    add(labels.skills, values.skills);
+    add(labels.education, values.education);
+    add(labels.languages, values.languages);
+    add(labels.phone, values.phone);
+    add(labels.email, values.email);
+    return `${here} ${parts.join(" ")}`;
   }
 
   function resumeToRequest(values) {
@@ -165,9 +194,10 @@
   const BARE_CONTINUE = /^\s*(?:(?:hey[, ]+)?(?:kyro|kiro|cairo|chatroom|nexus)[, ]+)?(?:ok(?:ay)?[, ]+)?(?:(?:i'?m |i am |we'?re |we are )?ready|continue|go on|go ahead|carry on|keep going|let'?s (?:continue|go|keep going|carry on)|(?:ok(?:ay)?[, ]+)?i'?m back|endelea|tuendelee|tuendelee tu|nimerudi|niko tayari|nipo tayari|sawa,? endelea|endelea tafadhali)[ .!,]*(?:please|tafadhali)?[ .!]*$/i;
   // "continue" in Hausa, Amharic, Yoruba and Igbo (the words the paused form's own prompt tells people to say; 25 Nov 2026)
   const MORE_CONTINUE = /^(?:mu ci gaba|tẹ̀síwájú|gaa n'ihu|gaa n ihu|tesiwaju|ga n'ihu|gaa nihu|ci gaba|bá a lọ|ba a lo|ga nihu|cigaba|máa lọ|maa lo|እንቀጥል|ቀጥል|ቀጥሉ)$/u;
+  const OTHER_CONTINUE = /^(?:continuar|contin[uú]a|contin[uú]e|sigue|seguir|adelante|continuer|continuez|on continue|reprends|reprendre|prosseguir|pode continuar|تابع|استمر|أكمل|اكمل)$/iu;
   function isResumeContinueRequest(text) {
     const value = clean(text);
-    return RESUME_CONTINUE.test(value) || BARE_CONTINUE.test(value) || MORE_CONTINUE.test(value.trim().toLowerCase().replace(/[.,!?;:]+$/g, ""));
+    return OTHER_CONTINUE.test(value.trim().replace(/[.,!?;:؟]+$/g, "")) || RESUME_CONTINUE.test(value) || BARE_CONTINUE.test(value) || MORE_CONTINUE.test(value.trim().toLowerCase().replace(/[.,!?;:]+$/g, ""));
   }
 
   // --- selling something --------------------------------------------------------------------------
@@ -214,9 +244,9 @@
   }
   function saleReadback(values, lang = "en") {
     const what = clean(saleCommand(values).replace(/^Post for sale:\s*/, ""));
-    return lang === "sw"
-      ? `Nitaweka sokoni: ${what}. Kila mtu katika jamii yako ataiona, bila namba yako ya simu.`
-      : `I will post this for sale: ${what}. Everyone in your community can see it, never your phone number.`;
+    if (lang === "sw") return `Nitaweka sokoni: ${what}. Kila mtu katika jamii yako ataiona, bila namba yako ya simu.`;
+    const line = extraOf(lang)?.saleReadback || "I will post this for sale: {what}. Everyone in your community can see it, never your phone number.";
+    return line.replace("{what}", () => what);
   }
   const SALE_FIELDS = [
     { key: "product", label: "What", question: "What are you selling?", required: true, kind: "text", aliases: ["product", "what", "crop", "bidhaa", "zao"], sw: { label: "Bidhaa", question: "Unauza nini?" } },
@@ -224,7 +254,7 @@
     { key: "price", label: "Price", question: "What price do you want? For example: 3000 per bag.", required: true, kind: "text", aliases: ["price", "bei"], sw: { label: "Bei", question: "Unataka bei gani? Kwa mfano: 3000 kwa mfuko." } },
     { key: "location", label: "Where", question: "Where is it? Say a town, or say 'skip'.", required: false, kind: "place", aliases: ["location", "where", "town", "mji", "mahali"], sw: { label: "Mahali", question: "Iko wapi? Taja mji, au sema 'ruka'." } }
   ];
-  const sale = Object.freeze({
+  const sale = inEveryLanguage("sale", {
     id: "sale",
     title: "Sell on the community board",
     intro: "",
@@ -260,8 +290,23 @@
     yo: "Ó dà bí pé èyí lè jẹ́ pàjáwìrì. Jọ̀wọ́ pe nọ́mbà pàjáwìrì ní agbègbè rẹ tàbí lọ sí ilé-ìwòsàn tó sún mọ́ ọ jù báyìí. Mo ti dá àwọn ìbéèrè dúró, a kò sì fi nǹkan kan pamọ́.",
     ig: "Nke a dị ka ọ nwere ike ịbụ ihe mberede. Biko kpọọ nọmba mberede mpaghara gị ma ọ bụ gaa n'ụlọ ọgwụ kacha nso ugbu a. Akwụsịla m ajụjụ ndị ahụ, ọ dịghịkwa ihe echekwara."
   };
+  // The danger signs as people say them in the other languages. All of them are listened for, whatever the chosen language: a missed emergency costs more than a
+  // question stopped early. NEEDS A CLINICIAN'S AND NATIVE SPEAKERS' REVIEW, as the English list does.
+  const plain = text => String(text ?? "").normalize("NFC").toLowerCase().replace(/[’]/g, "'");
+  const OTHER_DANGER_SIGNS = Object.values(FORM_WORDS).flatMap(words => words.extra?.dangerSigns || []).map(plain).filter(phrase => phrase.length >= 4);
+  function saysDanger(text) {
+    const said = clean(text);
+    if (DANGER_SIGNS.test(said)) return true;
+    const heard = plain(said);
+    return OTHER_DANGER_SIGNS.some(phrase => {
+      // Arabic and Amharic join little words to the front of a word, so the phrase may sit inside one
+      if (/[\u0600-\u06FF\u1200-\u137F]/.test(phrase)) return heard.includes(phrase);
+      const at = heard.indexOf(phrase);
+      return at >= 0 && !/\p{L}/u.test(heard[at - 1] || " ") && !/\p{L}/u.test(heard[at + phrase.length] || " ");
+    });
+  }
   function teleInterrupt(text, context = {}) {
-    return DANGER_SIGNS.test(clean(text)) ? { say: TELE_EMERGENCY[TELE_EMERGENCY[context.lang] ? context.lang : "en"] } : null;
+    return saysDanger(text) ? { say: TELE_EMERGENCY[context.lang] || extraOf(context.lang)?.teleEmergency || TELE_EMERGENCY.en } : null;
   }
   function teleSummary(values) {
     const parts = [];
@@ -272,13 +317,14 @@
     return parts.join(" ").slice(0, 780);
   }
   function teleReadback(values, lang = "en") {
-    const sw = lang === "sw";
+    const { here, labels } = readbackWords(lang);
     const parts = [];
-    if (values.reason) parts.push(`${sw ? "Sababu" : "Visit for"}: ${clean(values.reason)}.`);
-    if (values.onset) parts.push(`${sw ? "Ilianza" : "Started"}: ${clean(values.onset)}.`);
-    if (values.symptoms) parts.push(`${sw ? "Dalili nyingine" : "Other symptoms"}: ${clean(values.symptoms)}.`);
-    if (values.phone) parts.push(`${sw ? "Simu" : "Phone"}: ${clean(values.phone)}.`);
-    return `${sw ? "Hivi ndivyo nilivyoandika." : "Here is what I have."} ${parts.join(" ")} ${sw ? "Mtoa huduma ataipitia. Si uchunguzi, na hakuna ziara iliyopangwa bado." : "A provider will review it. This is not a diagnosis, and no visit is booked yet."}`;
+    if (values.reason) parts.push(`${labels.visitFor}: ${clean(values.reason)}.`);
+    if (values.onset) parts.push(`${labels.started}: ${clean(values.onset)}.`);
+    if (values.symptoms) parts.push(`${labels.otherSymptoms}: ${clean(values.symptoms)}.`);
+    if (values.phone) parts.push(`${labels.phone}: ${clean(values.phone)}.`);
+    const tail = lang === "sw" ? "Mtoa huduma ataipitia. Si uchunguzi, na hakuna ziara iliyopangwa bado." : extraOf(lang)?.teleTail || "A provider will review it. This is not a diagnosis, and no visit is booked yet.";
+    return `${here} ${parts.join(" ")} ${tail}`;
   }
   const TELE_FIELDS = [
     { key: "reason", label: "Reason", question: "What is the visit for? Tell me in your own words.", required: true, kind: "text", aliases: ["reason", "visit", "sababu"], sw: { label: "Sababu", question: "Ziara hii ni ya nini? Niambie kwa maneno yako mwenyewe." } },
@@ -286,7 +332,7 @@
     { key: "symptoms", label: "Other symptoms", question: "Any other symptoms? Say them, or say 'skip'.", required: false, kind: "sentences", aliases: ["symptoms", "other", "dalili"], sw: { label: "Dalili nyingine", question: "Kuna dalili nyingine? Zitaje, au sema 'ruka'." } },
     { key: "phone", label: "Phone", question: "What phone number can the provider call? Or say 'skip'.", required: false, kind: "phone", aliases: ["phone", "number", "simu", "namba"], sw: { label: "Simu", question: "Mtoa huduma apige simu kwa namba gani? Au sema 'ruka'." } }
   ];
-  const telehealth = Object.freeze({
+  const telehealth = inEveryLanguage("telehealth", {
     id: "telehealth",
     title: "Telehealth request",
     intro: "I will ask a few short questions for a provider. If this is an emergency, call your local emergency number now. You can say repeat, skip, go back, or stop at any time.",
@@ -326,7 +372,7 @@
     for (const field of PRBRIEF_FIELDS) if (clean(values[field.key])) request[field.key] = clean(values[field.key]);
     return request;
   }
-  const prBrief = Object.freeze({
+  const prBrief = inEveryLanguage("prBrief", {
     id: "pr-brief",
     title: "Your PR and events brief",
     intro: "I will ask you ten short questions, one at a time, for a brief you can give to a PR or event firm. You can say repeat, skip, go back, or stop at any time.",
@@ -372,7 +418,7 @@
     for (const field of BP_FIELDS) if (clean(values[field.key])) request[field.key] = clean(values[field.key]);
     return request;
   }
-  const businessPlan = Object.freeze({
+  const businessPlan = inEveryLanguage("businessPlan", {
     id: "business-plan",
     title: "Your business plan",
     intro: "I will ask you ten short questions, one at a time, for a one-page business plan. You can say repeat, skip, go back, or stop at any time.",
@@ -434,7 +480,7 @@
     { key: "contact", label: "How to reach you", question: "How should a sponsor reach you? Or say 'skip'.", required: false, kind: "text", aliases: ["contact", "reach", "phone", "email"] },
     { key: "timeline", label: "Dates", question: "Which dates matter, such as your season, and when do you need an answer? Or say 'skip'.", required: false, kind: "text", aliases: ["dates", "timeline", "season", "deadline"] }
   ];
-  const sponsorshipProposal = Object.freeze({
+  const sponsorshipProposal = inEveryLanguage("sponsorshipProposal", {
     id: "sponsorship-proposal",
     title: "Your sponsorship proposal",
     intro: "I will ask you ten short questions, one at a time, for a sponsorship proposal. You can say repeat, skip, go back, or stop at any time.",
@@ -461,7 +507,7 @@
     { key: "travel", label: "Trips", question: "Do you have trips or tournaments? Say where, when, and how you will travel and stay. Or say 'skip'.", required: false, kind: "sentences", aliases: ["travel", "trips", "tournaments", "away"] },
     { key: "forms", label: "Forms", question: "Which forms must families sign, such as a waiver or a medical form? Or say 'skip'.", required: false, kind: "sentences", aliases: ["forms", "waiver", "medical", "permission"] }
   ];
-  const teamPacket = Object.freeze({
+  const teamPacket = inEveryLanguage("teamPacket", {
     id: "team-packet",
     title: "Your team packet",
     intro: "I will ask you ten short questions, one at a time, for a team packet you can give to families. You can say repeat, skip, go back, or stop at any time.",
@@ -531,7 +577,7 @@
     money("funding", "Funding", "How will you pay for it, and will you offer small savings incentives? Or say 'skip'.", "sentences", ["funding", "grants", "pay", "incentives"]),
     money("measures", "How you will know", "How will you know it worked? For example, people who make a spending plan, start saving or reduce costly debt. Or say 'skip'.", "sentences", ["measures", "results", "worked", "progress"])
   ];
-  const moneyPlan = Object.freeze({
+  const moneyPlan = inEveryLanguage("moneyPlan", {
     id: "money-plan",
     title: "Your 90-day money plan",
     intro: "I will ask you ten short questions, one at a time, to build a plan for the next 90 days. Please do not tell me account numbers, PINs, passwords or your Social Security number. You can say repeat, skip, go back, or stop at any time.",
@@ -543,7 +589,7 @@
     toRequest: requestOf(MONEYPLAN_FIELDS),
     isMoneyPlanRequest
   });
-  const programKit = Object.freeze({
+  const programKit = inEveryLanguage("programKit", {
     id: "program-kit",
     title: "Your financial education program plan",
     intro: "I will ask you ten short questions, one at a time, for a plan for a community financial education program. Please do not tell me account numbers, PINs or passwords. You can say repeat, skip, go back, or stop at any time.",
@@ -586,7 +632,7 @@
     health("access", "What would help", "What would make the visit work: an interpreter, a ride, childcare, or an accessible room? Or say 'skip'.", "sentences", ["interpreter", "ride", "childcare", "access", "help"]),
     health("questions", "Your questions", "What do you want to ask the doctor? Or say 'skip'.", "sentences", ["questions", "ask"])
   ];
-  const doctorVisit = Object.freeze({
+  const doctorVisit = inEveryLanguage("doctorVisit", {
     id: "doctor-visit",
     title: "Get ready for your appointment",
     intro: "I will ask you nine short questions, one at a time, to get you ready to make an appointment. I cannot book it for you, and I do not give medical advice. If this is an emergency, call your local emergency number now. Please do not tell me ID numbers or passwords. You can say repeat, skip, go back, or stop at any time.",
@@ -614,13 +660,18 @@
     { key: "pay", label: "Payment", question: "How can customers pay you? For example: 'Cash, cards and Zelle.' Or say 'skip'.", required: false, kind: "sentences", aliases: ["pay", "payment", "cash", "card", "cards"] },
     { key: "problem", label: "If something goes wrong", question: "Last one. If something goes wrong, what do you do? For example: refunds, returns, a free redo, or a guarantee. Or say 'skip'.", required: false, kind: "sentences", aliases: ["refund", "return", "guarantee", "problem", "wrong"] }
   ];
+  // THE SAME EIGHT QUESTIONS IN THE OTHER LANGUAGES (13 December 2026). A first draft: a native speaker should try each one.
+  const FRONT_DESK_WORDS = {"es":{"title":"Configure su recepción","intro":"Le haré ocho preguntas cortas, una por una, para que su recepción pueda responder a sus clientes. Conteste como se lo diría a un cliente. Puede decir repetir, saltar, atrás o parar en cualquier momento.","restartLine":"Diga configura mi recepción para empezar de nuevo.","pausedLine":"Bien, espero. Diga continuar cuando esté listo, o cancelar para dejarlo.","fields":{"what":{"label":"Lo que hace","question":"¿Qué hace o vende su negocio?"},"area":{"label":"Dónde","question":"¿Dónde está, o qué zona atiende? O diga 'saltar'."},"price":{"label":"Precios","question":"¿Qué deben saber los clientes sobre los precios? O diga 'saltar'."},"hours":{"label":"Horario","question":"¿Cuándo está abierto o trabajando? O diga 'saltar'."},"book":{"label":"Citas y pedidos","question":"¿Cómo reserva o pide un cliente? O diga 'saltar'."},"travel":{"label":"Entrega o visitas","question":"¿Hace entregas, va a donde el cliente, o ellos vienen? O diga 'saltar'."},"pay":{"label":"Pago","question":"¿Cómo pueden pagarle los clientes? O diga 'saltar'."},"problem":{"label":"Si algo sale mal","question":"Última pregunta. Si algo sale mal, ¿qué hace? O diga 'saltar'."}}},"fr":{"title":"Configurer votre accueil","intro":"Je vais vous poser huit questions courtes, une à la fois, pour que votre accueil puisse répondre à vos clients. Répondez comme à un client. Vous pouvez dire répéter, passer, retour ou stop à tout moment.","restartLine":"Dites configure mon accueil pour recommencer.","pausedLine":"D'accord, j'attends. Dites continuer quand vous êtes prêt, ou annuler pour arrêter.","fields":{"what":{"label":"Votre activité","question":"Que fait ou vend votre entreprise ?"},"area":{"label":"Lieu","question":"Où êtes-vous, ou quelle zone servez-vous ? Ou dites 'passer'."},"price":{"label":"Prix","question":"Que doivent savoir les clients sur les prix ? Ou dites 'passer'."},"hours":{"label":"Horaires","question":"Quand êtes-vous ouvert ou au travail ? Ou dites 'passer'."},"book":{"label":"Réservations et commandes","question":"Comment un client réserve-t-il ou commande-t-il ? Ou dites 'passer'."},"travel":{"label":"Livraison ou déplacement","question":"Livrez-vous, allez-vous chez le client, ou vient-il chez vous ? Ou dites 'passer'."},"pay":{"label":"Paiement","question":"Comment les clients peuvent-ils vous payer ? Ou dites 'passer'."},"problem":{"label":"En cas de problème","question":"Dernière question. Si quelque chose ne va pas, que faites-vous ? Ou dites 'passer'."}}},"pt":{"title":"Configurar sua recepção","intro":"Vou fazer oito perguntas curtas, uma de cada vez, para sua recepção responder aos clientes. Responda como falaria com um cliente. Pode dizer repetir, pular, voltar ou parar a qualquer momento.","restartLine":"Diga configure minha recepção para começar de novo.","pausedLine":"Certo, eu espero. Diga continuar quando estiver pronto, ou cancelar para parar.","fields":{"what":{"label":"O que você faz","question":"O que o seu negócio faz ou vende?"},"area":{"label":"Onde","question":"Onde você fica, ou que área atende? Ou diga 'pular'."},"price":{"label":"Preços","question":"O que os clientes devem saber sobre os preços? Ou diga 'pular'."},"hours":{"label":"Horário","question":"Quando você está aberto ou trabalhando? Ou diga 'pular'."},"book":{"label":"Agendamentos e pedidos","question":"Como o cliente agenda ou faz um pedido? Ou diga 'pular'."},"travel":{"label":"Entrega ou visita","question":"Você entrega, vai até o cliente, ou ele vem até você? Ou diga 'pular'."},"pay":{"label":"Pagamento","question":"Como os clientes podem pagar? Ou diga 'pular'."},"problem":{"label":"Se algo der errado","question":"Última pergunta. Se algo der errado, o que você faz? Ou diga 'pular'."}}},"ar":{"title":"إعداد الاستقبال","intro":"سأسألك ثمانية أسئلة قصيرة، سؤالاً في كل مرة، ليتمكن الاستقبال من الرد على زبائنك. أجب كما تخبر زبوناً. يمكنك أن تقول أعد أو تخط أو ارجع أو توقف في أي وقت.","restartLine":"قل أعد إعداد الاستقبال للبدء من جديد.","pausedLine":"حسناً، سأنتظر. قل تابع عندما تكون جاهزاً، أو إلغاء للتوقف.","fields":{"what":{"label":"ماذا تعمل","question":"ماذا يعمل أو يبيع مشروعك؟"},"area":{"label":"المكان","question":"أين أنت، أو ما المنطقة التي تخدمها؟ أو قل 'تخط'."},"price":{"label":"الأسعار","question":"ماذا يجب أن يعرف الزبائن عن الأسعار؟ أو قل 'تخط'."},"hours":{"label":"أوقات العمل","question":"متى تكون مفتوحاً أو تعمل؟ أو قل 'تخط'."},"book":{"label":"الحجز والطلبات","question":"كيف يحجز الزبون أو يطلب؟ أو قل 'تخط'."},"travel":{"label":"التوصيل أو الزيارة","question":"هل توصل أو تذهب إلى الزبون، أم يأتي إليك؟ أو قل 'تخط'."},"pay":{"label":"الدفع","question":"كيف يمكن للزبائن الدفع؟ أو قل 'تخط'."},"problem":{"label":"إذا حدثت مشكلة","question":"السؤال الأخير. إذا حدث خطأ، ماذا تفعل؟ أو قل 'تخط'."}}},"sw":{"title":"Andaa mapokezi yako","intro":"Nitakuuliza maswali manane mafupi, moja baada ya jingine, ili mapokezi yako yajibu wateja. Jibu kama unavyomwambia mteja. Unaweza kusema rudia, ruka, rudi, au acha wakati wowote.","restartLine":"Sema andaa mapokezi yangu kuanza tena.","pausedLine":"Sawa, nitasubiri. Sema endelea ukiwa tayari, au ghairi kuacha. Sema acha tena kumaliza.","fields":{"what":{"label":"Unachofanya","question":"Biashara yako inafanya au kuuza nini?"},"area":{"label":"Mahali","question":"Uko wapi, au unahudumia eneo gani? Au sema 'ruka'."},"price":{"label":"Bei","question":"Wateja wajue nini kuhusu bei? Au sema 'ruka'."},"hours":{"label":"Saa za kazi","question":"Unafungua au kufanya kazi lini? Au sema 'ruka'."},"book":{"label":"Miadi na oda","question":"Mteja anawekaje miadi au oda? Au sema 'ruka'."},"travel":{"label":"Usafirishaji au kutembelea","question":"Unapeleka bidhaa, unamfuata mteja, au wanakuja kwako? Au sema 'ruka'."},"pay":{"label":"Malipo","question":"Wateja wanaweza kukulipaje? Au sema 'ruka'."},"problem":{"label":"Kukitokea tatizo","question":"Swali la mwisho. Jambo likiharibika, unafanya nini? Au sema 'ruka'."}}},"ha":{"title":"Shirya tebur ɗin karɓar baƙi","intro":"Zan yi maka tambayoyi takwas gajeru, ɗaya bayan ɗaya, domin a iya amsa wa abokan cinikinka. Amsa kamar yadda za ka faɗa wa abokin ciniki. Kana iya cewa maimaita, tsallake, koma, ko tsaya a kowane lokaci.","restartLine":"Ka ce shirya tebur ɗina domin a sake farawa.","pausedLine":"To, zan jira. Ka ce ci gaba idan ka shirya, ko soke domin a daina.","fields":{"what":{"label":"Abin da kake yi","question":"Me kasuwancinka ke yi ko sayarwa?"},"area":{"label":"Wuri","question":"Ina kake, ko wane yanki kake yi wa aiki? Ko ka ce 'tsallake'."},"price":{"label":"Farashi","question":"Me abokan ciniki ya kamata su sani game da farashi? Ko ka ce 'tsallake'."},"hours":{"label":"Lokutan aiki","question":"Yaushe kake buɗewa ko aiki? Ko ka ce 'tsallake'."},"book":{"label":"Alƙawari da oda","question":"Ta yaya abokin ciniki ke yin alƙawari ko oda? Ko ka ce 'tsallake'."},"travel":{"label":"Kai kaya ko ziyara","question":"Kana kai kaya, kana zuwa wurin abokin ciniki, ko su suke zuwa? Ko ka ce 'tsallake'."},"pay":{"label":"Biya","question":"Ta yaya abokan ciniki za su biya ka? Ko ka ce 'tsallake'."},"problem":{"label":"Idan an samu matsala","question":"Tambaya ta ƙarshe. Idan abu ya lalace, me kake yi? Ko ka ce 'tsallake'."}}},"am":{"title":"የደንበኛ መቀበያዎን ያዘጋጁ","intro":"ደንበኞችዎን መመለስ እንዲችል ስምንት አጭር ጥያቄዎችን አንድ በአንድ እጠይቅዎታለሁ። ለደንበኛ እንደሚነግሩ ይመልሱ። በማንኛውም ጊዜ ድገም፣ እለፍ፣ ተመለስ ወይም አቁም ማለት ይችላሉ።","restartLine":"እንደገና ለመጀመር መቀበያዬን አዘጋጅ ይበሉ።","pausedLine":"እሺ፣ እጠብቃለሁ። ሲዘጋጁ ቀጥል ይበሉ፣ ለማቆም ሰርዝ ይበሉ።","fields":{"what":{"label":"ሥራዎ","question":"ንግድዎ ምን ይሠራል ወይም ይሸጣል?"},"area":{"label":"ቦታ","question":"የት ነው ያሉት ወይም የትኛውን አካባቢ ያገለግላሉ? ወይም 'እለፍ' ይበሉ።"},"price":{"label":"ዋጋ","question":"ደንበኞች ስለ ዋጋ ምን ማወቅ አለባቸው? ወይም 'እለፍ' ይበሉ።"},"hours":{"label":"የሥራ ሰዓት","question":"መቼ ነው ክፍት የሚሆኑት ወይም የሚሠሩት? ወይም 'እለፍ' ይበሉ።"},"book":{"label":"ቀጠሮና ትዕዛዝ","question":"ደንበኛ እንዴት ቀጠሮ ይይዛል ወይም ያዛል? ወይም 'እለፍ' ይበሉ።"},"travel":{"label":"ማድረስ ወይም መምጣት","question":"ያደርሳሉ፣ ወደ ደንበኛው ይሄዳሉ ወይስ እነሱ ይመጣሉ? ወይም 'እለፍ' ይበሉ።"},"pay":{"label":"ክፍያ","question":"ደንበኞች እንዴት ሊከፍሉ ይችላሉ? ወይም 'እለፍ' ይበሉ።"},"problem":{"label":"ችግር ካጋጠመ","question":"የመጨረሻ ጥያቄ። ችግር ቢፈጠር ምን ያደርጋሉ? ወይም 'እለፍ' ይበሉ።"}}},"yo":{"title":"Ṣètò ìgbàlejò yín","intro":"Màá bi yín ní ìbéèrè kúkúrú mẹ́jọ, ọ̀kan lẹ́yìn òmíràn, kí ìgbàlejò yín lè dáhùn àwọn oníbàárà. Ẹ dáhùn bí ẹ ti máa sọ fún oníbàárà. Ẹ lè sọ tún sọ, fò ó, padà, tàbí dúró nígbàkugbà.","restartLine":"Ẹ sọ ṣètò ìgbàlejò mi láti bẹ̀rẹ̀ lẹ́ẹ̀kan sí i.","pausedLine":"Ó dára, màá dúró. Ẹ sọ tẹ̀síwájú nígbà tí ẹ bá ṣetán, tàbí fagilé láti dáwọ́ dúró.","fields":{"what":{"label":"Iṣẹ́ yín","question":"Kí ni okòwò yín ń ṣe tàbí tà?"},"area":{"label":"Ibi","question":"Níbo ni ẹ wà, tàbí agbègbè wo ni ẹ ń sìn? Tàbí ẹ sọ 'fò ó'."},"price":{"label":"Iye owó","question":"Kí ni ó yẹ kí àwọn oníbàárà mọ̀ nípa iye owó? Tàbí ẹ sọ 'fò ó'."},"hours":{"label":"Àkókò iṣẹ́","question":"Ìgbà wo ni ẹ máa ń ṣí tàbí ṣiṣẹ́? Tàbí ẹ sọ 'fò ó'."},"book":{"label":"Àdéhùn àti ìbéèrè ọjà","question":"Báwo ni oníbàárà ṣe máa ń ṣe àdéhùn tàbí béèrè ọjà? Tàbí ẹ sọ 'fò ó'."},"travel":{"label":"Ìfiránṣẹ́ tàbí ìbẹ̀wò","question":"Ṣé ẹ máa ń fi ọjà ránṣẹ́, lọ bá oníbàárà, tàbí wọ́n ń wá? Tàbí ẹ sọ 'fò ó'."},"pay":{"label":"Ìsanwó","question":"Báwo ni àwọn oníbàárà ṣe lè sanwó? Tàbí ẹ sọ 'fò ó'."},"problem":{"label":"Bí nǹkan bá ṣẹlẹ̀","question":"Ìbéèrè tó kẹ́yìn. Bí nǹkan bá bàjẹ́, kí ni ẹ máa ń ṣe? Tàbí ẹ sọ 'fò ó'."}}},"ig":{"title":"Hazie nnabata ndị ahịa gị","intro":"Aga m ajụ gị ajụjụ asatọ dị mkpụmkpụ, otu otu, ka nnabata gị wee zaa ndị ahịa gị. Zaa ka ị ga-agwa onye ahịa. Ị nwere ike ikwu kwughachi, wụfee, laghachi, ma ọ bụ kwụsị mgbe ọ bụla.","restartLine":"Kwuo hazie nnabata m ka ịmalite ọzọ.","pausedLine":"Ọ dị mma, aga m echere. Kwuo gaa n'ihu mgbe ị dị njikere, ma ọ bụ kagbuo ka ịkwụsị.","fields":{"what":{"label":"Ihe ị na-eme","question":"Gịnị ka azụmahịa gị na-eme ma ọ bụ na-ere?"},"area":{"label":"Ebe","question":"Ebee ka ị nọ, ma ọ bụ mpaghara ole ka ị na-eje ozi? Ma ọ bụ kwuo 'wụfee'."},"price":{"label":"Ọnụahịa","question":"Gịnị ka ndị ahịa kwesịrị ịma gbasara ọnụahịa? Ma ọ bụ kwuo 'wụfee'."},"hours":{"label":"Oge ọrụ","question":"Olee mgbe ị na-emeghe ma ọ bụ na-arụ ọrụ? Ma ọ bụ kwuo 'wụfee'."},"book":{"label":"Nhazi oge na ịtụ ahịa","question":"Kedu ka onye ahịa si ahazi oge ma ọ bụ tụọ ahịa? Ma ọ bụ kwuo 'wụfee'."},"travel":{"label":"Nnyefe ma ọ bụ ọbịbịa","question":"Ị na-ebutere ha ngwaahịa, ị na-agakwuru ha, ka ha na-abịakwute gị? Ma ọ bụ kwuo 'wụfee'."},"pay":{"label":"Ịkwụ ụgwọ","question":"Kedu ka ndị ahịa ga-esi kwụọ gị ụgwọ? Ma ọ bụ kwuo 'wụfee'."},"problem":{"label":"Ọ bụrụ na nsogbu adaa","question":"Ajụjụ ikpeazụ. Ọ bụrụ na ihe mebie, gịnị ka ị na-eme? Ma ọ bụ kwuo 'wụfee'."}}}};
+  for (const [lang, words] of Object.entries(FRONT_DESK_WORDS)) for (const field of FRONT_DESK_FIELDS) field[lang] = words.fields[field.key];
   // "set up my front desk", "help me set up the front desk for my business", "front desk setup", "teach my front desk": narrow, so "subscribe to the front desk plan", "what phone messages did the front desk get" and
   // "create a chat page" stay their own
   const FRONT_DESK_ASK = /^(?:(?:i (?:want|need|would like|'d like) (?:you )?to |help (?:me|us) (?:to )?|let'?s |can you (?:help (?:me|us) )?|could you (?:help (?:me|us) )?)?(?:set ?up|setup|build|start|make|teach|train|get)\s+(?:(?:my|our|the|a) )?(?:(?:ai|kyro|business|new) )?front[- ]desk(?: (?:setup|answers|questions|interview))?(?: (?:for|of) (?:my|our|the) (?:business|shop|store|company|restaurant|salon))?(?: (?:for me|with me|now|please|again|step by step))*|(?:start (?:the |my )?)?front[- ]desk (?:setup|set ?up|interview|questions))$/i;
+  // the sentence each language's own "start again" line tells the owner to say, with a few natural variants
+  const FRONT_DESK_ASK_OTHER = /^(?:por favor |s'il vous plaît |tafadhali )?(?:(?:configura|configure|configurar|prepara|preparar) (?:mi|la) recepci[oó]n|(?:configure|configurer|configurez|prépare) (?:mon|l'|notre )?\s?accueil|(?:configure|configurar|prepare) (?:a )?(?:minha )?recep[cç][aã]o|(?:أعد |اعد |جهز )?إعداد الاستقبال|(?:andaa|tayarisha|sanidi) mapokezi (?:yangu)?|shirya tebur(?: [ɗd]in)? ?(?:[ɗd]ina|karɓar baƙi)?|(?:የእኔን )?መቀበያዬን አዘጋጅ|ṣètò ìgbàlejò mi|seto igbalejo mi|hazie nnabata m)$/iu;
   function isFrontDeskSetupRequest(text) {
     const value = clean(text).replace(/[’]/g, "'").replace(WAKE_LEAD, "").replace(FILLER_LEAD, "").replace(/[.!?]+$/, "").trim();
     if (!value || value.split(/\s+/).length > 16) return false;
-    return FRONT_DESK_ASK.test(value);
+    return FRONT_DESK_ASK.test(value) || FRONT_DESK_ASK_OTHER.test(value.normalize("NFC"));
   }
   const frontDeskSetup = Object.freeze({
     id: "front-desk-setup",
@@ -630,12 +681,14 @@
     restartLine: "Say set up my front desk to start again.",
     pausedLine: "Okay, I will wait. Say continue when you are ready, or say cancel to stop setting up your front desk. Say stop again to end it.",
     fields: FRONT_DESK_FIELDS,
-    readback: readbackOf(FRONT_DESK_FIELDS),
+    // the language the person chose is kept even though the request that starts it often arrives in English from the voice
+    keepsLanguage: true,
+    ...Object.fromEntries(Object.entries(FRONT_DESK_WORDS).map(([lang, words]) => [lang, { title: words.title, intro: words.intro, restartLine: words.restartLine, pausedLine: words.pausedLine }])),
     toRequest: requestOf(FRONT_DESK_FIELDS),
     isFrontDeskSetupRequest
   });
 
-  const resume = Object.freeze({
+  const resume = inEveryLanguage("resume", {
     id: "resume",
     title: "Your résumé",
     intro: "I will ask you a few short questions, one at a time. You can say repeat, skip, go back, or stop at any time.",
