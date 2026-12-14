@@ -117,6 +117,7 @@ const { emergencyNumberAnswer } = require("../companion/emergency-number.js");
 const { parseNearbyPlacesRequest, animalServiceRequest: animalServiceRequestFor, countryEntry, placeMentionedIn } = require("../../server/providers/placesLocation.js");
 const { normaliseSpoken } = require("../speech/normalise.js");
 const { businessWritingRequest, writeBusinessDocument } = require("../documents/business-writing.js");
+const { spreadsheetRequest, moneyCsv, customersCsv } = require("../documents/spreadsheet-export.js");
 const { parseSwahiliReminder, parseSwahiliRepeating, parseSwahiliStop, parseSwahiliList, parseSwahiliCalendar, NEED_TIME_SW, NEED_TASK_SW, NEED_DAY_SW, UNSUPPORTED_REPEAT_SW, NEED_EVENT_DAY_SW, NEED_EVENT_TITLE_SW, stoppedReplySw } = require("../reminders/swahili-reminder.js");
 
 class OpenEndedPlanner {
@@ -1003,6 +1004,38 @@ class OpenEndedPlanner {
   }
 
   // The plan keeps the words the person actually said as its goal (the readers saw the cleaned request; see speech/normalise.js).
+  // One spreadsheet of money, one of contacts, or both (documents/spreadsheet-export.js). Null when documents cannot be saved here, so the request is handled as before.
+  async spreadsheetPlan(wanted, command, context) {
+    const catalog = await this.catalog();
+    if (!catalog.tools.some(tool => tool.toolId === "documents.create") || !catalog.applications.some(app => app.applicationId === "documents")) return null;
+    const store = this.farmWork?.store;
+    const list = async collection => (store?.list ? (await store.list({ tenantId: command.tenantId, userId: command.actorId, collection, limit: 5000 }).catch(() => [])) : []);
+    const clients = typeof this.businessWorkspaces?.clients === "function" ? await this.businessWorkspaces.clients(context).catch(() => []) : [];
+    const today = new Date().toISOString().slice(0, 10);
+    const files = [];
+    if (wanted.money) files.push({ name: "Sales and expenses", ...moneyCsv(await list("money"), clients) });
+    if (wanted.customers) files.push({ name: "Customers", ...customersCsv(await list("party"), clients) });
+    const filled = files.filter(file => file.count);
+    const goal = String(command.text || "").trim();
+    if (!filled.length) {
+      return Object.freeze({ goal, application: "conversation", riskTier: "low", clarification: null, steps: [], planningAttempts: 0, sourceRequired: false,
+        response: `I do not have any ${wanted.money && wanted.customers ? "money entries or customers" : wanted.money ? "sales or expenses" : "customers"} saved for you yet, so there is nothing to put in a spreadsheet. Tell me them as they happen, for example "I sold 3 bags of maize for 40 dollars" or "add a customer named Grace".` });
+    }
+    return Object.freeze({ goal, application: "documents", riskTier: "low", clarification: null, planningAttempts: 0,
+      steps: filled.map((file, index) => ({ clientStepId: `spreadsheet-${index + 1}`, title: `Create ${file.name} ${today}`, toolId: "documents.create",
+        input: { title: `${file.name} ${today}${file.left ? ` (newest ${file.count} rows)` : ""}`, content: file.text, format: "csv", spreadsheet: true, reopenAfterSave: true }, dependsOn: [], fallbackToolIds: [] })) });
+  }
+
+  // A proposal, procedure, business budget or everyday paperwork (documents/business-writing.js): written to its outline and saved as a Word file unless another kind of file was asked for.
+  async writingPlan(writing, command) {
+    const catalog = await this.catalog();
+    if (!catalog.tools.some(tool => tool.toolId === "documents.create") || !catalog.applications.some(app => app.applicationId === "documents")) return null;
+    const made = await writeBusinessDocument({ request: writing, text: command.spokenText || command.text, model: this.model, command, profile: createInteractionProfile({ locale: command.locale }) });
+    if (!made) return null;
+    return Object.freeze({ goal: String(command.text || "").trim(), application: "documents", riskTier: "low", clarification: null, planningAttempts: 1,
+      steps: [{ clientStepId: "business-writing", title: `Create ${made.title}`, toolId: "documents.create", input: { title: made.title, content: made.content, format: requestedDocumentFormat(command.text) || "docx", reopenAfterSave: true }, dependsOn: [], fallbackToolIds: [] }] });
+  }
+
   async plan(args) {
     let plan = await this.planCleaned(args);
     const said = normaliseSpoken(args?.command?.text);
@@ -1105,6 +1138,22 @@ class OpenEndedPlanner {
       const readings = await storeReadingsTurn({ records: this.healthReadings.records, tenantId: command.tenantId, userId: command.actorId, text: command.text, language: command.locale,
         canWrite: !context?.isRestrictedFrom?.("health-record-write"), timeZone: context?.timeZone }).catch(() => null);
       if (readings?.response) return Object.freeze({ goal: String(command.text || "").trim(), application: "conversation", riskTier: "low", clarification: null, steps: [], response: readings.response, sourceRequired: false, planningAttempts: 0 });
+    }
+    // "Save my sales and expenses as a spreadsheet": the person's own recorded money and contacts, as a file with a Download button (documents/spreadsheet-export.js). Before the books and business
+    // answers below, which would otherwise read the figures aloud instead.
+    const sheet = context?.deterministicOnly === true ? null : spreadsheetRequest(command.text);
+    if (sheet) {
+      const made = await this.spreadsheetPlan(sheet, command, context);
+      if (made) return made;
+    }
+    // Business documents and paperwork are written before the books and business answers below, which took "write a late payment letter" for a question about invoices and refused it for lack of a
+    // workspace. A person who does have a workspace keeps its own invoice and record commands ("create an invoice for Grace").
+    const writing = context?.deterministicOnly === true ? null : businessWritingRequest(command.text);
+    if (writing) {
+      const recorded = businessVoiceDispatch.classify(command.text);
+      const theirs = recorded && !businessVoiceDispatch.isReadIntent?.(recorded) && typeof this.businessWorkspaces?.count === "function" && (await this.businessWorkspaces.count(context).catch(() => null)) > 0;
+      const made = theirs ? null : await this.writingPlan(writing, command);
+      if (made) return made;
     }
     // A person who has a business or nonprofit workspace and says "who owes me money", "show my customers" or "add a customer named Grace" means THAT workspace's invoices and contacts. The farm and shop books answered first,
     // because they match the same words ("Nobody owes you anything", "You have no customers yet. Say add a buyer", and a guided "add a contact" question that never reached the workspace). So for those words, and only for
@@ -1784,13 +1833,6 @@ class OpenEndedPlanner {
     // "Send new customer Grace to my sales sheet automation", "show my automations": only an automation the person connected, and a send is always a request they must say yes to.
     const automation = await automationPlan(this.automationRecords, command, catalog);
     if (automation) return Object.freeze({ ...automation, planningAttempts: 1 });
-    // A proposal, a written procedure or a business budget (see documents/business-writing.js): written to its outline and saved as a Word file unless another kind of file was asked for.
-    const writing = businessWritingRequest(command.text);
-    if (writing && catalog.tools.some(tool => tool.toolId === "documents.create") && catalog.applications.some(app => app.applicationId === "documents")) {
-      const made = await writeBusinessDocument({ request: writing, text: command.spokenText || command.text, model: this.model, command, profile: interactionProfile });
-      if (made) return Object.freeze({ goal: String(command.text || "").trim(), application: "documents", riskTier: "low", clarification: null, planningAttempts: 1,
-        steps: [{ clientStepId: "business-writing", title: `Create ${made.title}`, toolId: "documents.create", input: { title: made.title, content: made.content, format: requestedDocumentFormat(command.text) || "docx", reopenAfterSave: true }, dependsOn: [], fallbackToolIds: [] }] });
-    }
     const documentChanges = documentSaveChangesPlan(command.text, catalog);
     if (documentChanges) return Object.freeze({ ...documentChanges, planningAttempts: 1 });
     const completeDocument = completeDocumentPlan(command.text, catalog);

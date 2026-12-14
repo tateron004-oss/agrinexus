@@ -111,6 +111,8 @@ function createDocumentsCreateExecutor({ env = process.env, documents = null, pi
       content: truncated ? rawContent.slice(0, MAX_DOCUMENT_CONTENT_LENGTH) : rawContent,
       // (a web page is only made for a designed document; any other document asked for as a web page is a Word file)
       format: (format => (format === "html" && !design ? "docx" : format))(normalizeDocumentFormat(existing ? existing.document_type : input.format)),
+      // a spreadsheet is only ever the rows made by documents/spreadsheet-export.js: any other document asked for as CSV stays as before, and is never ordinary writing in a .csv file
+      ...((existing ? existing.document_type === "csv" : input.spreadsheet === true && String(input.format).toLowerCase() === "csv") ? { format: "csv", spreadsheet: true } : {}),
       ...(design ? { design } : {}),
       ...(pictures.length ? { images: pictures } : {})
     };

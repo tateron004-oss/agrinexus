@@ -158,7 +158,8 @@ async function exportDocument(body = {}, env = process.env) {
   const content = clean(body.content || body.text || body.command);
   const format = clean(body.format || "txt").toLowerCase();
   if (!content) return blockedResponse(provider, action, "Export content is required.");
-  if (!["json", "txt", "md", "pdf", "docx", "html"].includes(format)) return blockedResponse(provider, action, "Only json, txt, md, pdf, and docx exports are currently enabled.");
+  // ("csv" is only for a spreadsheet of the person's own records, marked by its maker; a request to export ordinary writing as CSV is still refused)
+  if (!["json", "txt", "md", "pdf", "docx", "html", ...(body.spreadsheet === true ? ["csv"] : [])].includes(format)) return blockedResponse(provider, action, "Only json, txt, md, pdf, and docx exports are currently enabled.");
   // a web page is only made for a designed document (a flyer, newsletter, email, ...): it is how a designed email is copied into an email program
   if (format === "html" && !designKind(body.design)) return blockedResponse(provider, action, "A web page can only be made from a designed flyer, newsletter, invitation, brochure or email.");
   try {
@@ -191,6 +192,9 @@ async function exportDocument(body = {}, env = process.env) {
       payload = await renderPdfBuffer(title, content);
     } else if (format === "docx") {
       payload = await renderDocxBuffer(title, content);
+    } else if (format === "csv") {
+      // a spreadsheet: the rows as they are (no heading line of ours), with the mark that makes Excel read accented letters correctly
+      payload = `\uFEFF${content}\r\n`;
     } else if (format === "json") {
       payload = JSON.stringify({ id, title, content, createdAt: new Date().toISOString(), source: "nexus-openai-native" }, null, 2);
     } else {
