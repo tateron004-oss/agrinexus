@@ -53832,7 +53832,7 @@ function startKyroVoiceIntake(definition, options = {}) {
   }
   const engine = KyroVoiceIntake.create(definition, { seedUtterance: options.seedUtterance, language: languageCode(), initialValues: options.initialValues,
     // (the sentence that started this may be Kyro's own English rendering of what was asked: the questions stay in the chosen language)
-    keepLanguage: options.source === "voice-tool" || (typeof kyroAskedInEnglishAt === "number" && Date.now() - kyroAskedInEnglishAt < 8000) });
+    keepLanguage: options.source === "voice-tool" || options.source === "tool-call" || options.source === "app-screen" || (typeof kyroAskedInEnglishAt === "number" && Date.now() - kyroAskedInEnglishAt < 8000) });
   kyroActiveVoiceIntake = { engine, definition, onComplete: options.onComplete, onCancel: options.onCancel, source: options.source || "voice" };
   if (realtimeVoiceActive()) setKyroRealtimeAutoResponse(false);
   kyroArmIntakeSafetyNet();

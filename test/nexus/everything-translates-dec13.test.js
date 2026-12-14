@@ -190,3 +190,15 @@ test("the helpline to talk to a person is given in the person's language, with t
     }
   }
 });
+
+// Live voice run, 13 December 2026: asked in Swahili for a business plan, the model passed "Create my business plan" to the page, and the questions came up in English.
+test("an interview started from the voice model's English wording, or from a button, keeps the person's language", () => {
+  const app = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8");
+  assert.ok(app.includes('keepLanguage: options.source === "voice-tool" || options.source === "tool-call" || options.source === "app-screen" ||'));
+  const intake = require("../../public/kyro-voice-intake.js");
+  const forms = require("../../public/kyro-intake-forms.js");
+  for (const lang of OTHERS) {
+    const engine = intake.create(forms.businessPlan, { language: lang, keepLanguage: true, seedUtterance: { id: "1", text: "Create my business plan" } });
+    assert.equal(engine.language ?? engine.state?.language ?? engine.getState?.().language, lang, lang);
+  }
+});
