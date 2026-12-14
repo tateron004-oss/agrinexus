@@ -135,7 +135,7 @@ test("the sign-in page and the microphone button have their fixed lines in every
     for (const english of words.ENGLISH) assert.ok(words[lang][english], `${lang}: ${english}`);
   }
   const app = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8");
-  assert.ok(app.includes("globalThis.KyroShellWords?.[lang]?.[output.trim()]"));
+  assert.ok(app.includes("globalThis.KyroShellWords?.[lang]?.[key] || contentTranslations[lang]?.[key]"));
   assert.ok(app.includes('if (typeof translateText === "function") button.textContent = translateText(button.textContent);'));
 });
 
@@ -189,4 +189,49 @@ test("the helpline to talk to a person is given in the person's language, with t
       assert.notEqual(line, lines.linesFor(country, "en"), `${lang} ${country} is still English`);
     }
   }
+});
+
+// Live voice run, 13 December 2026: asked in Swahili for a business plan, the model passed "Create my business plan" to the page, and the questions came up in English.
+test("an interview started from the voice model's English wording, or from a button, keeps the person's language", () => {
+  const app = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8");
+  assert.ok(app.includes('keepLanguage: options.source === "voice-tool" || options.source === "tool-call" || options.source === "app-screen" ||'));
+  const intake = require("../../public/kyro-voice-intake.js");
+  const forms = require("../../public/kyro-intake-forms.js");
+  for (const lang of OTHERS) {
+    const engine = intake.create(forms.businessPlan, { language: lang, keepLanguage: true, seedUtterance: { id: "1", text: "Create my business plan" } });
+    assert.equal(engine.language ?? engine.state?.language ?? engine.getState?.().language, lang, lang);
+  }
+});
+
+const appText = () => fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8").replace(/\r\n/g, "\n");
+const piece = (app, from, to) => app.slice(app.indexOf(from), app.indexOf(to, app.indexOf(from)));
+
+test("a line is shown whole in one language: no English words or phrases are swapped into it", () => {
+  const source = piece(appText(), "function translateText(value) {", "function captureOriginalText(");
+  const run = (lang, value) => new Function("languageCode", "contentTranslations", "KyroShellWords", `${source}; return translateText;`)(() => lang, { es: { "Sign in": "Entrar", Voice: "Voz" } }, {})(value);
+  assert.equal(run("es", "Sign in"), "Entrar");
+  assert.equal(run("es", "Sign in to see your Voice settings"), "Sign in to see your Voice settings", "whole English, not a mixture");
+});
+
+test("asking to open a section is understood in every language, and nothing longer is taken for it", () => {
+  const source = piece(appText(), "function kyroOwnOpenCard(said) {", "function kyroExplicitOpenCard(text) {");
+  const open = (lang, said) => new Function("languageCode", `${source}; return kyroOwnOpenCard;`)(() => lang)(said);
+  for (const [lang, said, card] of [["es", "Abre aprendizaje.", "learning"], ["fr", "Ouvre la santé", "health"], ["pt", "Abra o mercado, por favor", "trade"], ["ar", "افتح الصحة", "health"],
+    ["sw", "Fungua kujifunza.", "learning"], ["sw", "Tafadhali nifungulie sehemu ya masomo.", "learning"], ["ha", "Buɗe koyo.", "learning"], ["ha", "Don Allah ka nuna mini shafin darussa.", "learning"],
+    ["am", "ትምህርት ክፈት።", "learning"], ["yo", "Ṣí ìlera", "health"], ["ig", "Mepee ahụike", "health"]]) assert.equal(open(lang, said), card, `${lang}: ${said}`);
+  for (const [lang, said] of [["es", "Abre mi documento de aprendizaje de ayer"], ["sw", "Nisaidie kuhusu afya"], ["sw", "Fungua duka la dawa karibu nami"], ["ha", "Ina so in koyi game da noma"], ["en", "Open learning"]]) assert.equal(open(lang, said), "", `${lang}: ${said}`);
+});
+
+test("the voice is told to keep each sentence in one language", () => {
+  const server = fs.readFileSync(path.join(__dirname, "../../server.js"), "utf8");
+  assert.ok(server.includes("Every sentence you say must be wholly in ${name}: never mix English words or phrases into it"));
+});
+
+test("a request typed without accents is still the same request", () => {
+  const app = appText();
+  const source = piece(app, "function normalizeLocalizedVoiceCommand(", "function voiceCommandGroups(");
+  const run = new Function("languageCode", "contentTranslations", "voiceCommandExamples", "cleanWakeCommand", `${source}; return normalizeLocalizedVoiceCommand;`)(
+    () => "es", { es: { "Nexus, run full mission": "Nexus, ejecuta la misión completa" } }, () => ["Nexus, run full mission"], text => String(text).replace(/^nexus,?\s*/i, ""));
+  for (const said of ["Nexus, ejecuta la misión completa", "nexus, ejecuta la mision completa", "Ejecuta la mision completa."]) assert.equal(run(said), "Nexus, run full mission", said);
+  assert.equal(run("ejecuta otra cosa"), "ejecuta otra cosa");
 });

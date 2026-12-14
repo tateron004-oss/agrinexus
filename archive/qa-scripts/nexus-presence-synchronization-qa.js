@@ -86,7 +86,8 @@ assert(voiceUpdateBlock.includes("captionText: patch.captionText || patch.lastFi
 assert(renderBlock.includes("aria-live=\"polite\" data-nexus-presence-status-announcement=\"true\""), "voice runtime renders screen-reader live status");
 assert(renderBlock.includes("data-nexus-presence-caption-sync=\"true\""), "voice runtime renders synchronized caption surface");
 assert(responseBlock.includes("syncNexusPresenceSurfaces(nexusOsVoiceRuntimeState.mode || \"standby\""), "setVoiceResponse syncs captions without forcing speaking state");
-assert(responseBlock.includes("captionText: responseMessage"), "setVoiceResponse forwards exact response text");
+// (13 December 2026: in another language an English line is not shown while its translation is on the way; "…" stands in. Otherwise the caption is the exact response text.)
+assert(responseBlock.includes("captionText: shownMessage") && responseBlock.includes("const shownMessage = waiting ? \"…\" : responseMessage;"), "setVoiceResponse forwards exact response text");
 assert(responseBlock.includes("captionText: translated"), "translated responses update exact synchronized caption");
 assert(playbackBlock.includes("mode: \"speaking\""), "playback start enters speaking mode");
 assert(playbackBlock.includes("captionText: compact"), "playback start uses exact spoken text as caption");
