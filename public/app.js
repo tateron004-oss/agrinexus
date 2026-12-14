@@ -14548,21 +14548,15 @@ function translateByWordMap(value, lang) {
   });
 }
 
+// A line is given whole, from the lists, or left whole: English words swapped into a sentence ("Murya transcript appears here") read as broken in both languages.
+// The newer, checked lists (public/kyro-shell-words.js and /page-words/app-<language>.json) come before the older tables.
 function translateText(value) {
   const lang = languageCode();
-  const map = contentTranslations[lang];
   if (!value || lang === "en") return value;
-  let output = String(value);
-  const exact = map?.[output.trim()] || globalThis.KyroShellWords?.[lang]?.[output.trim()];
-  if (exact) return output.replace(output.trim(), exact);
-  Object.entries(map || {})
-    .sort((a, b) => b[0].length - a[0].length)
-    .forEach(([source, target]) => {
-      if (source.length <= 4 || !output.includes(source)) return;
-      const escaped = source.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      output = output.replace(new RegExp(`\\b${escaped}\\b`, "g"), target);
-    });
-  return translateByWordMap(output, lang);
+  const output = String(value);
+  const key = output.trim();
+  const exact = globalThis.KyroShellWords?.[lang]?.[key] || contentTranslations[lang]?.[key];
+  return exact ? output.replace(key, exact) : output;
 }
 
 function captureOriginalText(root = document.body) {
@@ -33051,7 +33045,8 @@ function updateNexusCoreOrbDom() {
     });
   });
   document.querySelectorAll("[data-nexus-core-status-text]").forEach((status) => {
-    status.textContent = contract.label || nexusCoreRuntimeState.statusText || "Nexus is ready.";
+    const line = contract.label || nexusCoreRuntimeState.statusText || "Nexus is ready.";
+    status.textContent = typeof translateText === "function" ? translateText(line) : line;
   });
 }
 
@@ -48862,6 +48857,9 @@ function setVoiceResponse(message, speak = false, options = {}) {
     command: options.command || agentPerformanceState.lastCommand || conversationModeState.lastQuestion || ""
   });
   updateNexusBehaviorLayer(speak ? "speaking" : "ready", responseMessage);
+  // In another language an English line is not shown first and swapped a moment later: a "…" stands in until it has been translated (and the English stays only if that fails).
+  const waiting = languageCode() !== "en" && !options.alreadyTranslated && typeof kyroLineLooksEnglish === "function" && kyroLineLooksEnglish(responseMessage);
+  const shownMessage = waiting ? "…" : responseMessage;
   if (!options.skipPresenceUpdate) {
     const inferredPresence = inferNexusPresenceStateFromMessage(responseMessage, options);
     setNexusPresenceState(inferredPresence, {
@@ -48873,7 +48871,7 @@ function setVoiceResponse(message, speak = false, options = {}) {
   }
   syncNexusPresenceSurfaces(nexusOsVoiceRuntimeState.mode || "standby", {
     source: "voice-response-caption",
-    captionText: responseMessage,
+    captionText: shownMessage,
     assistantSpeaking: nexusOsVoiceRuntimeState.assistantSpeaking === true
   });
   lastVoiceResponse = responseMessage;
@@ -48890,14 +48888,14 @@ function setVoiceResponse(message, speak = false, options = {}) {
   rememberConversationTurn(agentPerformanceState.lastCommand || conversationModeState.lastQuestion || "", responseMessage);
   recordNexusOsConversationTurn("assistant", responseMessage, { source: options.source || "set-voice-response", state: nexusCoreRuntimeState.current });
   const transcript = $("#voiceTranscript");
-  if (transcript) transcript.textContent = responseMessage;
+  if (transcript) transcript.textContent = shownMessage;
   const summary = $("#jarvisSummary");
-  if (summary) summary.textContent = responseMessage;
+  if (summary) summary.textContent = shownMessage;
   const globalStatus = $("#globalAssistantStatus");
-  if (globalStatus) globalStatus.textContent = responseMessage;
-  updateUserCaptionPanel(responseMessage);
-  announce(responseMessage);
-  if (experienceMode !== "user" || responseMessage.length < 90) toast(responseMessage);
+  if (globalStatus) globalStatus.textContent = shownMessage;
+  updateUserCaptionPanel(shownMessage);
+  if (!waiting) announce(responseMessage);
+  if (!waiting && (experienceMode !== "user" || responseMessage.length < 90)) toast(responseMessage);
   if (languageCode() !== "en" && !options.alreadyTranslated) {
     request("/api/translate", {
       method: "POST",
@@ -48920,6 +48918,7 @@ function setVoiceResponse(message, speak = false, options = {}) {
       announce(translated);
       if (interruptToken === voiceInterruptToken && !duplicateSpeech && (speak || (voiceFirstMode && allowVoiceFirst))) scheduleNexusSpeech(translated, options);
     }).catch(() => {
+      if (waiting && token === voiceTranslationToken) { if (transcript) transcript.textContent = responseMessage; if (summary) summary.textContent = responseMessage; if (globalStatus) globalStatus.textContent = responseMessage; updateUserCaptionPanel(responseMessage); announce(responseMessage); }
       if (interruptToken === voiceInterruptToken && !duplicateSpeech && (!options.turnToken || isCurrentNexusVoiceTurn(options.turnToken)) && (speak || (voiceFirstMode && allowVoiceFirst))) scheduleNexusSpeech(responseMessage, options);
     });
     return;
@@ -53957,6 +53956,14 @@ function routeKyroVoiceIntakeTranscript({ transcript, utteranceId, source }) {
       }
       return true;
     }
+    if (trimmed && typeof kyroOwnOpenCard === "function" && kyroOwnOpenCard(trimmed)) {
+      if (!heardAgain) {
+        try { kyroTakeOverTurn(); } catch { /* nothing to cut off */ }
+        kyroPageSpeaksUntil = Date.now() + 20000;
+        void handleNexusUnifiedBrainRuntimeCommand(trimmed, { source: "typed", kyroDirect: true });
+      }
+      return true;
+    }
     // "Write my business plan", "help me write a business plan": the ten-question interview that ends with a document (asked before the guides below, so the order is not taken for a question about business plans)
     if (trimmed && window.KyroIntakeForms?.isBusinessPlanRequest?.(trimmed)) {
       startKyroBusinessPlanIntake({ seedUtterance: { id: utteranceId, text: trimmed }, source });
@@ -57193,6 +57200,9 @@ function kyroTranslateScreenAfter(toolName, command, result) {
   const text = result && typeof result.response === "string" ? result.response : "";
   if (language === "en" || !text || text.length > 1800 || !kyroLineLooksEnglish(text)) return false;
   const token = kyroScreenTranslationToken;
+  const hidden = typeof document !== "undefined" ? document.querySelector("[data-kyro-result]") : null;
+  const show = () => { if (hidden?.style) hidden.style.visibility = ""; };
+  if (hidden?.style) { hidden.style.visibility = "hidden"; setTimeout(show, 8000); }
   void request("/api/translate", { method: "POST", body: { text, sourceLanguage: "en", targetLanguage: language, context: "result-screen", captionOnly: true } })
     .then(reply => {
       const translated = String(reply?.translationResult?.translatedText || "").trim();
@@ -57208,7 +57218,8 @@ function kyroTranslateScreenAfter(toolName, command, result) {
       try { if (hadButtons && typeof kyroAddConfirmButtons === "function") kyroAddConfirmButtons(); } catch { /* saying yes or no still works */ }
       try { if (composerKind && typeof kyroAddComposer === "function") kyroAddComposer(composerKind); } catch { /* the list is still shown */ }
     })
-    .catch(() => { /* the English answer stays */ });
+    .catch(() => { /* the English answer stays */ })
+    .finally(show);
   return true;
 }
 // The flows that really are forms (the telehealth intake, selling or buying, a résumé, an application) are not replaced by an answer; everything else a tool answers is.
@@ -57225,10 +57236,41 @@ function kyroAnswerReplacesWorkspace(workspace, text) {
 
 // The workspace a typed sentence plainly asks to open, or "": only the whole sentence "open health", "open the farm", "show my learning", "start work" ... counts, so anything longer or more specific
 // ("open health and record my blood pressure", "open telehealth") is left to the usual routes.
+// "Open learning" in the person's own language: a short sentence made of an asking word, the section's name, and nothing but small words. Anything more is left to the usual routes.
+function kyroOwnOpenCard(said) {
+  const language = typeof languageCode === "function" ? languageCode() : "en";
+  const plain = text => String(text || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/['’.,!?¿¡\u061f\u060c\u1362\u1363-]+/g, " ").replace(/\s+/g, " ").trim();
+  const words = {
+    es: { verb: "abre abra abrir abreme muestra muestre muestrame muestreme mostrar", small: "por favor me la el las los seccion de del pagina parte mi mis kyro", health: "salud", agriculture: "agricultura granja", workforce: "trabajo empleo", learning: "aprendizaje aprender lecciones clases", trade: "mercado" },
+    fr: { verb: "ouvre ouvrez ouvrir montre montrez affiche affichez", small: "s il te vous plait moi la le les l section de d page partie mon ma mes kyro", health: "sante", agriculture: "agriculture ferme", workforce: "travail emploi", learning: "apprentissage lecons", trade: "marche" },
+    pt: { verb: "abra abre abrir mostre mostra mostrar", small: "por favor me a o as os secao de da do pagina parte minha meu kyro", health: "saude", agriculture: "agricultura fazenda", workforce: "trabalho emprego", learning: "aprendizagem aprender aulas licoes", trade: "mercado" },
+    ar: { verb: "افتح افتحي اعرض أظهر اظهر", small: "من فضلك لي قسم صفحة يا kyro", health: "الصحة", agriculture: "الزراعة المزرعة", workforce: "العمل الوظائف", learning: "التعلم التعليم الدروس", trade: "السوق" },
+    sw: { verb: "fungua nifungulie onyesha nionyeshe", small: "tafadhali sehemu ya za wa ukurasa yangu kyro naomba", health: "afya", agriculture: "kilimo shamba", workforce: "kazi ajira", learning: "kujifunza mafunzo masomo", trade: "soko" },
+    ha: { verb: "buɗe bude nuna", small: "don allah ka ki mini min sashen shafin na kyro", health: "lafiya", agriculture: "noma gona", workforce: "aiki ayyuka", learning: "koyo darussa darasi", trade: "kasuwa" },
+    am: { verb: "ክፈት ክፈትልኝ ክፈቺ አሳይ አሳየኝ", small: "እባክህ እባክሽ እባክዎ የ ክፍል ክፍሉን ገጽ ገጹን ኪሮ", health: "ጤና ጤናን", agriculture: "ግብርና ግብርናን እርሻ እርሻን", workforce: "ሥራ ሥራን ስራ", learning: "ትምህርት ትምህርትን መማሪያ", trade: "ገበያ ገበያን" },
+    yo: { verb: "ṣí ṣi fi", small: "jọwọ fun mi han apa oju ewe ti kyro", health: "ilera", agriculture: "oko ogbin ise agbe", workforce: "ise", learning: "eko ikeko", trade: "oja" },
+    ig: { verb: "mepee meghee gosi gosiputa", small: "biko m nye ngalaba nke ibe peeji kyro", health: "ahuike", agriculture: "ugbo oru ugbo", workforce: "oru", learning: "mmuta ihe omumu", trade: "ahia" }
+  }[language];
+  if (!words) return "";
+  let left = plain(said).split(" ").filter(Boolean);
+  if (!left.length || left.length > 9) return "";
+  const verbs = new Set(plain(words.verb).split(" "));
+  if (!left.some(word => verbs.has(word))) return "";
+  const small = new Set(plain(words.small).split(" "));
+  left = left.filter(word => !verbs.has(word) && !small.has(word));
+  const rest = left.join(" ");
+  if (!rest) return "";
+  return ["agriculture", "health", "workforce", "learning", "trade"].find(card => {
+    const names = words[card].split(" ").map(plain);
+    // (two-word names, "ise agbe", "oru ugbo", "ihe omumu": the words as written, in order)
+    return names.includes(rest) || plain(words[card]).includes(rest) && rest.includes(" ");
+  }) || "";
+}
+
 function kyroExplicitOpenCard(text) {
   const t = String(text || "").trim().toLowerCase().replace(/[.!?]+$/g, "");
   const m = /^(?:please\s+)?(?:(?:hey\s+)?(?:kyro|nexus)[,.]?\s+)?(?:open|show|start|launch|go to)\s+(?:the\s+|my\s+)?(?:(workforce|work|jobs?)|(learning|lessons?)|(health)|(agriculture|farm)(?:\s+(?:help|support))?|(marketplace|agritrade|trade))$/.exec(t);
-  if (!m) return "";
+  if (!m) return typeof kyroOwnOpenCard === "function" ? kyroOwnOpenCard(t) : "";
   return m[1] ? "workforce" : m[2] ? "learning" : m[3] ? "health" : m[4] ? "agriculture" : "trade";
 }
 

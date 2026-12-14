@@ -135,7 +135,7 @@ test("the sign-in page and the microphone button have their fixed lines in every
     for (const english of words.ENGLISH) assert.ok(words[lang][english], `${lang}: ${english}`);
   }
   const app = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8");
-  assert.ok(app.includes("globalThis.KyroShellWords?.[lang]?.[output.trim()]"));
+  assert.ok(app.includes("globalThis.KyroShellWords?.[lang]?.[key] || contentTranslations[lang]?.[key]"));
   assert.ok(app.includes('if (typeof translateText === "function") button.textContent = translateText(button.textContent);'));
 });
 
@@ -201,4 +201,28 @@ test("an interview started from the voice model's English wording, or from a but
     const engine = intake.create(forms.businessPlan, { language: lang, keepLanguage: true, seedUtterance: { id: "1", text: "Create my business plan" } });
     assert.equal(engine.language ?? engine.state?.language ?? engine.getState?.().language, lang, lang);
   }
+});
+
+const appText = () => fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8").replace(/\r\n/g, "\n");
+const piece = (app, from, to) => app.slice(app.indexOf(from), app.indexOf(to, app.indexOf(from)));
+
+test("a line is shown whole in one language: no English words or phrases are swapped into it", () => {
+  const source = piece(appText(), "function translateText(value) {", "function captureOriginalText(");
+  const run = (lang, value) => new Function("languageCode", "contentTranslations", "KyroShellWords", `${source}; return translateText;`)(() => lang, { es: { "Sign in": "Entrar", Voice: "Voz" } }, {})(value);
+  assert.equal(run("es", "Sign in"), "Entrar");
+  assert.equal(run("es", "Sign in to see your Voice settings"), "Sign in to see your Voice settings", "whole English, not a mixture");
+});
+
+test("asking to open a section is understood in every language, and nothing longer is taken for it", () => {
+  const source = piece(appText(), "function kyroOwnOpenCard(said) {", "function kyroExplicitOpenCard(text) {");
+  const open = (lang, said) => new Function("languageCode", `${source}; return kyroOwnOpenCard;`)(() => lang)(said);
+  for (const [lang, said, card] of [["es", "Abre aprendizaje.", "learning"], ["fr", "Ouvre la santé", "health"], ["pt", "Abra o mercado, por favor", "trade"], ["ar", "افتح الصحة", "health"],
+    ["sw", "Fungua kujifunza.", "learning"], ["sw", "Tafadhali nifungulie sehemu ya masomo.", "learning"], ["ha", "Buɗe koyo.", "learning"], ["ha", "Don Allah ka nuna mini shafin darussa.", "learning"],
+    ["am", "ትምህርት ክፈት።", "learning"], ["yo", "Ṣí ìlera", "health"], ["ig", "Mepee ahụike", "health"]]) assert.equal(open(lang, said), card, `${lang}: ${said}`);
+  for (const [lang, said] of [["es", "Abre mi documento de aprendizaje de ayer"], ["sw", "Nisaidie kuhusu afya"], ["sw", "Fungua duka la dawa karibu nami"], ["ha", "Ina so in koyi game da noma"], ["en", "Open learning"]]) assert.equal(open(lang, said), "", `${lang}: ${said}`);
+});
+
+test("the voice is told to keep each sentence in one language", () => {
+  const server = fs.readFileSync(path.join(__dirname, "../../server.js"), "utf8");
+  assert.ok(server.includes("Every sentence you say must be wholly in ${name}: never mix English words or phrases into it"));
 });
