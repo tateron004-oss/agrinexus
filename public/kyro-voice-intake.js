@@ -125,7 +125,8 @@
     if (!norm) return null;
     if (SW_STRONG.test(norm)) return "sw";
     const sw = (norm.match(SW_MARKERS) || []).length;
-    const en = (norm.match(EN_MARKERS) || []).length;
+    // (a letter such as "ụ" ends a word to these patterns: "atụmatụ" was read as the English "at", so an Igbo request for a business plan opened its form in English: live voice run, 14 Dec 2026)
+    const en = (norm.replace(/’/g, "'").replace(/[^\x00-\x7f]/g, "x").match(EN_MARKERS) || []).length;
     if (sw >= 2 && sw > en) return "sw";
     if (sw === 0 && en >= (strict ? 2 : 1)) return "en";
     return null;
