@@ -13546,6 +13546,16 @@ function nexusAdaptiveUnderstandingSummary() {
   return `Adaptive understanding is active. Nexus heard: ${stored.original || "nothing yet"}. It normalized that to: ${stored.rewrittenCommand || stored.normalized || "no command yet"}. Intent: ${stored.intent}. Confidence: ${Math.round((stored.confidence || 0) * 100)} percent. Next best question: ${stored.nextQuestion || "What do you need next?"} ${stored.needsHumanCheck ? "For unclear or risky speech, Nexus will confirm before acting." : "Nexus can route this without extra friction."}`;
 }
 
+// "Switch to English" sometimes arrives as only "Switch" or "Switch to" (computer voice, 14 Dec 2026: four times in about forty-five). Kyro then asks which language, and the name alone answers it.
+let kyroHalfSwitchAt = 0;
+function kyroRestOfSwitch(text) {
+  const said = String(text || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  if (/^(?:switch|switch to|change|change to|change the language|change the language to)$/.test(said)) { kyroHalfSwitchAt = Date.now(); return ""; }
+  if (!kyroHalfSwitchAt || Date.now() - kyroHalfSwitchAt > 25000) return "";
+  const name = /^(?:to )?(english|french|francais|swahili|kiswahili|arabic|spanish|espanol|portuguese|portugues|hausa|amharic|yoruba|igbo)(?: please)?$/.exec(said)?.[1];
+  return name ? `Switch to ${name}` : "";
+}
+
 // A change of language asked for in the person's own language: "Cambia al inglés", "Passe à l'anglais", "Mude para o Hausa", "Badilisha kwenda Kiingereza", "بدل إلى الهوسا". The speech-to-text
 // sometimes writes even the English "Switch to English" that way, and none of these changed the language (computer voice, 14 Dec 2026). A whole sentence only, so "¿Cómo cambia el clima en Egipto?" is not one.
 const KYRO_OWN_SWITCH = new RegExp("^(?:(?:por favor|s il vous plait|s il te plait|tafadhali|من فضلك) )?"
@@ -53953,6 +53963,15 @@ function routeKyroVoiceIntakeTranscript({ transcript, utteranceId, source }) {
         const heardKey = trimmed.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
         if (heardKey && (heardKey !== kyroHeard.key || Date.now() - kyroHeard.at > 6000)) { kyroHeardPrev = kyroHeard; kyroHeard = { key: heardKey, text: trimmed, at: Date.now(), recovered: false }; if (typeof kyroNoteVoice === "function") kyroNoteVoice("requests"); }
       } catch { /* noting what was heard never stops it being handled */ }
+    }
+    const restOfSwitch = trimmed && source !== "tool-call" && typeof kyroRestOfSwitch === "function" ? kyroRestOfSwitch(trimmed) : "";
+    if (restOfSwitch) {
+      if (!heardAgain) {
+        try { kyroTakeOverTurn(); } catch { /* nothing to cut off */ }
+        kyroPageSpeaksUntil = Date.now() + 15000;
+        void kyroSwitchLanguageBySpeech(restOfSwitch);
+      }
+      return true;
     }
     // "Switch to Hausa", "Change the language to Igbo", "Speak Yoruba": typed, the page always changed the language; said aloud in the live voice nothing did, and the voice answered on its own
     // ("I can't switch to Hausa from this setup": live voice run, 25 Nov 2026). The page changes the language and starts the voice again in it. ("Translate ... into Hausa" is a translation, not this.)

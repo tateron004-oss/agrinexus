@@ -776,3 +776,18 @@ test("a request made of words the hint has, without the hint's commas, is heard;
   assert.equal(detectLanguage("Write my business plan."), "en");
   assert.equal(detectLanguage("That’s all, please."), "en");
 });
+
+test("a switch cut short is finished by the language's name, and a name on its own otherwise changes nothing (14 Dec 2026)", () => {
+  const app = read("public/app.js");
+  const from = app.indexOf("let kyroHalfSwitchAt = 0;");
+  const rest = new Function(app.slice(from, app.indexOf("\n}\n", from) + 3) + "return kyroRestOfSwitch;")();
+  assert.equal(rest("English."), "", "nothing was cut short");
+  assert.equal(rest("Switch."), "");
+  assert.equal(rest("English."), "Switch to english");
+  assert.equal(rest("to Hausa"), "Switch to hausa");
+  assert.equal(rest("Switch to..."), "");
+  assert.equal(rest("Igbo, please"), "Switch to igbo");
+  for (const said of ["Show me English courses.", "What is Hausa?", "Gary", ""]) assert.equal(rest(said), "", said);
+  const route = app.slice(app.indexOf("function routeKyroVoiceIntakeTranscript("), app.indexOf("function routeKyroVoiceIntakeTranscript(") + 12000);
+  assert.ok(route.includes("void kyroSwitchLanguageBySpeech(restOfSwitch);"));
+});
