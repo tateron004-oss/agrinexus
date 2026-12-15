@@ -749,3 +749,15 @@ test("a change of language asked for in the person's own language changes it, an
     assert.equal(code(said), "", said);
   }
 });
+
+test("the voice tool's own English command starts a form in the chosen language, and Igbo misheard as Ibil is still Igbo (14 Dec 2026)", () => {
+  const app = read("public/app.js");
+  const tool = app.slice(app.indexOf("function kyroToolCallWithNames("), app.indexOf("\nasync function callNexusOpenAiRealtimeTool("));
+  assert.ok(tool.includes("languageCode() !== \"en\" && typeof kyroStarterRequest === \"function\" && kyroStarterRequest(worded)) kyroAskedInEnglishAt = Date.now();"), "kept language: the form does not switch to English");
+  const from = app.indexOf("const KYRO_OWN_SWITCH = ");
+  const to = app.indexOf("\nfunction ", app.indexOf("function languageFromVoiceCommand(") + 10);
+  const code = new Function(app.slice(from, to) + "\nreturn languageFromVoiceCommand;")();
+  for (const said of ["Switch to Ibil.", "Switch to Ebal", "Switch to Igbo."]) assert.equal(code(said), "ig", said);
+  const server = read("server.js");
+  for (const words of ["የንግድ እቅድ፣", "kọ ètò ìṣòwò,", "dee atụmatụ azụmahịa,"]) assert.ok(server.includes(words), `the business plan is in the hearing hint: ${words}`);
+});
