@@ -761,3 +761,18 @@ test("the voice tool's own English command starts a form in the chosen language,
   const server = read("server.js");
   for (const words of ["የንግድ እቅድ፣", "kọ ètò ìṣòwò,", "dee atụmatụ azụmahịa,"]) assert.ok(server.includes(words), `the business plan is in the hearing hint: ${words}`);
 });
+
+test("a request made of words the hint has, without the hint's commas, is heard; an Igbo request is not English (14 Dec 2026)", () => {
+  const app = read("public/app.js");
+  const from = app.indexOf("function kyroIsHintEcho(");
+  const echo = new Function("let kyroTranscriptionHint = '';\n" + app.slice(from, app.indexOf("\n}\n", from) + 3) + "return kyroIsHintEcho;")();
+  const server = read("server.js");
+  const commands = new Function(/const OPENAI_COMMAND_HINTS = \{[\s\S]*?\n\};/.exec(server)[0] + "\nreturn OPENAI_COMMAND_HINTS;")();
+  for (const [code, said] of [["am", "የንግድ እቅድ እንድጽፍ እርዳኝ።"], ["yo", "Ràn mí lọ́wọ́ láti kọ ètò ìṣòwò."], ["ig", "Nyere m aka dee atụmatụ azụmahịa."]]) assert.equal(echo(said, commands[code]), false, said);
+  // the hint coming back on silence, whole or in part
+  for (const code of Object.keys(commands)) assert.equal(echo(commands[code], commands[code]), true, code);
+  const { detectLanguage } = require("../../public/kyro-voice-intake.js");
+  assert.equal(detectLanguage("Nyere m aka dee atụmatụ azụmahịa."), null);
+  assert.equal(detectLanguage("Write my business plan."), "en");
+  assert.equal(detectLanguage("That’s all, please."), "en");
+});

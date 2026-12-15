@@ -57277,13 +57277,18 @@ function kyroAnswerReplacesWorkspace(workspace, text) {
 // ("open health and record my blood pressure", "open telehealth") is left to the usual routes.
 // "Open learning" in the person's own language: a short sentence made of an asking word, the section's name, and nothing but small words. Anything more is left to the usual routes.
 // The speech-to-text is given a short hint (server.js), and with only noise to hear it can write the hint itself back, command words and all. Four words or more
-// running exactly as the hint has them are that echo, never something said to Kyro.
+// running exactly as the hint has them, commas and full stops included, are that echo, never something said to Kyro. The punctuation counts: without it the Amharic request for a business plan was
+// thrown away, because the hint names "business plan" and "help me write" one after the other with a comma between (live voice run, 14 Dec 2026).
 let kyroTranscriptionHint = "";
 function kyroIsHintEcho(text, hint = kyroTranscriptionHint) {
-  const plain = value => String(value || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const plain = value => String(value || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[.,:;!?…،؛؟።፣፤፥]+/g, " | ").replace(/[^\p{L}\p{N}|]+/gu, " ").replace(/^[ |]+|[ |]+$/g, "");
   const said = plain(text);
-  if (said.split(" ").length < 4) return false;
-  return ` ${plain(hint)} `.includes(` ${said}`);
+  const words = said.split(" ").filter(word => word !== "|").length;
+  if (words < 4) return false;
+  const whole = ` ${plain(hint)} `;
+  // (an echo can leave a sentence of the hint out: a long run of three or more pieces that are each the hint's own is one too, and no request sounds like that)
+  const pieces = said.split("|").map(piece => piece.trim()).filter(Boolean);
+  return whole.includes(` ${said}`) || (words >= 8 && pieces.length >= 3 && pieces.every(piece => whole.includes(` ${piece} `)));
 }
 
 function kyroOwnOpenCard(said) {
