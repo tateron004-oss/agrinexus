@@ -13622,10 +13622,10 @@ function languageFromVoiceCommand(command) {
     igbo: "ig",
     kiigbo: "ig"
   };
-  const match = lower.match(/\b(?:to|into|in|as|use|speak|talk|respond|reply|change|switch|set|translate|mudar|trocar|usar|falar|responder)\s+(english|eng|englsh|englisch|inglish|anglais|ingles|kiingereza|nigeria|nigerian|french|francais|frances|kifaransa|drc|congo|swahili|kiswahili|suajili|kenya|kenyan|arabic|arabe|kiarabu|egypt|egyptian|spanish|espanol|espanhol|kihispania|portuguese|portugues|portuguesa|brazil|brasil|brasileiro|hausa|haoussa|kihausa|amharic|amharique|kiamhari|yoruba|kiyoruba|igbo|kiigbo|ibo|ego|eebo)\b/);
+  const match = lower.match(/\b(?:to|into|in|as|use|speak|talk|respond|reply|change|switch|set|translate|mudar|trocar|usar|falar|responder)\s+(english|eng|englsh|englisch|inglish|anglais|ingles|kiingereza|nigeria|nigerian|french|francais|frances|kifaransa|drc|congo|swahili|kiswahili|suajili|kenya|kenyan|arabic|arabe|kiarabu|egypt|egyptian|spanish|espanol|espanhol|kihispania|portuguese|portugues|portuguesa|brazil|brasil|brasileiro|hausa|haoussa|kihausa|amharic|amharique|kiamhari|yoruba|kiyoruba|igbo|kiigbo|ibo|ego|eebo|ibil|ebal)\b/);
   // "Switch to Igbo" was written "Switch to ego" by the live speech-to-text (local voice run, 25 Nov 2026), and Igbo is also spelled Ibo: these count only right after "switch to", "speak" and the like,
   // never anywhere in a sentence (the fallback below), so "my ego" or "Lego" is never a language.
-  if (match?.[1]) return languages[match[1]] || ({ ibo: "ig", ego: "ig", eebo: "ig" })[match[1]] || "";
+  if (match?.[1]) return languages[match[1]] || ({ ibo: "ig", ego: "ig", eebo: "ig", ibil: "ig", ebal: "ig" })[match[1]] || "";
   return Object.entries(languages).find(([name]) => lower.includes(name))?.[1] || "";
 }
 
@@ -52705,6 +52705,10 @@ function kyroKeepSpokenNames(command) {
 function kyroToolCallWithNames(toolName, args) {
   try {
     if (Date.now() - kyroStartBusinessSentAt < 8000 && kyroStartBusinessSaid && (() => { const long = text => new Set(String(text).toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(word => word.length >= 5)); const theirs = long(args && (args.command || args.query) || ""); return [...long(kyroStartBusinessSaid)].some(word => theirs.has(word)); })()) return Promise.resolve({ ok: true, status: "completed", response: "Kyro is already doing it and said so. Say nothing more.", executionVerified: false, blockedReason: null });
+    // The voice model words its command in English ("Write my business plan") for a request it heard in another language. That is not the person speaking English: the form it starts stays in the
+    // language they chose (the Igbo plan form opened in English: live voice run, 14 Dec 2026).
+    const worded = String(args?.command || args?.query || "").trim();
+    if (worded && typeof languageCode === "function" && languageCode() !== "en" && typeof kyroStarterRequest === "function" && kyroStarterRequest(worded)) kyroAskedInEnglishAt = Date.now();
     // "Teach me letters" / "teach me maths" / "give me a practice interview": the learning tool teaches these from the words as they were said. Reworded by the model ("Create an alphabet lesson plan") it saved a lesson-plan file instead
     // (live voice run, 8 December 2026), so the words heard go to it.
     if (toolName === "nexus_workforce_learning" && typeof kyroHeard !== "undefined" && kyroHeard.text && Date.now() - kyroHeard.at < 10000 && KYRO_PRACTICE_WORDS.test(String(kyroHeard.text).trim())) {

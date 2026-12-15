@@ -21100,9 +21100,9 @@ const OPENAI_COMMAND_HINTS = {
   es: " Hablo español. Puedo decir: cancelar, abre aprendizaje, ayúdame, búscame un curso.",
   pt: " Eu falo português. Posso dizer: cancelar, abre aprendizagem, ajude-me, procure um curso.",
   ha: " Ina magana da Hausa. Zan iya cewa: buɗe koyo, soke, taimake ni, nemo min kwas.",
-  am: " በአማርኛ እናገራለሁ። ትምህርት ክፈት፣ ሰርዝ፣ እንድጽፍ እርዳኝ እላለሁ።",
-  yo: " Mo ń sọ Yorùbá. Mo lè sọ pé: ṣí ẹ̀kọ́, fagilé, ràn mí lọ́wọ́ láti kọ.",
-  ig: " Ana m asụ Igbo. M nwere ike ịsị: mepee mmụta, kagbuo, nyere m aka dee, chọta ọmụmụ ihe."
+  am: " በአማርኛ እናገራለሁ። ትምህርት ክፈት፣ ሰርዝ፣ የንግድ እቅድ፣ እንድጽፍ እርዳኝ እላለሁ።",
+  yo: " Mo ń sọ Yorùbá. Mo lè sọ pé: ṣí ẹ̀kọ́, fagilé, kọ ètò ìṣòwò, ràn mí lọ́wọ́ láti kọ.",
+  ig: " Ana m asụ Igbo. M nwere ike ịsị: mepee mmụta, kagbuo, dee atụmatụ azụmahịa, nyere m aka dee, chọta ọmụmụ ihe."
 };
 const OPENAI_REALTIME_TRANSCRIPTION_HINT = "Write only the words said. Kyro, AgriNexus, Koach Learn. Close it. Close the screen. Show my notes, reminders, checklists. Kisumu, Nairobi, Nakuru, Mombasa, Lagos, Stockton, Sacramento. Maize, sorghum, cassava. Hausa, Yoruba, Igbo, Amharic.";
 // Amharic: the voice model's spoken Amharic was often badly worded while its written Amharic is good (local voice run and a typed check, 25 Nov 2026), so an Amharic session is
