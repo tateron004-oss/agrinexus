@@ -263,6 +263,9 @@ jobs:
       # composerState block in the uploaded typed-ingress diagnostic).
       - name: Produce and record exact-release production evidence
         env:
+          # A private test account for the signed-in probes. Unset secrets fall back to the published demo account.
+          NEXUS_STANDARD_USER_EMAIL: ${{ secrets.NEXUS_STANDARD_USER_EMAIL }}
+          NEXUS_STANDARD_USER_PASSWORD: ${{ secrets.NEXUS_STANDARD_USER_PASSWORD }}
           EXPECTED_RELEASE_SHA: ${{ steps.target.outputs.sha }}
           NEXUS_BASE_URL: ${{ env.PRODUCTION_ORIGIN }}
           PROVIDER_BASE_URL: https://agrinexus-provider-engines.onrender.com
