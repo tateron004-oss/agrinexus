@@ -26,9 +26,9 @@ test("in all ten languages each course is its own line and starts with its own n
       });
       assert.doesNotMatch(built.title, /\d\.$/, `${lang}: the heading does not end with "1."`);
       assert.match(built.title, /[:：፦]$/, lang);
-      // the last course keeps only its own line; "I found 9 in all" and how to start are under the list
-      assert.equal(built.items[count - 1].name, `${count}. ${NAMES[lang][count - 1]}: first thing${lang === "ar" ? "، " : lang === "am" ? "፣ " : ", "}second thing.`, lang);
-      assert.ok(built.notes.join(" ").includes("9"), `${lang}: ${built.notes.join(" | ")}`);
+      // the last course keeps only its own line; what to say next is under the list
+      assert.equal(built.items[count - 1].name, `${count}. ${NAMES[lang][count - 1]}.`, lang);
+      assert.ok(built.notes.length >= 1, lang);
     }
   }
 });

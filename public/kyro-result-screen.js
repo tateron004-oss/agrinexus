@@ -195,6 +195,13 @@
 
   function buildBaseModel(result, options = {}) {
     if (!result || typeof result !== "object") return null;
+    // A short screen (nexus/knowledge/short-screens.js): the server says exactly what is drawn, one small piece; an item with a command is tapped to hear about it
+    if (result.screen && typeof result.screen === "object") {
+      const screen = result.screen;
+      const items = (Array.isArray(screen.items) ? screen.items : []).map(item => ({ name: clean(item && item.name), detail: "", extra: "", command: clean(item && item.command) })).filter(item => item.name);
+      const headline = String(screen.headline == null ? "" : screen.headline).split("\n").map(clean).filter(Boolean).join("\n");
+      return { kind: items.length ? "list" : "text", title: clean(screen.title), headline, items, notes: [clean(screen.note)].filter(Boolean), awaiting: false, tutor: true, long: headline.length > 60 || headline.includes("\n") };
+    }
     const lang = (["es", "fr", "pt", "ar", "sw", "ha", "am", "yo", "ig"].includes(options.lang) ? options.lang : "en");
     const command = clean(options.command).toLowerCase();
     // which town the lookup used when it could not tell where the person is: from the data when it has it, else the sentence the spoken answer carries
@@ -277,6 +284,8 @@
 [data-kyro-result] .kyro-result-lead { margin: 0; color: #94a3b8; font-size: clamp(.95rem, 3.2vw, 1.1rem); }
 [data-kyro-result] ol, [data-kyro-result] ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 14px; max-width: 34em; }
 [data-kyro-result] li { padding: 14px 18px; border-radius: 16px; background: rgba(255,255,255,.07); }
+[data-kyro-result] li.kyro-result-pickable { padding: 0; }
+[data-kyro-result] .kyro-result-pick { display: block; width: 100%; padding: 14px 18px; border: 0; border-radius: 16px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 [data-kyro-result] .kyro-result-name { display: block; font-size: clamp(1.2rem, 4.4vw, 1.6rem); font-weight: 600; }
 [data-kyro-result] .kyro-result-detail { display: block; margin-top: 2px; font-size: clamp(.95rem, 3.2vw, 1.1rem); color: #cbd5e1; }
 [data-kyro-result] .kyro-result-extra { display: block; margin-top: 2px; font-size: clamp(.9rem, 3vw, 1rem); color: #94a3b8; }
@@ -327,9 +336,17 @@
       const list = element(doc, model.kind === "places" ? "ol" : "ul", "");
       for (const item of model.items) {
         const li = doc.createElement("li");
-        li.appendChild(element(doc, "span", "kyro-result-name", item.name));
-        if (item.detail) li.appendChild(element(doc, "span", "kyro-result-detail", item.detail));
-        if (item.extra) li.appendChild(element(doc, "span", "kyro-result-extra", item.extra));
+        let box = li;
+        if (item.command) {
+          box = element(doc, "button", "kyro-result-pick");
+          box.type = "button"; box.setAttribute("data-kyro-pick", item.command);
+          box.addEventListener("click", () => { if (handlers && typeof handlers.onOffer === "function") handlers.onOffer({ id: "kl-pick", label: item.name, command: item.command }); });
+          li.className = "kyro-result-pickable"; li.appendChild(box);
+          screen.setAttribute("data-kyro-keep", "true"); // (something to tap: the screen stays until it is closed)
+        }
+        box.appendChild(element(doc, "span", "kyro-result-name", item.name));
+        if (item.detail) box.appendChild(element(doc, "span", "kyro-result-detail", item.detail));
+        if (item.extra) box.appendChild(element(doc, "span", "kyro-result-extra", item.extra));
         list.appendChild(li);
       }
       screen.appendChild(list);

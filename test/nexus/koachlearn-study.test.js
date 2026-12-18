@@ -141,7 +141,9 @@ test("through the planner: pick a course from the list, learn it lesson by lesso
   const { ask, asked, replies, saved } = setup();
   const list = await ask("Find me a course on farm records");
   assert.equal(list.knowledge, "koachlearn-courses:found");
-  assert.match(list.response, /Say "help me study number 1" and I will teach it with you, lesson by lesson, from the course itself\.$/);
+  const picked = await ask("1");
+  assert.match(picked.response, /Say "help me study number 1" and I will teach it with you, lesson by lesson, from the course itself\.$/);
+  assert.deepEqual(picked.offers.map(offer => offer.command), ["help me study number 1"]);
 
   const first = await ask("Help me study number 1");
   assert.deepEqual(first.tutor, { active: true, subject: "Farm Records", kind: "course", turn: 1, step: 1, course: { name: "Farm Records", lang: "en", lesson: 1, total: 4 } });
