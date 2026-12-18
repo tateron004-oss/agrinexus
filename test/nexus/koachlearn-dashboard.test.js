@@ -227,3 +227,22 @@ test("the group report's sentences exist in all ten languages", () => {
   assert.deepEqual(voice.dashboardRequest("How is my group doing?"), { kind: "report", code: null });
   assert.equal(voice.dashboardRequest("how is my food group doing"), null);
 });
+
+test("groups: asking twice for the same group name (a repeat, a retry, two requests at once) gives back the one group, not a second code", async () => {
+  const records = fakeRecords();
+  const [first, second] = await Promise.all([
+    groups.createGroup(records, { userId: "lead9", name: "Grace Leader" }, { name: "Test Class" }),
+    groups.createGroup(records, { userId: "lead9", name: "Grace Leader" }, { name: "  test class " })
+  ]);
+  assert.equal(first.ok, true);
+  assert.equal(second.ok, true);
+  assert.equal(second.group.code, first.group.code);
+  const again = await groups.createGroup(records, { userId: "lead9" }, { name: "Test Class" });
+  assert.equal(again.group.code, first.group.code);
+  assert.equal((await groups.groupsOf(records, "lead9")).length, 1);
+  const other = await groups.createGroup(records, { userId: "lead9" }, { name: "Another Class" });
+  assert.notEqual(other.group.code, first.group.code);
+  assert.equal((await groups.groupsOf(records, "lead9")).length, 2);
+  const someoneElse = await groups.createGroup(records, { userId: "lead10" }, { name: "Test Class" });
+  assert.notEqual(someoneElse.group.code, first.group.code);
+});

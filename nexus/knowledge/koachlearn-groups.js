@@ -85,10 +85,21 @@ async function groupsOf(records, userId) {
   return out;
 }
 
-async function createGroup(records, { userId, name: personName = "" }, { name }, { randomBytes, now = () => new Date() } = {}) {
+// One leader asking twice for the same name (a request sent again, two screens, a retry) gets the group they already made, not a second one with another code. Requests from one person are
+// taken one at a time so two arriving together cannot both pass the check.
+function createGroup(records, person, request, options) {
+  const userId = person && person.userId;
+  return userId ? oneAtATime(`create:${userId}`, () => createGroupNow(records, person, request, options)) : createGroupNow(records, person, request, options);
+}
+
+async function createGroupNow(records, { userId, name: personName = "" }, { name }, { randomBytes, now = () => new Date() } = {}) {
   const groupName = cleanText(name, 80);
   if (!records?.upsertSingleton || !userId || groupName.length < 2) return { ok: false, why: "name" };
   const mine = await mineOf(records, userId);
+  for (const entry of (mine.groups || []).filter(item => item.role === "leader")) {
+    const led = await readGroup(records, entry.code);
+    if (led && String(led.name || "").trim().toLowerCase() === groupName.toLowerCase()) return { ok: true, already: true, group: { code: led.code, name: led.name } };
+  }
   if ((mine.groups || []).filter(entry => entry.role === "leader").length >= MAX_GROUPS_LED) return { ok: false, why: "too-many" };
   for (let tries = 0; tries < 3; tries += 1) {
     const code = newCode(randomBytes);
