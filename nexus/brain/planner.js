@@ -65,7 +65,9 @@ const { guideWalkthrough, walkthroughForText: guideWalkthroughForText } = requir
 const { offersFor, offerLine, checklistAsk } = require("../knowledge/offers.js");
 const { feedRequest, grantsAnswer, rulesAnswer } = require("../knowledge/live-feeds.js");
 const { courseRequest } = require("../../public/kyro-koachlearn-courses.js");
-const { findKoachLearnCourses, koachLearnAnswer } = require("../knowledge/koachlearn-courses.js");
+const { findKoachLearnCourses, koachLearnAnswer, koachLearnPick } = require("../knowledge/koachlearn-courses.js");
+const shortScreens = require("../knowledge/short-screens.js");
+const { listReply } = require("../../public/kyro-koachlearn-courses.js");
 const { studyRequest, recordRequest, purchaseRequest, lessonHelpRequest, signupRequest, insightsRequest, finalTestRequest, howToRequest } = require("../../public/kyro-koachlearn-study.js");
 const koachLearnHowTo = require("../knowledge/koachlearn-how-to.js");
 const koachLearnHelp = require("../knowledge/koachlearn-help-text.js");
@@ -86,6 +88,14 @@ const { CATALOG: KOACHLEARN_CATALOG } = require("../knowledge/koachlearn-courses
 const sharedStudyPacks = koachLearnStudy.createStudyPacks();
 // The Koach Learn courses each person was just shown, so "help me study number 2" picks the right one (two hours, in memory: a list is only ever picked from soon after it is shown).
 const shownKoachLearnCourses = new Map();
+// what is left of each person's last short screen (knowledge/short-screens.js): the next three courses, or the next step
+const shortPages = new Map();
+const SHORT_PAGE_MS = 10 * 60000;
+// (lines that are all bullets are drawn as a list, anything else as large text)
+const screenFor = (title, chunk, note) => {
+  const lines = chunk.split("\n");
+  return lines.every(line => line.startsWith("• ")) ? { title, items: lines.map(line => ({ name: line.slice(2) })), note } : { title, headline: chunk, note };
+};
 const { templateRequest, consultingTemplate } = require("../knowledge/consulting-templates.js");
 const { handoutRequest, handoutTemplate } = require("../knowledge/handout-templates.js");
 const { contractReviewPlan } = require("../documents/contract-check.js");
@@ -146,6 +156,59 @@ class OpenEndedPlanner {
   shownCoursesLanguage(command) {
     const hit = shownKoachLearnCourses.get(`${command?.tenantId}:${command?.actorId}`);
     return hit && Date.now() - hit.at < 2 * 3600000 ? hit.lang : null;
+  }
+  // ---- short screens: one small piece at a time (knowledge/short-screens.js) ----
+  rememberShortPage(command, state) {
+    const key = command?.tenantId && command?.actorId ? `${command.tenantId}:${command.actorId}` : "";
+    if (!key) return;
+    shortPages.delete(key);
+    shortPages.set(key, { ...state, at: Date.now() });
+    if (shortPages.size > 5000) shortPages.delete(shortPages.keys().next().value);
+  }
+  moreOffer(lang, more) { return more ? [{ id: "kl-more", label: shortScreens.words(lang).more, command: "more" }] : []; }
+  // One piece of a longer reply. The first piece carries the title and a note that must not wait (that lessons need an account).
+  shortPage(command, state) {
+    const { chunks, index, lang, title = "", firstNote = "", knowledge, sources } = state;
+    const more = index + 1 < chunks.length;
+    const note = index === 0 ? firstNote : "";
+    this.rememberShortPage(command, state);
+    const response = [index === 0 ? title : "", chunks[index], note, more ? shortScreens.words(lang).moreLine : ""].filter(Boolean).join("\n");
+    return this.studyPlan(command, response, { knowledge, ...(sources ? { sources } : {}), responseLanguage: lang,
+      screen: Object.freeze(screenFor(title, chunks[index], note)), offers: this.moreOffer(lang, more) });
+  }
+  shortCourses(command, state) {
+    const answer = koachLearnAnswer(state.found, { offset: state.offset });
+    // (the three on the screen are the ones "help me study number 2" picks from)
+    this.rememberShownCourses(command, answer.page, state.found.courseLang);
+    this.rememberShortPage(command, state);
+    return this.studyPlan(command, answer.text, { knowledge: "koachlearn-courses:found", sources: answer.sources, responseLanguage: state.found.replyLang,
+      screen: Object.freeze(answer.screen), offers: this.moreOffer(state.found.replyLang, answer.more) });
+  }
+  // "2" or "more" after a short screen. Anything else ends it, so a number said later is never taken for a course.
+  shortReplyTurn({ command, context }) {
+    const key = `${command?.tenantId}:${command?.actorId}`;
+    const state = shortPages.get(key);
+    if (!state) return null;
+    // (the spoken-only route never answers from a short screen, but something else said there ends it too)
+    if (context?.deterministicOnly === true) { if (!listReply(stripWakeWord(command.text))) shortPages.delete(key); return null; }
+    const reply = Date.now() - state.at < SHORT_PAGE_MS ? listReply(stripWakeWord(command.text)) : null;
+    if (reply?.more && state.kind === "text" && state.index + 1 < state.chunks.length) return this.shortPage(command, { ...state, index: state.index + 1 });
+    if (reply?.more && state.kind === "courses") {
+      const next = state.offset + this.shownCourses(command).length;
+      if (next < state.found.courses.length) return this.shortCourses(command, { ...state, offset: next });
+    }
+    if (reply?.pick && state.kind === "courses") {
+      const lang = state.found.replyLang;
+      const course = this.shownCourses(command)[reply.pick - 1];
+      const finished = course && state.finished.has(course.i) ? koachLearnRecord.recordText(lang, "already", { courses: course.n }) : "";
+      const answer = koachLearnPick(state.found, state.offset, reply.pick, { studyOffer: koachLearnStudy.studyText(lang, "offer"), finished });
+      if (answer) {
+        this.rememberShortPage(command, state);
+        return this.studyPlan(command, answer.text, { knowledge: "koachlearn-courses:pick", sources: answer.sources, responseLanguage: lang, screen: Object.freeze(answer.screen), offers: answer.offers });
+      }
+    }
+    shortPages.delete(key);
+    return null;
   }
   studyLanguage(command, request) {
     const langs = ["en", "es", "fr", "ar", "sw", "ha", "am", "yo", "ig", "pt"];
@@ -407,12 +470,9 @@ class OpenEndedPlanner {
     const after = [...lines, kyroLine, say("next")].filter(Boolean);
     const named = row => `${row.courseName}${row.completedAt ? ` (${row.completedAt.slice(0, 10)})` : ""}`;
     const heading = finished.length ? say("done", { count: koachLearnRecord.countText(lang, finished.length) }) : "";
-    // How the screen draws it (public/kyro-result-screen.js): three or more courses are a list, the "you have finished" sentence its heading and the other sentences under it;
-    // one or two are one sentence in the text. (The first version put "Linked." as the list's heading and "you have finished 4 courses:" under the list, and numbered
-    // courses were cut at each "1." -- found by the live voice run of 27 Nov 2026.)
-    // (the sentences after the list are ONE line: the screen draws a list only when at most three lines are not items, and "Linked", the Kyro course line and "say find me a
-    //  course" as three lines made the linking answer one block with "•" in it -- found by the complete live voice run of 27 Nov 2026)
-    if (finished.length >= 3) return this.studyPlan(command, [heading, ...finished.map(row => `• ${named(row)}`), after.join(" ")].join("\n"), { knowledge: "koachlearn-record:shown" });
+    // (more than three finished courses come three at a time; where they are now and what to do next after them)
+    if (finished.length > 3) return this.shortPage(command, { kind: "text", chunks: [...shortScreens.chunksOf(finished.map(row => `• ${named(row)}`), 3), after.join(" ")].filter(Boolean), index: 0, lang, title: heading, firstNote: lines.join(" "), knowledge: "koachlearn-record:shown" });
+    if (finished.length === 3) return this.studyPlan(command, [heading, ...finished.map(row => `• ${named(row)}`), after.join(" ")].join("\n"), { knowledge: "koachlearn-record:shown" });
     // (each course its own sentence: "a; b" was taken by the screen as a list with the rest of the answer inside its last item)
     const middle = finished.length ? `${heading} ${finished.map(row => `${named(row)}.`).join(" ")}` : say("none");
     return this.studyPlan(command, [...lines, middle, kyroLine, say("next")].filter(Boolean).join(" "), { knowledge: "koachlearn-record:shown" });
@@ -436,7 +496,8 @@ class OpenEndedPlanner {
       const log = koachLearnActivity.activityLogFor(records);
       const view = koachLearnActivity.dashboardView(progress, log ? await log.read({ tenantId, userId }) : null);
       if (!view.minutes.total && !view.coursesStarted) return answer(`${say("nothing")} ${say("page")}`, "empty");
-      return answer(`${say("summary", { week: koachLearnDashboardVoice.minutesText(lang, view.minutes.last7), total: koachLearnDashboardVoice.minutesText(lang, view.minutes.total), started: view.coursesStarted, finished: view.lessonsFinished, certs: view.certificates })} ${say("page")}`, "shown");
+      const [first, ...rest] = shortScreens.sentences(say("summary", { week: koachLearnDashboardVoice.minutesText(lang, view.minutes.last7), total: koachLearnDashboardVoice.minutesText(lang, view.minutes.total), started: view.coursesStarted, finished: view.lessonsFinished, certs: view.certificates }));
+      return this.shortPage(command, { kind: "text", chunks: [first, [...rest, say("page")].join(" ")], index: 0, lang, knowledge: "koachlearn-dashboard:shown", sources: page });
     }
     // A group's progress, for its leaders: from each member's own records, read now (a member who has left is no longer counted)
     if (request.kind === "report") {
@@ -1138,6 +1199,8 @@ class OpenEndedPlanner {
     }
     const tutoring = await this.tutorTurn({ command, context }, { starting: false });
     if (tutoring) return tutoring;
+    const shortReply = this.shortReplyTurn({ command, context });
+    if (shortReply) return shortReply;
     // "Show my blood pressure readings", "delete my last reading", "that was wrong, it was 133/78", "delete all my health records", "who can see my health information": readings saved through the planner live in the
     // record store, so they are shown, deleted and corrected here, by the same conversation the older routes use for the readings kept there (see health/store-readings.js). It asks before every change and says plainly
     // when the store cannot be read. The spoken path (deterministicOnly) leaves this to its own route, which sees both kinds of reading together.
@@ -1337,13 +1400,15 @@ class OpenEndedPlanner {
     if (this.koachLearn && context?.deterministicOnly !== true && !ownWorkspace && howToRequest(askText)) {
       const lang = this.studyLanguage(command, { wordsLang: koachLearnWordsLanguage(askText) });
       // (someone not signed in is told first that lessons need an account)
-      const howTo = koachLearnHowTo.howToText(lang);
-      return this.studyPlan(command, this.koachLearnGuestHeld(context) ? `${howTo}\n\n${koachLearnStudy.studyText(lang, "signUp")}` : howTo, { knowledge: "koachlearn-how-to" });
+      const [title, ...steps] = koachLearnHowTo.howToText(lang).split("\n").filter(Boolean);
+      return this.shortPage(command, { kind: "text", chunks: steps, index: 0, lang, title, firstNote: this.koachLearnGuestHeld(context) ? koachLearnStudy.studyText(lang, "signUp") : "", knowledge: "koachlearn-how-to" });
     }
     if (this.koachLearn && context?.deterministicOnly !== true && !ownWorkspace && signupRequest(askText)) {
       const lang = this.studyLanguage(command, { wordsLang: koachLearnWordsLanguage(askText) });
       const guide = koachLearnHelp.signupAnswer(lang);
-      return this.studyPlan(command, guide.text, { knowledge: "koachlearn-signup", sources: guide.sources });
+      const [title, ...lines] = guide.text.split("\n").filter(Boolean);
+      const steps = lines.filter(line => line.startsWith("•"));
+      return this.shortPage(command, { kind: "text", chunks: shortScreens.chunksOf(steps, 2), index: 0, lang, title, firstNote: lines.filter(line => !line.startsWith("•")).join(" "), knowledge: "koachlearn-signup", sources: guide.sources });
     }
     // "Show the learner reports", "pass rates by language": for the owner only (see knowledge/koachlearn-insights.js); anyone else's question goes on as before.
     if (this.koachLearnInsights && context?.deterministicOnly !== true && insightsRequest(askText) && this.koachLearnInsights.isOwner(context)) {
@@ -1378,16 +1443,12 @@ class OpenEndedPlanner {
     const courseAsk = this.koachLearn && context?.deterministicOnly !== true && !ownWorkspace ? courseRequest(askText) : null;
     if (courseAsk) {
       const found = await findKoachLearnCourses(this.koachLearn, courseAsk, { defaultLang: command.locale });
-      const answer = koachLearnAnswer(found);
-      // (the list just shown is remembered, and the answer says how to study one of them with Kyro)
+      // (three courses by name; what one teaches, how to study it and "you already finished it" come when its number is said)
       if (found.kind === "found" && Array.isArray(found.courses) && found.courses.length) {
-        this.rememberShownCourses(command, found.courses, found.courseLang);
-        if (found.courses.some(course => course.g)) answer.text = `${answer.text}\n\n${koachLearnStudy.studyText(found.replyLang, "offer")}`;
-        // (a course the person already has a Koach Learn certificate for is named as finished)
-        const finishedIds = await this.koachLearnFinishedIds(command);
-        const already = found.courses.filter(course => finishedIds.has(course.i)).map(course => course.n);
-        if (already.length) answer.text = `${answer.text}\n\n${koachLearnRecord.recordText(found.replyLang, "already", { courses: already.join(", ") })}`;
+        return this.shortCourses(command, { kind: "courses", found, offset: 0, finished: await this.koachLearnFinishedIds(command) });
       }
+      const answer = koachLearnAnswer(found);
+      if (answer.chunks) return this.shortPage(command, { kind: "text", chunks: answer.chunks, index: 0, lang: found.replyLang, knowledge: `koachlearn-courses:${found.kind}`, sources: answer.sources });
       return Object.freeze({ goal: command.spokenText || command.text, application: "conversation", riskTier: "low", clarification: null, steps: [], response: answer.text, sourceRequired: false, knowledge: `koachlearn-courses:${found.kind}`, sources: answer.sources, responseLanguage: found.replyLang, planningAttempts: 0 });
     }
     // A SIMULATED sample travel itinerary for anywhere ("Plan a 7 day trip to Kenya", "make me a sample itinerary for Paris for five days", "I am traveling to Nairobi from Atlanta, help me with my travel arrangements"), for a travel agent to show a client or for anyone

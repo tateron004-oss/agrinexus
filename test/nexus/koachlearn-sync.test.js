@@ -205,9 +205,9 @@ test("through the planner: asked first for a certificate number, linked by it, t
   await u3.ask("My certificate number is k1x9zz42", { user: "u3" });
   const list = await u3.ask("Find me a course on farm records", { user: "u3" });
   assert.equal(list.knowledge, "koachlearn-courses:found");
-  assert.match(list.response, /Already finished on Koach Learn: Farm Records\.$/);
-  const notLinked = await u3.ask("Find me a course on farm records", { user: "u4" });
-  assert.doesNotMatch(notLinked.response, /Already finished/);
+  assert.match((await u3.ask("1", { user: "u3" })).response, /Already finished on Koach Learn: Farm Records\./, "said when that course's number is");
+  await u3.ask("Find me a course on farm records", { user: "u4" });
+  assert.doesNotMatch((await u3.ask("1", { user: "u4" })).response, /Already finished/);
 });
 
 test("in the learner's language; and when Kyro is not connected to Koach Learn, or Koach Learn cannot be reached", async () => {
@@ -251,7 +251,7 @@ test("every record answer is drawn by the screen in reading order, in all 10 lan
   const R = require("../../public/kyro-result-screen.js");
   const names = ["Workforce Readiness", "Become Athlete", "Senior integration with technology", "Online Education for Underserved Communities"];
   const certs = [1, 2, 4].flatMap(n => names.slice(0, n).map((name, i) => ({ number: `q4w7e${n}r${i}`, studentId: 100 + n, courseId: 500 + i, courseName: name, completedAt: `2026-01-2${i}T10:00:00.000Z` })));
-  const draw = (plan, lang) => R.buildModel({ ok: true, status: "completed", response: plan.response }, { command: "x", lang });
+  const draw = (plan, lang) => R.buildModel({ ok: true, status: "completed", response: plan.response, screen: plan.screen }, { command: "x", lang });
   // (with and without a course being studied with Kyro: its line is one more sentence, which on the live run of 27 Nov 2026 turned the list into one block)
   for (const lang of Object.keys(sync.TEXT)) for (const studying of [false, true]) {
     for (const n of [1, 2, 4]) {
@@ -264,12 +264,16 @@ test("every record answer is drawn by the screen in reading order, in all 10 lan
       assert.equal(plan.knowledge, "koachlearn-record:shown", `${lang} ${n}`);
       assert.doesNotMatch(plan.response, /\{\w+\}/, `${lang} ${n}: every blank filled`);
       const m = draw(plan, lang);
-      const order = [m.title, m.headline, ...(m.items || []).map(i => i.name), ...(m.notes || [])].filter(Boolean).join(" | ");
+      // (more than three come three at a time: the rest, and the course studied with Kyro, follow on "more")
+      const rest = [];
+      for (let next = plan; next.offers && next.offers.length;) { next = await planner.plan({ command: { text: "more", tenantId: "t", actorId: "u", locale: lang }, context: { timeZone: "UTC" } }); const page = draw(next, lang); rest.push(page.headline, ...page.items.map(i => i.name)); }
+      const order = [m.title, m.headline, ...(m.items || []).map(i => i.name), ...(m.notes || []), ...rest].filter(Boolean).join(" | ");
       const heading = sync.recordText(lang, "done", { count: sync.countText(lang, n) });
       if (n >= 3) {
         assert.equal(m.kind, "list", `${lang} ${n}`);
         assert.equal(m.title, heading, `${lang} ${n}: the heading is "you have finished"`);
-        assert.deepEqual(m.items.map(i => i.name), names.slice(0, n).map((name, i) => `${name} (2026-01-2${i})`), `${lang} ${n}: the courses, in order`);
+        const all = [...m.items.map(i => i.name), ...rest].filter(item => names.some(name => item.startsWith(name)));
+        assert.deepEqual(all, names.slice(0, n).map((name, i) => `${name} (2026-01-2${i})`), `${lang} ${n}: the courses, in order`);
       } else {
         assert.equal(m.kind, "text", `${lang} ${n}`);
         assert.ok(order.indexOf(names[0]) > order.indexOf(sync.recordText(lang, "linked").slice(0, 6)), `${lang} ${n}: linked, then the courses`);

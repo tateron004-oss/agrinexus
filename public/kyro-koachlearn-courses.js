@@ -143,5 +143,26 @@
     return Object.freeze({ wordsLang, courseLang, terms: Object.freeze(terms), topic: topic || terms.join(" "), named });
   }
 
-  return Object.freeze({ courseRequest, wordsLanguage, fold, LANGS });
+  // The reply to a short screen (three courses, or one step at a time): "2", "number two", "the second one" -> { pick: 2 }; "more", "zaidi", "ƙari" -> { more: true }. The whole reply must be
+  // that and nothing else, so a sentence that only contains such a word is never taken. It counts only while such a screen is the last thing Kyro showed. "Next" is never one of them: it belongs
+  // to lessons and walk-throughs.
+  const MORE = new Set(("more|show more|show me more|more courses|mas|ver mas|suite|la suite|encore|voir plus|mais|ver mais|zaidi|onyesha zaidi|kari|siwaju|omiiran|ozo|المزيد|مزيد|ተጨማሪ")
+    .split("|").map(fold));
+  const NUMBERS = [
+    ["1", "one", "first", "uno", "primero", "un", "premier", "um", "primeiro", "moja", "kwanza", "daya", "okan", "ookan", "otu", "واحد", "الأول", "አንድ", "አንደኛ"],
+    ["2", "two", "second", "dos", "segundo", "deux", "deuxieme", "dois", "mbili", "pili", "biyu", "eji", "meji", "abuo", "اثنين", "اثنان", "الثاني", "ሁለት", "ሁለተኛ"],
+    ["3", "three", "third", "tres", "tercero", "trois", "troisieme", "terceiro", "tatu", "uku", "eta", "meta", "ato", "ثلاثة", "الثالث", "ሶስት", "ሦስት", "ሶስተኛ"]
+  ].map(list => new Set(list.map(fold)));
+  const PICK_LEAD = /^(?:(?:number|numero|namba|lamba|nomba|course|the|el|la|le|o|tell me about|open|رقم|ቁጥር) +|# *)*/;
+  function listReply(text) {
+    // (Arabic keyboards and speech-to-text write ١ ٢ ٣)
+    const said = fold(text).replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 0x660)).replace(/[.!?,؟።፣"“”]+/g, " ").replace(/\s+/g, " ").trim().replace(/^(?:kyro|nexus) /, "").replace(/ (?:please|now|thanks)$/, "");
+    if (!said || said.length > 40) return null;
+    if (MORE.has(said)) return Object.freeze({ more: true });
+    const word = said.replace(PICK_LEAD, "").replace(/ (?:one|course)$/, "");
+    const index = NUMBERS.findIndex(set => set.has(word));
+    return index < 0 ? null : Object.freeze({ pick: index + 1 });
+  }
+
+  return Object.freeze({ courseRequest, wordsLanguage, listReply, fold, LANGS });
 });

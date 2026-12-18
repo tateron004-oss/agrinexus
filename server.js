@@ -46,6 +46,7 @@ const nexusUnifiedBrainRuntime = require("./public/nexus-unified-brain-runtime.j
 const nexusMentalHealthBehavioralWellness = require("./public/nexus-mental-health-behavioral-wellness.js");
 const { CRISIS_RULE } = require("./nexus/brain/crisis-rule.js");
 const { DELIVERY_STYLE } = require("./nexus/brain/delivery-style.js");
+const replyPager = require("./nexus/brain/reply-pager.js");
 const kyroCrisisPhrases = require("./public/kyro-crisis-phrases.js");
 const { t: nexusText } = require("./nexus/i18n/index.js");
 const nexusEnterpriseHealthEvidenceTrust = require("./public/nexus-enterprise-health-evidence-trust.js");
@@ -20997,6 +20998,7 @@ function openAiRealtimeInstructions(user, language = "en") {
     typeof openAiRealtimeLanguageInstruction === "function" ? openAiRealtimeLanguageInstruction(language) : "",
     "Speak naturally: warm, calm, concise, human-paced, and clear for seniors and users with varying literacy or technical comfort.",
     DELIVERY_STYLE,
+    "How you deliver an answer, not what you do: say a long answer a few short sentences at a time so it can be taken in by ear, then ask whether to go on. Do every task in full and never leave out a fact, step, figure or warning. Never break up lessons, quick checks and tests, anything about safety, an emergency or a crisis, or what you are about to do before asking them to confirm it.",
     "Ordinary conversation remains conversation: greetings, presence checks, emotional support, small talk, capability questions, remarks, thanks, changes of mind, corrections, thinking out loud, and pure follow-up questions about something you already said do not need a function tool.",
     "For everything else, prefer calling a tool over answering from your own knowledge. If the user reports a real fact Nexus can act on (a vital sign, a symptom, an intent to buy or sell, a place to find), or asks Nexus to do, check, find, save, track, plan, export, or remind something, call the matching tool below even if they phrased it as a statement rather than a command. Do not silently answer in conversation when a tool exists for the request — that leaves no real record and is a failure mode, not a shortcut.",
     "When the user explicitly asks Nexus to translate text or change language and say a phrase, you must call nexus_translation with the complete request and the requested language code.",
@@ -54443,9 +54445,11 @@ async function api(req, res, url) {
         sessionStartedAt: session.createdAt,
         note: "Phone call voice assistant command"
       };
-      let openAiNativeResult = await answerMediaControlWithoutPlayer(db, phoneUser, phoneCommandBody) || await runNexusOpenAiNativeAgentCommand(db, phoneUser, phoneCommandBody);
+      // "more" after a long answer on the phone is the next piece of it
+      const rest = replyPager.next(phoneUser.id, command);
+      let openAiNativeResult = rest ? { response: rest.response, status: "completed" } : await answerMediaControlWithoutPlayer(db, phoneUser, phoneCommandBody) || await runNexusOpenAiNativeAgentCommand(db, phoneUser, phoneCommandBody);
       // While the AI provider is down, requests that need no model are still answered (see answerWithoutModelWhileModelIsDown).
-      openAiNativeResult = await answerWithoutModelWhileModelIsDown(db, phoneUser, openAiNativeResult, phoneCommandBody) || openAiNativeResult;
+      if (!rest) openAiNativeResult = await answerWithoutModelWhileModelIsDown(db, phoneUser, openAiNativeResult, phoneCommandBody) || openAiNativeResult;
       result = openAiNativeResult || (await runCompanionSafeAgentCommand(db, phoneUser, phoneCommandBody)).result;
     } catch (error) {
       // Confirmed by the same audit: an exception anywhere in either
@@ -54486,9 +54490,12 @@ async function api(req, res, url) {
     // typed/web display, but not something a phone caller should hear read
     // aloud. The real detail is still saved above (session.commands,
     // voiceRecord) for diagnosis; only what gets spoken is softened here.
+    // (a long answer is read a short piece at a time, the rest on "more")
+    const lesson = result.metadata?.workLearningFloor || /learning|workforce/i.test(result.capability || "");
+    const firstPiece = !lesson && replyPager.page(phoneUser.id, result.response, { asked: command, lang: canonicalVoiceLanguage(session.language || phoneUser.language || "en") });
     const spokenText = result.status === "provider-error" || String(result.intent || "").includes("provider_blocked")
       ? "Sorry, I could not complete that just now. Please try again in a moment."
-      : String(result.response || "Command completed.").slice(0, 900);
+      : firstPiece ? firstPiece.response : String(result.response || "Command completed.").slice(0, 900);
     const spokenResponse = await phoneVoicePrompt(spokenText, session.locale || language);
     const nextPromptName = session.callerName ? `${session.callerName}, ` : "";
     const nextPrompt = await phoneVoicePrompt(`${nextPromptName}you can say another command, or hang up when finished.`, session.locale || language);

@@ -54077,6 +54077,15 @@ function routeKyroVoiceIntakeTranscript({ transcript, utteranceId, source }) {
       }
       return true;
     }
+    // "2" or "more" said to a short screen (see kyroShortReply)
+    if (trimmed && typeof kyroShortReply === "function" && kyroShortReply(trimmed)) {
+      if (!heardAgain) {
+        try { kyroTakeOverTurn(); } catch { /* nothing to cut off */ }
+        kyroPageSpeaksUntil = Date.now() + 40000;
+        void handleNexusUnifiedBrainRuntimeCommand(trimmed, { source: "typed", kyroDirect: true });
+      }
+      return true;
+    }
     // A spoken request for one of Kyro's starter documents ("Draft a website brief for Grace's Bakery"): made and shown with its Download button, as typing it is (see kyroTemplateRequest).
     if (trimmed && typeof kyroTemplateRequest === "function" && kyroTemplateRequest(trimmed)) {
       if (!heardAgain) {
@@ -56319,6 +56328,11 @@ function kyroCommunityQuestion(text) {
 // toolkit that is not a guide or a guardrail answer) so that "done", "skip", "no" and "next" are taken as replies to it for ten minutes.
 let kyroGuidedOpenAt = 0;
 const KYRO_GUIDED_REPLY = /^(?:please\s+)?(?:done|finished|finish|next|skip|skip it|skip this|cancel|yes|no|yeah|yep|nope|ok|okay|not sure|i don'?t know|continue|did it|all done|complete|completed|got it)[.!?]*$/i;
+// "2", "more", "zaidi" said to a short screen: taken the typed way, so the server answers from what was just shown and the voice model never does from memory.
+let kyroShortScreenAt = 0;
+function kyroShortReply(text) {
+  try { return Boolean(kyroShortScreenAt && Date.now() - kyroShortScreenAt < 600000 && window.KyroKoachLearnCourses?.listReply?.(text)); } catch { return false; }
+}
 function kyroGuidedReply(text) {
   return Boolean(kyroGuidedOpenAt && Date.now() - kyroGuidedOpenAt < 600000 && KYRO_GUIDED_REPLY.test(String(text || "").trim()));
 }
@@ -57196,6 +57210,8 @@ function kyroShowResultScreen(toolName, command, result) {
     if (result && typeof result.response === "string") result = { ...result, response: kyroPlainText(result.response) };
     const model = window.KyroResultScreen.buildModel(result, { command, lang });
     if (!model) return false;
+    // (any other answer on the screen ends the short one: "2" is then no longer a reply to it)
+    if (!result.screen && typeof kyroShortScreenAt !== "undefined") kyroShortScreenAt = 0;
     window.KyroResultScreen.show(document, model, { onClose: () => { void kyroReturnToOrb({ reason: "done", source: "result-screen" }); }, onOffer: offer => kyroRunOffer(offer, { typed: true }) }, lang);
     kyroSourceLinks = Array.isArray(model.links) ? model.links : [];
     kyroPendingOffers = Array.isArray(model.offers) ? model.offers : [];
@@ -57256,6 +57272,8 @@ function kyroSpokenLineTranslated(line) {
 function kyroTranslateScreenAfter(toolName, command, result) {
   const language = typeof languageCode === "function" ? languageCode() : "en";
   const text = result && typeof result.response === "string" ? result.response : "";
+  // (a short screen comes already in the person's language)
+  if (result && result.screen) return false;
   if (language === "en" || !text || text.length > 1800 || !kyroLineLooksEnglish(text)) return false;
   const token = kyroScreenTranslationToken;
   const hidden = typeof document !== "undefined" ? document.querySelector("[data-kyro-result]") : null;
@@ -57611,6 +57629,9 @@ function kyroShowTypedResult(result, text, message) {
       if (drawn.presentation?.kind !== "location-list" || !cards.length || KYRO_FORM_FLOW.test(String(text || ""))) return false;
       const pharmacy = cards.some(card => /pharmac/i.test(String(card?.category || ""))) || result.application === "pharmacy";
       answer = { response: message, [pharmacy ? "pharmacyLocations" : "mobileClinics"]: cards, locationNote: drawn.data?.locationNote };
+    } else if (result.plan?.screen && result.state === "completed") {
+      // a short screen: three courses, or one step, with "More" (nexus/knowledge/short-screens.js)
+      answer = { response: message, screen: result.plan.screen, guideSources: result.plan.sources, offers: result.plan.offers };
     } else if (tutor && result.state === "completed" && String(message || "").trim().length >= 12) {
       // a tutoring turn is on the screen and stays there until the learner answers or closes it, with a box under it to type the answer in
       answer = { response: message, requiresConfirmation: tutor.active === true, tutor: { active: tutor.active === true, subject: String(tutor.subject || "") } };
@@ -64967,6 +64988,8 @@ async function processNexusAuthoritativeBehaviorResult(result, text, options = {
   if (answerOnScreen && result.plan?.offerLine && !result.plan?.walkthrough) message = `${message} ${result.plan.offerLine}`;
   // (a guided checklist, lesson or course question is open when the answer is a long one that is neither a guide nor a guardrail answer: the short replies that follow are for it)
   kyroGuidedOpenAt = result.plan?.longForm && !result.plan?.knowledge && !result.plan?.guardrail ? Date.now() : 0;
+  // (after a short screen, "2" and "more" are replies to it: see kyroShortReply)
+  kyroShortScreenAt = result.plan?.screen ? Date.now() : 0;
   // (and the reminders list is read out as the list, not as the status line the server sends with it)
   if (result.render?.presentation?.kind === "reminder") message = kyroReminderListLine(result.render.data) || message;
   try {

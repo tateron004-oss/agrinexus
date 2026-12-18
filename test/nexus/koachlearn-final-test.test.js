@@ -169,7 +169,7 @@ test("no lesson or final test without signing up, unless an admin (owner, 4 Dec 
     assert.equal(reply.response, kls.studyText("en", "signUp"), say);
     assert.equal(reply.tutor, undefined, `${say}: no lesson or test is opened`);
   }
-  assert.ok((await guest.ask("How do I take a course?")).response.endsWith(`\n\n${kls.studyText("en", "signUp")}`), "a guest asking how is told up front that lessons need an account");
+  assert.ok((await guest.ask("How do I take a course?")).screen.note === kls.studyText("en", "signUp"), "a guest asking how is told up front that lessons need an account");
   assert.equal(guest.rows.length, before, "nothing is saved for a guest");
   assert.equal(guest.asked.length, 0, "the tutor model is never asked for a guest");
   // an admin is never held back
