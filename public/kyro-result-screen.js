@@ -122,8 +122,36 @@
     return items.every(item => item.length <= 110);
   }
 
+  // (the "." of a number that starts the text or follows a colon is a list number, not the end of a sentence)
   function sentences(text) {
-    return clean(text).split(/(?<=[.!?])\s+(?=[A-Z"'(])/).map(part => part.trim()).filter(Boolean);
+    return clean(text).split(/(?<=[.!?])(?<!(?:^|[:：፦]\s?)\d{1,2}\.)\s+(?=[A-Z"'(])/).map(part => part.trim()).filter(Boolean);
+  }
+
+  // "Here are 3 courses: 1. A. 2. B. 3. C. I found 9 in all." written as one line: { title, items: ["1. A.", "2. B.", "3. C."], rest }, or null. Read before the text is cut into sentences, which cut at each "1."
+  // and left every number at the end of the line before its item (course finder, 18 December 2026). The list starts at a number that opens the text or follows a sentence or a colon; the next is one higher,
+  // or any higher one after a sentence (the steps still to do are not consecutive). One item alone counts only as "1." after a colon.
+  function numberedList(text) {
+    const markers = [...text.matchAll(/(?<!\S)(\d{1,2})\.(?=\s+\S)/g)];
+    const before = marker => text.slice(0, marker.index).trimEnd();
+    const opens = marker => !before(marker) || /[:：፦.!?።۔…؟]$/.test(before(marker));
+    for (let start = 0; start < markers.length; start += 1) {
+      if (!opens(markers[start])) continue;
+      const chain = [markers[start]];
+      for (const marker of markers.slice(start + 1)) {
+        const value = Number(marker[1]); const last = Number(chain[chain.length - 1][1]);
+        if (value === last + 1 || (value > last && opens(marker))) chain.push(marker);
+      }
+      if (chain.length < 2 && !(chain[0][1] === "1" && /[:：፦]$/.test(before(chain[0])))) continue;
+      const items = chain.map((marker, i) => text.slice(marker.index, i + 1 < chain.length ? chain[i + 1].index : text.length).trim());
+      // the last item ends with its first sentence; what follows is about the whole list
+      const last = items[items.length - 1];
+      const from = last.indexOf(".") + 1;
+      const end = /[.!?።۔…؟](?=\s+[^\p{Ll}\s])/u.exec(last.slice(from));
+      const cut = end ? from + end.index + 1 : last.length;
+      items[items.length - 1] = last.slice(0, cut);
+      return { title: before(chain[0]), items, rest: last.slice(cut).trim() };
+    }
+    return null;
   }
 
   // The pages behind an answer, to open: { label, title, url, group }, web addresses only, each address once. A live answer's citations (title, url, publisher or site), and a checked guide's sources (name, url, and the
@@ -210,6 +238,9 @@
     // (a lesson or a practice interview that has just asked its question is waiting for the answer, so it stays up like a yes/no question; one that has ended clears as usual)
     const practice = /^conversation\.practice_(?:lesson|interview)$/.test(String(result.intent || "")) && (/\?\s*$/.test(response) || /say '?next/i.test(response));
     const awaiting = isAwaiting(result) || practice;
+    // numbered items written in one line (the course finder, the steps still to do): one item to a line, each with its own number
+    const numbered = numberedList(response);
+    if (numbered) return { kind: "list", title: numbered.title, headline: "", items: numbered.items.map(name => ({ name, detail: "", extra: "" })), notes: sentences(numbered.rest).slice(0, 30), awaiting };
     // "Your listings: a; b; c." or "I found 8 clinic option(s): a; b; c.": a heading and a list
     const list = /^([^:]{3,120}):\s+(.+;.+)$/.exec(response);
     if (list) {
