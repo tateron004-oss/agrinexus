@@ -208,7 +208,17 @@ const COUNTRY_SERVICES = Object.freeze([
   { code: "ke", match: /^(?:kenya|republic of kenya|ke)$/i, publisher: "NEAIMS", url: "https://neaims.go.ke/" },
   { code: "gh", match: /^(?:ghana|republic of ghana|gh)$/i, publisher: "GLMIS", url: "https://www.glmis.gov.gh/Jobs/Joblistings" },
   // (South Africa's front page, essa.labour.gov.za/EssaOnline/, opens a pop-up and closes its own window; the working address is the WebBeans page)
-  { code: "za", match: /^(?:south africa|republic of south africa|za|rsa)$/i, publisher: "ESSA", url: "https://essa.labour.gov.za/EssaOnline/WebBeans/" }
+  { code: "za", match: /^(?:south africa|republic of south africa|za|rsa)$/i, publisher: "ESSA", url: "https://essa.labour.gov.za/EssaOnline/WebBeans/" },
+  // 21 Dec 2026 batch. Each opened in a real browser. "govjobs" = government vacancies only (not the whole job market); "service" = the public employment service; "youth" = a youth employment agency.
+  { code: "tz", match: /^(?:tanzania|united republic of tanzania|tz)$/i, publisher: "Ajira Portal", kind: "govjobs", abbr: "Ajira", url: "https://portal.ajira.go.tz/" },
+  { code: "ug", match: /^(?:uganda|republic of uganda|ug)$/i, publisher: "Public Service Commission", kind: "govjobs", abbr: "PSC", url: "https://vacancies.psc.go.ug/" },
+  { code: "et", match: /^(?:ethiopia|federal democratic republic of ethiopia|et)$/i, publisher: "LMIS", kind: "service", abbr: "LMIS", url: "https://lmis.gov.et/" },
+  { code: "rw", match: /^(?:rwanda|republic of rwanda|rw)$/i, publisher: "MIFOTRA", kind: "govjobs", abbr: "MIFOTRA", url: "https://recruitment.mifotra.gov.rw/" },
+  // (not the bare word "Congo": that is also the Republic of the Congo, which has no entry)
+  { code: "cd", match: /^(?:dr congo|drc|dem(?:ocratic)? rep(?:ublic)?\.? of (?:the )?congo|democratic republic of (?:the )?congo|congo[- ]kinshasa|rd congo|rdc|république démocratique du congo|cd)$/i, publisher: "ONEM", kind: "service", abbr: "ONEM", url: "https://onem.cd/demandeurs-demploi/offres-demploi" },
+  { code: "cm", match: /^(?:cameroon|cameroun|republic of cameroon|cm)$/i, publisher: "FNE", kind: "service", abbr: "FNE", url: "https://fnecm.org/offres" },
+  { code: "ci", match: /^(?:côte d['’]ivoire|cote d['’]ivoire|ivory coast|ci)$/i, publisher: "AEJ", kind: "youth", abbr: "AEJ", url: "https://agenceemploijeunes.ci/offres-emploi" },
+  { code: "ao", match: /^(?:angola|republic of angola|ao)$/i, publisher: "INEFOP", kind: "service", abbr: "INEFOP", url: "https://www.inefop.gov.ao/" }
 ]);
 const SERVICE_TEXT_FIRST = {
   ng: {
@@ -233,6 +243,29 @@ const SERVICE_TEXT_ZA = {
   ig: "Ọrụ enyemaka ọrụ gọọmentị South Africa (ESSA)", am: "የደቡብ አፍሪካ መንግሥት የቅጥር አገልግሎት (ESSA)"
 };
 const SERVICE_TEXT = Object.freeze({ ...SERVICE_TEXT_FIRST, gh: Object.freeze(SERVICE_TEXT_GH), za: Object.freeze(SERVICE_TEXT_ZA) });
+// The batch's names read "Country: kind (abbreviation)" in every language, so no country name has to fit inside a sentence.
+const KIND_TEXT = Object.freeze({
+  govjobs: { en: "government jobs portal", es: "portal de empleos públicos", fr: "portail des emplois publics", pt: "portal de empregos públicos", ar: "بوابة الوظائف الحكومية", sw: "tovuti ya ajira za serikali", ha: "shafin ayyukan gwamnati", yo: "ojú òpó iṣẹ́ ìjọba", ig: "webụsaịtị ọrụ gọọmentị", am: "የመንግሥት ሥራዎች ድረ ገጽ" },
+  service: { en: "government employment service", es: "servicio de empleo del gobierno", fr: "service public de l'emploi", pt: "serviço público de emprego", ar: "خدمة التوظيف الحكومية", sw: "huduma ya ajira ya serikali", ha: "hidimar aikin gwamnati", yo: "iṣẹ́ ìrànlọ́wọ́ iṣẹ́ ìjọba", ig: "ọrụ enyemaka ọrụ gọọmentị", am: "የመንግሥት የቅጥር አገልግሎት" },
+  youth: { en: "youth employment agency", es: "agencia de empleo juvenil", fr: "agence emploi jeunes", pt: "agência de emprego jovem", ar: "وكالة تشغيل الشباب", sw: "wakala wa ajira kwa vijana", ha: "hukumar aikin matasa", yo: "àjọ iṣẹ́ àwọn ọ̀dọ́", ig: "ụlọ ọrụ ọrụ ndị ntorobịa", am: "የወጣቶች ቅጥር ኤጀንሲ" }
+});
+const COUNTRY_NAMES = Object.freeze({
+  tz: { en: "Tanzania", es: "Tanzania", fr: "Tanzanie", pt: "Tanzânia", ar: "تنزانيا", sw: "Tanzania", ha: "Tanzaniya", yo: "Tanṣania", ig: "Tanzania", am: "ታንዛኒያ" },
+  ug: { en: "Uganda", es: "Uganda", fr: "Ouganda", pt: "Uganda", ar: "أوغندا", sw: "Uganda", ha: "Uganda", yo: "Yúganda", ig: "Uganda", am: "ዩጋንዳ" },
+  et: { en: "Ethiopia", es: "Etiopía", fr: "Éthiopie", pt: "Etiópia", ar: "إثيوبيا", sw: "Ethiopia", ha: "Habasha", yo: "Ítópíà", ig: "Ethiopia", am: "ኢትዮጵያ" },
+  rw: { en: "Rwanda", es: "Ruanda", fr: "Rwanda", pt: "Ruanda", ar: "رواندا", sw: "Rwanda", ha: "Ruwanda", yo: "Rwanda", ig: "Rwanda", am: "ሩዋንዳ" },
+  cd: { en: "DR Congo", es: "R. D. del Congo", fr: "RD Congo", pt: "RD Congo", ar: "الكونغو الديمقراطية", sw: "DR Congo", ha: "DR Congo", yo: "DR Congo", ig: "DR Congo", am: "ዲሞክራቲክ ሪፐብሊክ ኮንጎ" },
+  cm: { en: "Cameroon", es: "Camerún", fr: "Cameroun", pt: "Camarões", ar: "الكاميرون", sw: "Kamerun", ha: "Kamaru", yo: "Kamẹrúùnù", ig: "Kamarun", am: "ካሜሩን" },
+  ci: { en: "Côte d'Ivoire", es: "Costa de Marfil", fr: "Côte d'Ivoire", pt: "Costa do Marfim", ar: "ساحل العاج", sw: "Côte d'Ivoire", ha: "Côte d'Ivoire", yo: "Côte d'Ivoire", ig: "Côte d'Ivoire", am: "ኮት ዲቯር" },
+  ao: { en: "Angola", es: "Angola", fr: "Angola", pt: "Angola", ar: "أنغولا", sw: "Angola", ha: "Angola", yo: "Angola", ig: "Angola", am: "አንጎላ" }
+});
+const serviceName = (service, lang) => {
+  const own = (SERVICE_TEXT[service.code] || {})[lang] || (SERVICE_TEXT[service.code] || {}).en;
+  if (own) return own;
+  const country = (COUNTRY_NAMES[service.code] || {})[lang] || COUNTRY_NAMES[service.code].en;
+  const kind = (KIND_TEXT[service.kind] || {})[lang] || KIND_TEXT[service.kind].en;
+  return `${country}: ${kind} (${service.abbr})`;
+};
 const countryService = country => COUNTRY_SERVICES.find(service => service.match.test(String(country || "").trim())) || null;
 // skills: course names or words the person said (at most three, each short). Links only: Kyro does not read the listings.
 function jobLinks({ skills = [], country = "", lang = "en" } = {}) {
@@ -242,8 +275,8 @@ function jobLinks({ skills = [], country = "", lang = "en" } = {}) {
     : [{ name: textFor(lang, "jobsGeneral"), publisher: "Google", title: textFor(lang, "jobsGeneral"), url: searchUrl("entry level") }];
   if (isUnitedStates(country)) links.push({ name: textFor(lang, "jobsUs"), publisher: "CareerOneStop", title: textFor(lang, "jobsUs"), url: JOBS_US_URL });
   const service = countryService(country);
-  if (service) { const name = (SERVICE_TEXT[service.code] || {})[lang] || SERVICE_TEXT[service.code].en; links.push({ name, publisher: service.publisher, title: name, url: service.url }); }
+  if (service) { const name = serviceName(service, lang); links.push({ name, publisher: service.publisher, title: name, url: service.url }); }
   return links;
 }
 
-module.exports = Object.freeze({ TEXT, textFor, hoursText, careerResult, proofLines, jobLinks, isUnitedStates, countryService, COUNTRY_SERVICES, searchUrl, JOBS_US_URL, MINUTES_PER_COURSE });
+module.exports = Object.freeze({ TEXT, textFor, hoursText, careerResult, proofLines, jobLinks, isUnitedStates, countryService, COUNTRY_SERVICES, serviceName, COUNTRY_NAMES, KIND_TEXT, searchUrl, JOBS_US_URL, MINUTES_PER_COURSE });
