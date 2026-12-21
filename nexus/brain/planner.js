@@ -67,7 +67,8 @@ const { feedRequest, grantsAnswer, rulesAnswer } = require("../knowledge/live-fe
 const { courseRequest } = require("../../public/kyro-koachlearn-courses.js");
 const { findKoachLearnCourses, koachLearnAnswer, koachLearnPick } = require("../knowledge/koachlearn-courses.js");
 const shortScreens = require("../knowledge/short-screens.js");
-const { listReply, chooseRequest, fold: foldWords } = require("../../public/kyro-koachlearn-courses.js");
+const { listReply, chooseRequest, careerRequest, skillsProofRequest, skillsWorkRequest, fold: foldWords } = require("../../public/kyro-koachlearn-courses.js");
+const careerPath = require("../knowledge/career-path.js");
 const courseChoice = require("../knowledge/course-choice.js");
 // (said to the course questions to leave them: "stop", "cancel", "parar", "arrêter", "acha", "توقف" ...)
 const CHOOSE_STOP = /^(?:stop|cancel|never ?mind|quit|exit|forget it|no thanks|parar|cancelar|detener|arreter|annuler|laisse tomber|sair|ghairi|simama|acha|dakata|daina|tsaya|duro|da duro|ya ti|توقف|الغاء|ايقاف|ቁም|አቁም|ተወው)$/;
@@ -217,7 +218,7 @@ class OpenEndedPlanner {
   chooseAsk(command, state, lead = "") {
     const question = courseChoice.question(state.lang, state.step);
     this.rememberShortPage(command, state);
-    const said = [lead, state.step === 1 && !lead ? courseChoice.intro(state.lang) : "", question.text].filter(Boolean).join(" ");
+    const said = [lead, state.step === 1 && !lead ? (state.career ? careerPath.textFor(state.lang, "intro") : courseChoice.intro(state.lang)) : "", question.text].filter(Boolean).join(" ");
     return this.studyPlan(command, said, { knowledge: "koachlearn-choose:question", responseLanguage: state.lang,
       screen: Object.freeze({ title: question.title, items: question.items, note: question.note }) });
   }
@@ -229,7 +230,7 @@ class OpenEndedPlanner {
     const text = stripWakeWord(command.text);
     const lang = state.lang; const step = state.step;
     // (a long sentence, a search for courses, or asking again from the start is a new request, not an answer)
-    if (String(text).trim().split(/\s+/).length > 6 || courseRequest(text) || chooseRequest(text)) { shortPages.delete(key); return null; }
+    if (String(text).trim().split(/\s+/).length > 6 || courseRequest(text) || chooseRequest(text) || careerRequest(text)) { shortPages.delete(key); return null; }
     const answer = step === 1 ? courseChoice.readWork(text) : courseChoice.readNumber(step, text);
     if (!answer) {
       if (CHOOSE_STOP.test(foldWords(text).replace(/[.!?¿¡،؟።]+/g, "").trim())) {
@@ -244,7 +245,7 @@ class OpenEndedPlanner {
     if (step < 3) return this.chooseAsk(command, { ...state, step: step + 1, answers, misses: 0 });
     shortPages.delete(key);
     const list = await this.koachLearn.courses(lang).catch(() => []);
-    const found = courseChoice.found(list, answers, lang);
+    const found = state.career ? careerPath.careerResult(courseChoice.found(list, answers, lang), lang) : courseChoice.found(list, answers, lang);
     if (!found) return this.studyPlan(command, courseChoice.textFor(lang, "unavailable"), { knowledge: "koachlearn-choose:unavailable", responseLanguage: lang });
     return this.shortCourses(command, { kind: "courses", found, offset: 0, finished: await this.koachLearnFinishedIds(command) });
   }
@@ -514,6 +515,46 @@ class OpenEndedPlanner {
     // (each course its own sentence: "a; b" was taken by the screen as a list with the rest of the answer inside its last item)
     const middle = finished.length ? `${heading} ${finished.map(row => `${named(row)}.`).join(" ")}` : say("none");
     return this.studyPlan(command, [...lines, middle, kyroLine, say("next")].filter(Boolean).join(" "), { knowledge: "koachlearn-record:shown" });
+  }
+  // ---- skills for work (knowledge/career-path.js) ----
+  // The learner's finished Koach Learn courses, newest first, as the sync reads them from their certificates ([] when none, null when they cannot be read or there is no link).
+  async koachLearnFinishedRows(command) {
+    const sync = this.koachLearnSync;
+    if (!sync || !sync.configured || !command?.tenantId || !command?.actorId) return null;
+    const link = await koachLearnRecord.readLink(this.automationRecords, { tenantId: command.tenantId, userId: command.actorId }).catch(() => null);
+    if (!link) return null;
+    const rows = await sync.forStudent(link.studentId).catch(() => null);
+    return Array.isArray(rows) ? rows : null;
+  }
+  async koachLearnSkillsTurn({ command, context, request }) {
+    if (context?.deterministicOnly === true) return null;
+    const lang = this.studyLanguage(command, { wordsLang: request.wordsLang });
+    const say = (key, values) => careerPath.textFor(lang, key, values);
+    if (this.koachLearnGuestHeld(context)) return this.studyPlan(command, say("proofSignUp"), { knowledge: "koachlearn-skills:sign-up", responseLanguage: lang });
+    const sync = this.koachLearnSync;
+    if (!sync || !sync.configured) return this.studyPlan(command, koachLearnRecord.recordText(lang, "off"), { knowledge: "koachlearn-skills:off", responseLanguage: lang });
+    const link = await koachLearnRecord.readLink(this.automationRecords, { tenantId: command.tenantId, userId: command.actorId }).catch(() => null);
+    // (not linked yet: asked for a certificate number, the way the record is)
+    if (!link) return this.studyPlan(command, koachLearnRecord.recordText(lang, "ask"), { knowledge: "koachlearn-skills:ask", responseLanguage: lang });
+    const rows = await sync.forStudent(link.studentId).catch(() => null);
+    if (!rows) return this.studyPlan(command, koachLearnRecord.recordText(lang, "unavailable"), { knowledge: "koachlearn-skills:unavailable", responseLanguage: lang });
+    if (!rows.length) return this.studyPlan(command, say("proofNone"), { knowledge: "koachlearn-skills:none", responseLanguage: lang });
+    const lines = careerPath.proofLines(rows, lang);
+    return this.shortPage(command, { kind: "text", chunks: [...shortScreens.chunksOf(lines, 3), say("proofNote")], index: 0, lang, title: say("proofHead"), knowledge: "koachlearn-skills:shown" });
+  }
+  async koachLearnWorkTurn({ command, context, request }) {
+    if (context?.deterministicOnly === true) return null;
+    const lang = this.studyLanguage(command, { wordsLang: request.wordsLang });
+    const say = (key, values) => careerPath.textFor(lang, key, values);
+    // the skills: the one named, else this learner's most recent finished courses (when linked), else a general search
+    let skills = request.skill ? [request.skill] : [];
+    if (!skills.length && !this.koachLearnGuestHeld(context)) {
+      const rows = await this.koachLearnFinishedRows(command).catch(() => null);
+      if (rows && rows.length) skills = careerPath.proofLines ? [...rows].sort((a, b) => String(b.completedAt || "").localeCompare(String(a.completedAt || ""))).slice(0, 2).map(row => row.courseName) : [];
+    }
+    const links = careerPath.jobLinks({ skills, country: context?.country, lang });
+    const text = [say("jobsHead"), skills.length ? say("jobsSkills", { skills: skills.join(", ") }) : "", careerPath.isUnitedStates(context?.country) ? "" : say("jobsOther")].filter(Boolean).join(" ");
+    return this.studyPlan(command, text, { knowledge: "koachlearn-skills:work", sources: links, responseLanguage: lang });
   }
   // The learning dashboard by voice (owner, 4 Dec 2026: "a completion dashboard where we could track progress and see when students logged on and how long they were on the site learning ... for orgs ... or even
   // their own"): the learner's own study time and progress said aloud, with a button to the My learning page (public/learning.html); and learning groups: start one (its join code is said), join one (only after Kyro
@@ -1466,6 +1507,12 @@ class OpenEndedPlanner {
       const dashboard = await this.koachLearnDashboardTurn({ command, context, request: dashboardAsk, askText });
       if (dashboard) return dashboard;
     }
+    // "Show my skills", "what can I show an employer": the Koach Learn courses this learner finished and passed, said the way an employer can read them (knowledge/career-path.js).
+    const proofAsk = context?.deterministicOnly !== true && !ownWorkspace ? skillsProofRequest(askText) : null;
+    if (proofAsk) { const proof = await this.koachLearnSkillsTurn({ command, context, request: proofAsk }); if (proof) return proof; }
+    // "Find work with my skills": links that open a real job search for these skills (and the American Job Center finder in the United States). Kyro does not search listings, place anyone or promise a job.
+    const workAsk = context?.deterministicOnly !== true && !ownWorkspace ? skillsWorkRequest(askText) : null;
+    if (workAsk) { const work = await this.koachLearnWorkTurn({ command, context, request: workAsk }); if (work) return work; }
     const recordAsk = this.koachLearnSync && context?.deterministicOnly !== true && !ownWorkspace ? recordRequest(askText) : null;
     if (recordAsk) {
       const record = await this.koachLearnRecordTurn({ command, context, request: recordAsk, askText });
@@ -1481,6 +1528,9 @@ class OpenEndedPlanner {
       if (studying) return studying;
     }
     // "Help me choose a course", "I don't know what course to take": three short questions, then where to start (course-choice.js). Before the search, which would look for a course about "choose".
+    // "I lost my job and need new skills", "help me change careers": the same three questions with a kind first line, and a skills path as the answer (knowledge/career-path.js). Skills only, never a job promise.
+    const careerAsk = this.koachLearn && context?.deterministicOnly !== true && !ownWorkspace ? careerRequest(askText) : null;
+    if (careerAsk) return this.chooseAsk(command, { kind: "choose", step: 1, answers: {}, misses: 0, career: true, lang: this.studyLanguage(command, { wordsLang: careerAsk.wordsLang }) });
     const chooseAsk = this.koachLearn && context?.deterministicOnly !== true && !ownWorkspace ? chooseRequest(askText) : null;
     if (chooseAsk) return this.chooseAsk(command, { kind: "choose", step: 1, answers: {}, misses: 0, lang: this.studyLanguage(command, { wordsLang: chooseAsk.wordsLang }) });
     const courseAsk = this.koachLearn && context?.deterministicOnly !== true && !ownWorkspace ? courseRequest(askText) : null;

@@ -156,7 +156,7 @@ test("something else said between the questions ends them, \"stop\" says so, and
 test("the page takes the questions and their answers, and a link from the course pages opens Kyro as a guest with no login screen", () => {
   const app = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8");
   assert.match(app, /function kyroChooseAnswer\(text\)/);
-  assert.match(app, /chooseRequest\(text\)\)\)\)/, "taken with the course finder");
+  assert.match(app, /klc\.courseRequest\(text\) \|\| \(typeof klc\.chooseRequest === "function" && klc\.chooseRequest\(text\)\)/, "taken with the course finder");
   assert.match(app, /\|\| kyroChooseAnswer\(text\)\)/, "and the answers while a question is on the screen");
   assert.match(app, /kyroChooseAt = result\.plan\?\.knowledge === "koachlearn-choose:question"/);
   assert.match(app, /KYRO_CHOOSE_LINK_KEY = "kyroChooseLink"/);
