@@ -205,9 +205,12 @@ const searchUrl = skill => `https://www.google.com/search?q=${encodeURIComponent
 // official site has been checked. Nigeria's National Directorate of Employment site (nde.gov.ng) is left out: its security certificate was expired when checked, and people are not sent to such a page.
 const COUNTRY_SERVICES = Object.freeze([
   { code: "ng", match: /^(?:nigeria|federal republic of nigeria|ng)$/i, publisher: "NELEX", url: "https://nelex.gov.ng/jobs" },
-  { code: "ke", match: /^(?:kenya|republic of kenya|ke)$/i, publisher: "NEAIMS", url: "https://neaims.go.ke/" }
+  { code: "ke", match: /^(?:kenya|republic of kenya|ke)$/i, publisher: "NEAIMS", url: "https://neaims.go.ke/" },
+  { code: "gh", match: /^(?:ghana|republic of ghana|gh)$/i, publisher: "GLMIS", url: "https://www.glmis.gov.gh/Jobs/Joblistings" },
+  // (South Africa's front page, essa.labour.gov.za/EssaOnline/, opens a pop-up and closes its own window; the working address is the WebBeans page)
+  { code: "za", match: /^(?:south africa|republic of south africa|za|rsa)$/i, publisher: "ESSA", url: "https://essa.labour.gov.za/EssaOnline/WebBeans/" }
 ]);
-const SERVICE_TEXT = Object.freeze({
+const SERVICE_TEXT_FIRST = {
   ng: {
     en: "Nigeria's government job site (NELEX)", es: "El sitio de empleo del gobierno de Nigeria (NELEX)", fr: "Le site d'emploi du gouvernement du Nigeria (NELEX)", pt: "O site de emprego do governo da Nigéria (NELEX)",
     ar: "موقع الوظائف الحكومي في نيجيريا (NELEX)", sw: "Tovuti ya ajira ya serikali ya Nigeria (NELEX)", ha: "Shafin ayyukan gwamnatin Najeriya (NELEX)", yo: "Ojú òpó iṣẹ́ ìjọba Nàìjíríà (NELEX)",
@@ -218,7 +221,18 @@ const SERVICE_TEXT = Object.freeze({
     pt: "O portal de emprego da Autoridade Nacional de Emprego do Quénia (NEAIMS)", ar: "بوابة الوظائف التابعة للهيئة الوطنية للتوظيف في كينيا (NEAIMS)", sw: "Tovuti ya ajira ya Mamlaka ya Taifa ya Ajira ya Kenya (NEAIMS)",
     ha: "Shafin ayyuka na Hukumar Ayyuka ta Kasa ta Kenya (NEAIMS)", yo: "Ojú òpó iṣẹ́ ti Àjọ Iṣẹ́ Orílẹ̀-èdè Kenya (NEAIMS)", ig: "Webụsaịtị ọrụ nke Ọchịchị Ọrụ Mba Kenya (NEAIMS)", am: "የኬንያ ብሔራዊ የቅጥር ባለሥልጣን የሥራ መተላለፊያ (NEAIMS)"
   }
-});
+};
+const SERVICE_TEXT_GH = {
+  en: "Ghana's government job vacancies (GLMIS)", es: "Las vacantes del gobierno de Ghana (GLMIS)", fr: "Les offres d'emploi du gouvernement du Ghana (GLMIS)", pt: "As vagas de emprego do governo do Gana (GLMIS)",
+  ar: "الوظائف الشاغرة لدى حكومة غانا (GLMIS)", sw: "Nafasi za kazi za serikali ya Ghana (GLMIS)", ha: "Guraben aikin gwamnatin Ghana (GLMIS)", yo: "Àwọn iṣẹ́ tó ṣí sílẹ̀ ní ìjọba Gánà (GLMIS)",
+  ig: "Ọnọdụ ọrụ gọọmentị Ghana (GLMIS)", am: "የጋና መንግሥት ክፍት የሥራ ቦታዎች (GLMIS)"
+};
+const SERVICE_TEXT_ZA = {
+  en: "South Africa's government employment service (ESSA)", es: "El servicio de empleo del gobierno de Sudáfrica (ESSA)", fr: "Le service de l'emploi du gouvernement sud-africain (ESSA)", pt: "O serviço de emprego do governo da África do Sul (ESSA)",
+  ar: "خدمة التوظيف الحكومية في جنوب أفريقيا (ESSA)", sw: "Huduma ya ajira ya serikali ya Afrika Kusini (ESSA)", ha: "Hidimar aikin gwamnatin Afirka ta Kudu (ESSA)", yo: "Iṣẹ́ ìrànlọ́wọ́ iṣẹ́ ìjọba South Africa (ESSA)",
+  ig: "Ọrụ enyemaka ọrụ gọọmentị South Africa (ESSA)", am: "የደቡብ አፍሪካ መንግሥት የቅጥር አገልግሎት (ESSA)"
+};
+const SERVICE_TEXT = Object.freeze({ ...SERVICE_TEXT_FIRST, gh: Object.freeze(SERVICE_TEXT_GH), za: Object.freeze(SERVICE_TEXT_ZA) });
 const countryService = country => COUNTRY_SERVICES.find(service => service.match.test(String(country || "").trim())) || null;
 // skills: course names or words the person said (at most three, each short). Links only: Kyro does not read the listings.
 function jobLinks({ skills = [], country = "", lang = "en" } = {}) {
