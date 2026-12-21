@@ -53956,11 +53956,11 @@ function routeKyroVoiceIntakeTranscript({ transcript, utteranceId, source }) {
   if (!kyroActiveVoiceIntake) {
     // (the same words arrive up to three times: a repeat of what the page has just taken over must not end the window in which the page says its answer. After a spoken "yes" the answer was
     // never said, and the question stayed on the screen, because the repeat of "yes" put this back to zero before the answer came.)
-    const heardAgain = (() => { try { const again = trimmed.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim(); return Boolean(again && source !== "tool-call" && again === kyroHeard.key && Date.now() - kyroHeard.at <= 6000 && Date.now() < kyroPageSpeaksUntil); } catch { return false; } })();
+    const heardAgain = (() => { try { const again = trimmed.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim(); return Boolean(again && source !== "tool-call" && again === kyroHeard.key && Date.now() - kyroHeard.at <= 6000 && Date.now() < kyroPageSpeaksUntil); } catch { return false; } })();
     if (!heardAgain) kyroPageSpeaksUntil = 0;
     if (trimmed && source !== "tool-call") {
       try {
-        const heardKey = trimmed.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+        const heardKey = trimmed.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim();
         if (heardKey && (heardKey !== kyroHeard.key || Date.now() - kyroHeard.at > 6000)) { kyroHeardPrev = kyroHeard; kyroHeard = { key: heardKey, text: trimmed, at: Date.now(), recovered: false }; if (typeof kyroNoteVoice === "function") kyroNoteVoice("requests"); }
       } catch { /* noting what was heard never stops it being handled */ }
     }
