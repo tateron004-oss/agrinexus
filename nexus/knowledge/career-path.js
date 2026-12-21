@@ -201,6 +201,25 @@ const US = /^(?:united states(?: of america)?|usa|us|u\.s\.a?\.?|america)$/i;
 const isUnitedStates = country => US.test(String(country || "").trim());
 const JOBS_US_URL = "https://www.careeronestop.org/LocalHelp/AmericanJobCenters/find-american-job-centers.aspx";
 const searchUrl = skill => `https://www.google.com/search?q=${encodeURIComponent(`${skill} jobs near me`)}&ibp=htl;jobs`;
+// Official government employment services, one per country, each opened in a real browser before it was added (21 Dec 2026). Links only; Kyro does not read their listings. A country is added here only after its
+// official site has been checked. Nigeria's National Directorate of Employment site (nde.gov.ng) is left out: its security certificate was expired when checked, and people are not sent to such a page.
+const COUNTRY_SERVICES = Object.freeze([
+  { code: "ng", match: /^(?:nigeria|federal republic of nigeria|ng)$/i, publisher: "NELEX", url: "https://nelex.gov.ng/jobs" },
+  { code: "ke", match: /^(?:kenya|republic of kenya|ke)$/i, publisher: "NEAIMS", url: "https://neaims.go.ke/" }
+]);
+const SERVICE_TEXT = Object.freeze({
+  ng: {
+    en: "Nigeria's government job site (NELEX)", es: "El sitio de empleo del gobierno de Nigeria (NELEX)", fr: "Le site d'emploi du gouvernement du Nigeria (NELEX)", pt: "O site de emprego do governo da Nigéria (NELEX)",
+    ar: "موقع الوظائف الحكومي في نيجيريا (NELEX)", sw: "Tovuti ya ajira ya serikali ya Nigeria (NELEX)", ha: "Shafin ayyukan gwamnatin Najeriya (NELEX)", yo: "Ojú òpó iṣẹ́ ìjọba Nàìjíríà (NELEX)",
+    ig: "Webụsaịtị ọrụ gọọmentị Naịjirịa (NELEX)", am: "የናይጄሪያ መንግሥት የሥራ ድረ ገጽ (NELEX)"
+  },
+  ke: {
+    en: "Kenya's National Employment Authority job portal (NEAIMS)", es: "El portal de empleo de la Autoridad Nacional de Empleo de Kenia (NEAIMS)", fr: "Le portail d'emploi de l'Autorité nationale de l'emploi du Kenya (NEAIMS)",
+    pt: "O portal de emprego da Autoridade Nacional de Emprego do Quénia (NEAIMS)", ar: "بوابة الوظائف التابعة للهيئة الوطنية للتوظيف في كينيا (NEAIMS)", sw: "Tovuti ya ajira ya Mamlaka ya Taifa ya Ajira ya Kenya (NEAIMS)",
+    ha: "Shafin ayyuka na Hukumar Ayyuka ta Kasa ta Kenya (NEAIMS)", yo: "Ojú òpó iṣẹ́ ti Àjọ Iṣẹ́ Orílẹ̀-èdè Kenya (NEAIMS)", ig: "Webụsaịtị ọrụ nke Ọchịchị Ọrụ Mba Kenya (NEAIMS)", am: "የኬንያ ብሔራዊ የቅጥር ባለሥልጣን የሥራ መተላለፊያ (NEAIMS)"
+  }
+});
+const countryService = country => COUNTRY_SERVICES.find(service => service.match.test(String(country || "").trim())) || null;
 // skills: course names or words the person said (at most three, each short). Links only: Kyro does not read the listings.
 function jobLinks({ skills = [], country = "", lang = "en" } = {}) {
   const terms = [...new Set((skills || []).map(s => String(s || "").replace(/\s+/g, " ").trim()).filter(s => s && s.length <= 80))].slice(0, 3);
@@ -208,7 +227,9 @@ function jobLinks({ skills = [], country = "", lang = "en" } = {}) {
     ? terms.map(skill => ({ name: textFor(lang, "jobsSearch", { skill }), publisher: "Google", title: textFor(lang, "jobsSearch", { skill }), url: searchUrl(skill) }))
     : [{ name: textFor(lang, "jobsGeneral"), publisher: "Google", title: textFor(lang, "jobsGeneral"), url: searchUrl("entry level") }];
   if (isUnitedStates(country)) links.push({ name: textFor(lang, "jobsUs"), publisher: "CareerOneStop", title: textFor(lang, "jobsUs"), url: JOBS_US_URL });
+  const service = countryService(country);
+  if (service) { const name = (SERVICE_TEXT[service.code] || {})[lang] || SERVICE_TEXT[service.code].en; links.push({ name, publisher: service.publisher, title: name, url: service.url }); }
   return links;
 }
 
-module.exports = Object.freeze({ TEXT, textFor, hoursText, careerResult, proofLines, jobLinks, isUnitedStates, searchUrl, JOBS_US_URL, MINUTES_PER_COURSE });
+module.exports = Object.freeze({ TEXT, textFor, hoursText, careerResult, proofLines, jobLinks, isUnitedStates, countryService, COUNTRY_SERVICES, searchUrl, JOBS_US_URL, MINUTES_PER_COURSE });
