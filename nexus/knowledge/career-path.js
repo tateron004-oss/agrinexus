@@ -222,7 +222,11 @@ const COUNTRY_SERVICES = Object.freeze([
   // 21 Dec 2026, second batch. Zimbabwe: the Public Service Commission's vacancies (government jobs only). Zambia: the government's labour market information site, which links its job portal (that portal is on a
   // non-government domain, was empty when checked and shows no government branding, so it is not linked directly).
   { code: "zw", match: /^(?:zimbabwe|republic of zimbabwe|zw)$/i, publisher: "PSC Zimbabwe", kind: "govjobs", abbr: "PSC", url: "https://erecruitment.psc.gov.zw/" },
-  { code: "zm", match: /^(?:zambia|republic of zambia|zm)$/i, publisher: "Zambia LMIS", kind: "lmis", abbr: "LMIS", url: "https://lmis.grz.gov.zm/" }
+  { code: "zm", match: /^(?:zambia|republic of zambia|zm)$/i, publisher: "Zambia LMIS", kind: "lmis", abbr: "LMIS", url: "https://lmis.grz.gov.zm/" },
+  // Egypt (21 Dec 2026): the Labour Ministry's own Jobs and Training page (training courses, searching for opportunities, job seeker registration), opened in a browser in both languages; the Arabic page is used for
+  // Arabic. The page also lists jobs abroad, which the ministry itself offers. Not linked: careers.gov.eg (announced 20 Dec 2026, did not answer), the ministry's Jordan-only registration form, and NILEX (a .com
+  // whose owner could not be confirmed).
+  { code: "eg", match: /^(?:egypt|arab republic of egypt|eg)$/i, publisher: "Ministry of Labour", kind: "service", abbr: "labour.gov.eg", url: "https://www.labour.gov.eg/en/%D9%81%D8%B1%D8%B5-%D8%A7%D9%84%D8%B9%D9%85%D9%84-%D9%88%D8%A7%D9%84%D8%AA%D8%AF%D8%B1%D9%8A%D8%A8/", urlAr: "https://www.labour.gov.eg/ar/%D9%81%D8%B1%D8%B5-%D8%A7%D9%84%D8%B9%D9%85%D9%84/" }
 ]);
 const SERVICE_TEXT_FIRST = {
   ng: {
@@ -264,6 +268,7 @@ const COUNTRY_NAMES = Object.freeze({
   ci: { en: "Côte d'Ivoire", es: "Costa de Marfil", fr: "Côte d'Ivoire", pt: "Costa do Marfim", ar: "ساحل العاج", sw: "Côte d'Ivoire", ha: "Côte d'Ivoire", yo: "Côte d'Ivoire", ig: "Côte d'Ivoire", am: "ኮት ዲቯር" },
   zm: { en: "Zambia", es: "Zambia", fr: "Zambie", pt: "Zâmbia", ar: "زامبيا", sw: "Zambia", ha: "Zambiya", yo: "Sámbíà", ig: "Zambia", am: "ዛምቢያ" },
   zw: { en: "Zimbabwe", es: "Zimbabue", fr: "Zimbabwe", pt: "Zimbábue", ar: "زيمبابوي", sw: "Zimbabwe", ha: "Zimbabwe", yo: "Sìmbábúè", ig: "Zimbabwe", am: "ዚምባብዌ" },
+  eg: { en: "Egypt", es: "Egipto", fr: "Égypte", pt: "Egito", ar: "مصر", sw: "Misri", ha: "Masar", yo: "Íjíbítì", ig: "Egypt", am: "ግብፅ" },
   ao: { en: "Angola", es: "Angola", fr: "Angola", pt: "Angola", ar: "أنغولا", sw: "Angola", ha: "Angola", yo: "Angola", ig: "Angola", am: "አንጎላ" }
 });
 const serviceName = (service, lang) => {
@@ -282,7 +287,7 @@ function jobLinks({ skills = [], country = "", lang = "en" } = {}) {
     : [{ name: textFor(lang, "jobsGeneral"), publisher: "Google", title: textFor(lang, "jobsGeneral"), url: searchUrl("entry level") }];
   if (isUnitedStates(country)) links.push({ name: textFor(lang, "jobsUs"), publisher: "CareerOneStop", title: textFor(lang, "jobsUs"), url: JOBS_US_URL });
   const service = countryService(country);
-  if (service) { const name = serviceName(service, lang); links.push({ name, publisher: service.publisher, title: name, url: service.url }); }
+  if (service) { const name = serviceName(service, lang); links.push({ name, publisher: service.publisher, title: name, url: lang === "ar" && service.urlAr ? service.urlAr : service.url }); }
   return links;
 }
 
