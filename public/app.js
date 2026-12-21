@@ -56611,14 +56611,19 @@ const KYRO_STUDY_LINK_KEY = "kyroStudyLink";
     }
   } catch { /* no link, or no storage: nothing to open */ }
 })();
-// The "Not sure which course? Ask Kyro" buttons on koachlearn.com open Kyro with ?choose=1 (or ?choose=sw, the visitor's language). A person who is only browsing the courses is not sent to the login screen: Kyro opens as a guest
-// with no name to type, and asks its three questions straight away (kyroRunPendingStudyLink). Lessons and the final test still need an account.
+// The "Talk with Kyro" links on koachlearn.com open Kyro with ?guest=1 (or ?guest=sw, the visitor's language), and "Not sure which course? Let Kyro help you choose" with ?choose=sw. A person who is only browsing the courses is
+// not sent to the login screen: Kyro opens as a guest with no name to type and, for ?choose, asks its three questions straight away (kyroRunPendingStudyLink). Lessons and the final test still need an account.
 const KYRO_CHOOSE_LINK_KEY = "kyroChooseLink";
+const KYRO_GUEST_LINK_KEY = "kyroGuestLink";
 (function kyroCaptureChooseLink() {
   try {
-    const asked = new URLSearchParams(window.location.search).get("choose");
-    if (asked === null) return;
-    sessionStorage.setItem(KYRO_CHOOSE_LINK_KEY, "1");
+    const params = new URLSearchParams(window.location.search);
+    const choose = params.get("choose");
+    const guest = params.get("guest");
+    if (choose === null && guest === null) return;
+    if (choose !== null) sessionStorage.setItem(KYRO_CHOOSE_LINK_KEY, "1");
+    sessionStorage.setItem(KYRO_GUEST_LINK_KEY, "1");
+    const asked = choose !== null ? choose : guest;
     if (["en", "es", "fr", "ar", "sw", "ha", "am", "yo", "ig", "pt"].includes(asked)) localStorage.setItem("agrinexusLoginLanguage", asked);
     window.history.replaceState(null, "", window.location.pathname + window.location.hash);
   } catch { /* no link, or no storage: nothing to open */ }
@@ -56647,6 +56652,7 @@ async function kyroConfirmPendingPayment() {
 function kyroRunPendingStudyLink() {
   try { if (typeof kyroConfirmPendingPayment === "function" && sessionStorage.getItem(KYRO_PAID_KEY)) { void kyroConfirmPendingPayment(); return true; } } catch { /* carry on */ }
   try {
+    sessionStorage.removeItem(KYRO_GUEST_LINK_KEY);
     if (sessionStorage.getItem(KYRO_CHOOSE_LINK_KEY)) {
       sessionStorage.removeItem(KYRO_CHOOSE_LINK_KEY);
       setTimeout(() => { try { void handleNexusUnifiedBrainRuntimeCommand("Help me choose a course", { source: "typed", kyroDirect: true }); } catch { /* the person can still ask */ } }, 1200);
@@ -71281,7 +71287,7 @@ async function boot() {
     $("#loginView").classList.remove("hidden");
     $("#password")?.focus();
     // (a visitor who came from "which course should I take?" is not stopped at the login screen)
-    try { if (sessionStorage.getItem(KYRO_CHOOSE_LINK_KEY)) void startGuestUserSession({ automatic: true }); } catch { /* the login screen is there */ }
+    try { if (sessionStorage.getItem(KYRO_GUEST_LINK_KEY)) void startGuestUserSession({ automatic: true }); } catch { /* the login screen is there */ }
   }
 }
 

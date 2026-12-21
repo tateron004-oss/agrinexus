@@ -160,7 +160,9 @@ test("the page takes the questions and their answers, and a link from the course
   assert.match(app, /\|\| kyroChooseAnswer\(text\)\)/, "and the answers while a question is on the screen");
   assert.match(app, /kyroChooseAt = result\.plan\?\.knowledge === "koachlearn-choose:question"/);
   assert.match(app, /KYRO_CHOOSE_LINK_KEY = "kyroChooseLink"/);
-  assert.match(app, /new URLSearchParams\(window\.location\.search\)\.get\("choose"\)/);
+  assert.match(app, /params\.get\("choose"\)/);
+  assert.match(app, /params\.get\("guest"\)/, "a plain \"Talk with Kyro\" link opens a guest without starting the questions");
+  assert.match(app, /sessionStorage\.getItem\(KYRO_GUEST_LINK_KEY\)\) void startGuestUserSession/);
   assert.match(app, /startGuestUserSession\(\{ automatic: true \}\)/);
   assert.match(app, /handleNexusUnifiedBrainRuntimeCommand\("Help me choose a course"/);
   // (a typed name is still asked for on the login screen itself)
