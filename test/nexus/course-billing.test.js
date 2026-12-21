@@ -322,7 +322,7 @@ test("an organization's special (for every 50 learners, 10 more at half the one-
 
 test("a guest can ask what the courses cost in plain words (\"what are the prices?\"), by typing or by voice, in all ten languages; a price of something else is not taken (20 December 2026)", async () => {
   const g = setup({ guest: true });
-  for (const say of ["What are the prices?", "what are your prices", "How much does it cost?", "Show me the prices", "Prices", "¿Cuáles son los precios?", "Quels sont les prix ?", "Quais são os preços?", "Bei ni ngapi?", "Menene farashin?", "Kí ni owó", "Ego ole ka o bu", "ما هي الأسعار؟", "ዋጋው ስንት ነው?"]) {
+  for (const say of ["What are the prices?", "what are your prices", "How much does it cost?", "Show me the prices", "Prices", "¿Cuáles son los precios?", "Quels sont les prix ?", "Quais são os preços?", "Bei ni ngapi?", "Menene farashin?", "Kí ni owó", "Ego ole ka o bu", "ما هي الأسعار؟", "ዋጋው ስንት ነው?", "የኮርሶቹ ዋጋ ስንት ነው?", "የኮርሶች ዋጋ ስንት ነው?", "የኮርስ ዋጋ ስንት ነው?"]) {
     const plan = await g.ask(say);
     assert.equal(plan.knowledge, "koachlearn-billing:prices", say);
     assert.match(plan.response, /₦\d/, say);
@@ -337,7 +337,7 @@ test("a guest can ask what the courses cost in plain words (\"what are the price
   assert.match((await g.ask("Buy one course")).response, /^Please sign in or create an account to buy courses/);
   // (the page takes the spoken question itself: the voice model never quotes a price from memory)
   const study = require("../../public/kyro-koachlearn-study.js");
-  for (const say of ["What are the prices of tomatoes", "how much does a cow cost", "price of bread", "How much is the rent", "what are the maize prices today"]) assert.equal(study.purchaseRequest(say), null, say);
+  for (const say of ["የዶሮ ዋጋ ስንት ነው?", "የበቆሎ ዋጋ ስንት ነው?", "What are the prices of tomatoes", "how much does a cow cost", "price of bread", "How much is the rent", "what are the maize prices today"]) assert.equal(study.purchaseRequest(say), null, say);
   const app = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8");
   assert.match(app, /window\.KyroKoachLearnStudy\.purchaseRequest\(text\)\) return true;/);
 });
