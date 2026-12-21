@@ -56571,7 +56571,9 @@ function kyroParentsAbuseQuestion(text) {
 // itself so the voice model never names a course from memory. The planner answers from the Koach Learn catalogue with each course's own page. The person's own learning (continue, progress, a quiz) is never taken by it.
 function kyroKoachLearnQuestion(text) {
   // ("help me choose a course" is taken with the finder: see kyroChooseAnswer for the answers to its questions)
-  try { return Boolean(window.KyroKoachLearnCourses && typeof window.KyroKoachLearnCourses.courseRequest === "function" && (window.KyroKoachLearnCourses.courseRequest(text) || (typeof window.KyroKoachLearnCourses.chooseRequest === "function" && window.KyroKoachLearnCourses.chooseRequest(text)))); } catch { return false; }
+  // ("I lost my job and need new skills", "show my skills", "find work with my skills": skills for work, nexus/knowledge/career-path.js; taken here too so the voice model never answers them from memory)
+  const klc = window.KyroKoachLearnCourses;
+  try { return Boolean(klc && typeof klc.courseRequest === "function" && (klc.courseRequest(text) || (typeof klc.chooseRequest === "function" && klc.chooseRequest(text)) || (typeof klc.careerRequest === "function" && klc.careerRequest(text)) || (typeof klc.skillsProofRequest === "function" && klc.skillsProofRequest(text)) || (typeof klc.skillsWorkRequest === "function" && klc.skillsWorkRequest(text)))); } catch { return false; }
 }
 // "Help me study number 2", "teach me the farm records course", "continue my course", "next lesson", "nifundishe kozi ya kilimo": Kyro tutors from the Koach Learn course itself (public/kyro-koachlearn-study.js,
 // nexus/knowledge/koachlearn-study.js). Taken the typed way, like a course search, so it is taught from the course and never from the voice model's memory.
