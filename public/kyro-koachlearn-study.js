@@ -161,10 +161,15 @@
   // ("my plan" is the course plan only when it is asked about: "save my plan" and "go to my plan" are Build My Business, and were answered "sign in to buy courses", live voice check of 29 November 2026)
   const BALANCE = /\b(?:courses? (?:do i have|have i got|i have) left|how many courses|my course plan|(?<!\b(?:save|to|open|write|make|create|build|edit|print|download|send|read|finish|delete) )my plan|minutes (?:do i have )?left|my voice minutes|cursos me quedan|cours me reste|cursos me restam|kozi ngapi|zimebaki)\b/;
   const CHECK = /\b(?:i (?:have )?paid|i just paid|check my payment|did my payment|payment (?:go|went) through|ya pague|j'ai paye|ja paguei|nimelipa|na biya|mo ti san|akwụọla m|akwuola m)\b|دفعت|ከፍያለሁ/;
+  // A price question with no course word in it, said on its own ("what are the prices?", "how much does it cost?", "¿cuáles son los precios?", "bei ni ngapi?"): the whole sentence, so "what are the prices of tomatoes"
+  // is never taken. Kyro answers it with the course prices for the person's country, to a guest too (20 Dec 2026).
+  const BARE_PRICE = /^(?:(?:what|which) (?:are|is) (?:the |your |all the |kyro s |koach learn s )?(?:prices?|pricing|costs?)(?: (?:of|for) (?:koach learn|the courses|courses|kyro))?|(?:show|tell|give) me (?:the |your |all the )?(?:prices|pricing)|(?:the |your |all the )?(?:prices|pricing)|how much (?:does it|do they|is it|are they) cost|how much is it|how much are they|cuales son (?:los |sus )?precios|(?:los |sus )?precios|cuanto cuesta|quels sont (?:les |vos )?prix|(?:les |vos )?prix|combien ca coute|quais sao (?:os |seus )?precos|(?:os |seus )?precos|quanto custa|bei ni ngapi|bei gani|bei zako|bei|menene farashin|farashin|farashi|nawa ne|ki ni owo|iye owo|ego ole(?: ka o bu)?|onuahia|ما هي الاسعار|الاسعار|كم السعر|ዋጋው ስንት ነው|ዋጋ ስንት ነው|ዋጋ)$/;
   function purchaseRequest(text) {
     const said = String(text || "").trim();
     if (!said || said.length > 200) return null;
     const folded = fold(said).replace(/\b[kc]oa?t?ch[ -]?learn(?:ing)?\b/g, "koach learn");
+    const bare = folded.replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").replace(/^(?:(?:hey|ok|okay|kyro|nexus|please|por favor|tafadhali) )+/, "").replace(/ (?:please|por favor|tafadhali)$/, "").trim();
+    if (BARE_PRICE.test(bare)) return Object.freeze({ kind: "prices", plan: null });
     const voice = VOICE_MIN.test(folded);
     const course = PLAN_COURSE.test(folded);
     // ("I paid" on its own, or with payment or course words: "I paid the rent" is not about courses)

@@ -319,3 +319,25 @@ test("an organization's special (for every 50 learners, 10 more at half the one-
     assert.ok(keptPerLearner >= plans.MIN_PROFIT_PER_COURSE, `${key}: ${keptPerLearner.toFixed(2)}`);
   }
 });
+
+test("a guest can ask what the courses cost in plain words (\"what are the prices?\"), by typing or by voice, in all ten languages; a price of something else is not taken (20 December 2026)", async () => {
+  const g = setup({ guest: true });
+  for (const say of ["What are the prices?", "what are your prices", "How much does it cost?", "Show me the prices", "Prices", "¿Cuáles son los precios?", "Quels sont les prix ?", "Quais são os preços?", "Bei ni ngapi?", "Menene farashin?", "Kí ni owó", "Ego ole ka o bu", "ما هي الأسعار؟", "ዋጋው ስንት ነው?"]) {
+    const plan = await g.ask(say);
+    assert.equal(plan.knowledge, "koachlearn-billing:prices", say);
+    assert.match(plan.response, /₦\d/, say);
+  }
+  // (a bare question is answered in the language it was asked in: "¿Cuáles son los precios?" was answered in Hausa before the price words were added to the language cues)
+  assert.match((await g.ask("What are the prices?")).response, /^Courses with Kyro: 1 course ₦11,400/);
+  assert.match((await g.ask("¿Cuáles son los precios?")).response, /^Cursos con Kyro/);
+  assert.match((await g.ask("Quels sont les prix ?")).response, /^Cours avec Kyro/);
+  assert.match((await g.ask("Quais são os preços?")).response, /^Cursos com (?:o )?Kyro/);
+  assert.match((await g.ask("Bei ni ngapi?")).response, /^Kozi na Kyro/);
+  // (still held for a guest: buying)
+  assert.match((await g.ask("Buy one course")).response, /^Please sign in or create an account to buy courses/);
+  // (the page takes the spoken question itself: the voice model never quotes a price from memory)
+  const study = require("../../public/kyro-koachlearn-study.js");
+  for (const say of ["What are the prices of tomatoes", "how much does a cow cost", "price of bread", "How much is the rent", "what are the maize prices today"]) assert.equal(study.purchaseRequest(say), null, say);
+  const app = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8");
+  assert.match(app, /window\.KyroKoachLearnStudy\.purchaseRequest\(text\)\) return true;/);
+});

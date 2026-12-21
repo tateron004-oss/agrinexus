@@ -62,13 +62,13 @@
   // Words that show which language a sentence is in (folded). Some are shared by two languages and count half for each.
   const CUES = Object.freeze({
     ar: "دورة دورات الدورة الدورات درس دروس الدروس كورس كورسات ابحث إبحث ابحثلي أرني ارني اعرض أظهر اظهر لي ال عن حول في على من إلى الى مع أنا انا أريد اريد أبغى ابغى أحتاج احتاج ما ماذا أي اي التي الذي هل هناك يوجد توجد عندكم عندك لديكم لديك من فضلك رجاء رجاءً أتعلم اتعلم تعلم التعلم أبحث قل أخبرني اخبرني أعطني اعطني احصل بعض و أو او", en: "course courses classes find show me the a an about on for i want need what which are there any do you have please learn looking tell give get some",
-    es: "quiero busco muestrame muestra hay necesito puedes quisiera tienes dame los las el en del una unos cursos curso sobre para que aprender de",
-    fr: "cours formation formations je cherche veux voudrais montre montrez moi des sur les quels quelles pour apprendre besoin trouve trouvez avez vous il y a une un du",
-    pt: "quero procuro mostre mostra tem preciso voce gostaria encontre os as em ha sao uma um do da cursos curso sobre para que aprender de",
-    sw: "kozi mafunzo nataka ninataka nionyeshe nitafutie nipe kuhusu za ya kuna tafadhali kujifunza kilimo biashara naomba kwa lugha zipi gani",
-    ha: "kwas kwasa kwasa-kwasai kwasa-kwasan ina son so nemo nemi nuna min mini akwai game koyon koyo harshen sana'a kasuwanci noma wasu wani wace wane bani don kuma akan",
-    yo: "eko koosi mo fe nfe fun mi nipa wa se bawo kini ati ise ogbin owo jowo emi ni nkan",
-    ig: "omumu ihe achoro choo gosi gbasara maka biko enwere nkuzi m oru ugbo ego ka mu nke"
+    es: "quiero busco muestrame muestra hay necesito puedes quisiera tienes dame los las el en del una unos cursos curso sobre para que aprender de precios precio cuales cuanto cuesta cuestan",
+    fr: "cours formation formations je cherche veux voudrais montre montrez moi des sur les quels quelles pour apprendre besoin trouve trouvez avez vous il y a une un du prix quels quelles combien coute coutent",
+    pt: "quero procuro mostre mostra tem preciso voce gostaria encontre os as em ha sao uma um do da cursos curso sobre para que aprender de precos preco quais quanto custa custam",
+    sw: "kozi mafunzo nataka ninataka nionyeshe nitafutie nipe kuhusu za ya kuna tafadhali kujifunza kilimo biashara naomba kwa lugha zipi gani bei ngapi",
+    ha: "kwas kwasa kwasa-kwasai kwasa-kwasan ina son so nemo nemi nuna min mini akwai game koyon koyo harshen sana'a kasuwanci noma wasu wani wace wane bani don kuma akan farashin farashi menene nawa",
+    yo: "eko koosi mo fe nfe fun mi nipa wa se bawo kini ati ise ogbin owo jowo emi ni nkan iye",
+    ig: "omumu ihe achoro choo gosi gbasara maka biko enwere nkuzi m oru ugbo ego ka mu nke ole onuahia"
   });
   const SHARED = new Set(["cursos", "curso", "sobre", "para", "que", "aprender", "de"]);
   const CUE_SETS = Object.freeze(Object.fromEntries(Object.entries(CUES).map(([lang, words]) => [lang, new Set(words.split(" "))])));
