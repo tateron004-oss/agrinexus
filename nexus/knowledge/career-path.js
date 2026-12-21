@@ -226,6 +226,9 @@ const COUNTRY_SERVICES = Object.freeze([
   // Egypt (21 Dec 2026): the Labour Ministry's own Jobs and Training page (training courses, searching for opportunities, job seeker registration), opened in a browser in both languages; the Arabic page is used for
   // Arabic. The page also lists jobs abroad, which the ministry itself offers. Not linked: careers.gov.eg (announced 20 Dec 2026, did not answer), the ministry's Jordan-only registration form, and NILEX (a .com
   // whose owner could not be confirmed).
+  // Senegal (21 Dec 2026): ANPEJ's one-stop portal (the national youth employment agency), opened in a browser: services for job seekers (orientation, sign-up) and an offers page, which showed no open offers that day.
+  // Not linked: anpej.sn (a placeholder site) and tabaxsenegal.sn (the name does not resolve).
+  { code: "sn", match: /^(?:senegal|sénégal|sn)$/i, publisher: "ANPEJ", kind: "youth", abbr: "ANPEJ", url: "https://emploijeunes.sn/" },
   { code: "eg", match: /^(?:egypt|arab republic of egypt|eg)$/i, publisher: "Ministry of Labour", kind: "service", abbr: "labour.gov.eg", url: "https://www.labour.gov.eg/en/%D9%81%D8%B1%D8%B5-%D8%A7%D9%84%D8%B9%D9%85%D9%84-%D9%88%D8%A7%D9%84%D8%AA%D8%AF%D8%B1%D9%8A%D8%A8/", urlAr: "https://www.labour.gov.eg/ar/%D9%81%D8%B1%D8%B5-%D8%A7%D9%84%D8%B9%D9%85%D9%84/" }
 ]);
 const SERVICE_TEXT_FIRST = {
@@ -268,6 +271,7 @@ const COUNTRY_NAMES = Object.freeze({
   ci: { en: "Côte d'Ivoire", es: "Costa de Marfil", fr: "Côte d'Ivoire", pt: "Costa do Marfim", ar: "ساحل العاج", sw: "Côte d'Ivoire", ha: "Côte d'Ivoire", yo: "Côte d'Ivoire", ig: "Côte d'Ivoire", am: "ኮት ዲቯር" },
   zm: { en: "Zambia", es: "Zambia", fr: "Zambie", pt: "Zâmbia", ar: "زامبيا", sw: "Zambia", ha: "Zambiya", yo: "Sámbíà", ig: "Zambia", am: "ዛምቢያ" },
   zw: { en: "Zimbabwe", es: "Zimbabue", fr: "Zimbabwe", pt: "Zimbábue", ar: "زيمبابوي", sw: "Zimbabwe", ha: "Zimbabwe", yo: "Sìmbábúè", ig: "Zimbabwe", am: "ዚምባብዌ" },
+  sn: { en: "Senegal", es: "Senegal", fr: "Sénégal", pt: "Senegal", ar: "السنغال", sw: "Senegali", ha: "Senegal", yo: "Sẹ́nẹ́gàl", ig: "Senegal", am: "ሴኔጋል" },
   eg: { en: "Egypt", es: "Egipto", fr: "Égypte", pt: "Egito", ar: "مصر", sw: "Misri", ha: "Masar", yo: "Íjíbítì", ig: "Egypt", am: "ግብፅ" },
   ao: { en: "Angola", es: "Angola", fr: "Angola", pt: "Angola", ar: "أنغولا", sw: "Angola", ha: "Angola", yo: "Angola", ig: "Angola", am: "አንጎላ" }
 });
