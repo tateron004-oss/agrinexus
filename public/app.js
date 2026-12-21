@@ -56621,11 +56621,13 @@ const KYRO_GUEST_LINK_KEY = "kyroGuestLink";
   try {
     const params = new URLSearchParams(window.location.search);
     const choose = params.get("choose");
+    const career = params.get("career"); // ("Skills for work" on koachlearn.com: the career path, see nexus/knowledge/career-path.js)
     const guest = params.get("guest");
-    if (choose === null && guest === null) return;
+    if (choose === null && career === null && guest === null) return;
     if (choose !== null) sessionStorage.setItem(KYRO_CHOOSE_LINK_KEY, "1");
+    if (career !== null) sessionStorage.setItem(KYRO_CHOOSE_LINK_KEY, "career");
     sessionStorage.setItem(KYRO_GUEST_LINK_KEY, "1");
-    const asked = choose !== null ? choose : guest;
+    const asked = choose !== null ? choose : career !== null ? career : guest;
     if (["en", "es", "fr", "ar", "sw", "ha", "am", "yo", "ig", "pt"].includes(asked)) localStorage.setItem("agrinexusLoginLanguage", asked);
     window.history.replaceState(null, "", window.location.pathname + window.location.hash);
   } catch { /* no link, or no storage: nothing to open */ }
@@ -56655,9 +56657,11 @@ function kyroRunPendingStudyLink() {
   try { if (typeof kyroConfirmPendingPayment === "function" && sessionStorage.getItem(KYRO_PAID_KEY)) { void kyroConfirmPendingPayment(); return true; } } catch { /* carry on */ }
   try {
     sessionStorage.removeItem(KYRO_GUEST_LINK_KEY);
-    if (sessionStorage.getItem(KYRO_CHOOSE_LINK_KEY)) {
+    const chooseLink = sessionStorage.getItem(KYRO_CHOOSE_LINK_KEY);
+    if (chooseLink) {
       sessionStorage.removeItem(KYRO_CHOOSE_LINK_KEY);
-      setTimeout(() => { try { void handleNexusUnifiedBrainRuntimeCommand("Help me choose a course", { source: "typed", kyroDirect: true }); } catch { /* the person can still ask */ } }, 1200);
+      const opening = chooseLink === "career" ? "I lost my job and need new skills" : "Help me choose a course";
+      setTimeout(() => { try { void handleNexusUnifiedBrainRuntimeCommand(opening, { source: "typed", kyroDirect: true }); } catch { /* the person can still ask */ } }, 1200);
       return true;
     }
   } catch { /* carry on */ }

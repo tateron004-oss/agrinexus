@@ -164,7 +164,8 @@ test("the page takes the questions and their answers, and a link from the course
   assert.match(app, /params\.get\("guest"\)/, "a plain \"Talk with Kyro\" link opens a guest without starting the questions");
   assert.match(app, /sessionStorage\.getItem\(KYRO_GUEST_LINK_KEY\)\) void startGuestUserSession/);
   assert.match(app, /startGuestUserSession\(\{ automatic: true \}\)/);
-  assert.match(app, /handleNexusUnifiedBrainRuntimeCommand\("Help me choose a course"/);
+  assert.match(app, /const opening = chooseLink === "career" \? "I lost my job and need new skills" : "Help me choose a course";/);
+  assert.match(app, /handleNexusUnifiedBrainRuntimeCommand\(opening, \{ source: "typed", kyroDirect: true \}\)/);
   // (a typed name is still asked for on the login screen itself)
   assert.match(app, /Please type your name so Nexus can greet you\./);
   assert.match(app, /const automatic = options && options\.automatic === true;/);
