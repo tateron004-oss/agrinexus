@@ -67,7 +67,10 @@ const { feedRequest, grantsAnswer, rulesAnswer } = require("../knowledge/live-fe
 const { courseRequest } = require("../../public/kyro-koachlearn-courses.js");
 const { findKoachLearnCourses, koachLearnAnswer, koachLearnPick } = require("../knowledge/koachlearn-courses.js");
 const shortScreens = require("../knowledge/short-screens.js");
-const { listReply } = require("../../public/kyro-koachlearn-courses.js");
+const { listReply, chooseRequest, fold: foldWords } = require("../../public/kyro-koachlearn-courses.js");
+const courseChoice = require("../knowledge/course-choice.js");
+// (said to the course questions to leave them: "stop", "cancel", "parar", "arrêter", "acha", "توقف" ...)
+const CHOOSE_STOP = /^(?:stop|cancel|never ?mind|quit|exit|forget it|no thanks|parar|cancelar|detener|arreter|annuler|laisse tomber|sair|ghairi|simama|acha|dakata|daina|tsaya|duro|da duro|ya ti|توقف|الغاء|ايقاف|ቁም|አቁም|ተወው)$/;
 const { studyRequest, recordRequest, purchaseRequest, lessonHelpRequest, signupRequest, insightsRequest, finalTestRequest, howToRequest } = require("../../public/kyro-koachlearn-study.js");
 const koachLearnHowTo = require("../knowledge/koachlearn-how-to.js");
 const koachLearnHelp = require("../knowledge/koachlearn-help-text.js");
@@ -188,7 +191,7 @@ class OpenEndedPlanner {
   shortReplyTurn({ command, context }) {
     const key = `${command?.tenantId}:${command?.actorId}`;
     const state = shortPages.get(key);
-    if (!state) return null;
+    if (!state || state.kind === "choose") return null;
     // (the spoken-only route never answers from a short screen, but something else said there ends it too)
     if (context?.deterministicOnly === true) { if (!listReply(stripWakeWord(command.text))) shortPages.delete(key); return null; }
     const reply = Date.now() - state.at < SHORT_PAGE_MS ? listReply(stripWakeWord(command.text)) : null;
@@ -209,6 +212,41 @@ class OpenEndedPlanner {
     }
     shortPages.delete(key);
     return null;
+  }
+  // ---- the course questions (knowledge/course-choice.js): "I don't know what course to take" -> three short questions, then where to start ----
+  chooseAsk(command, state, lead = "") {
+    const question = courseChoice.question(state.lang, state.step);
+    this.rememberShortPage(command, state);
+    const said = [lead, state.step === 1 && !lead ? courseChoice.intro(state.lang) : "", question.text].filter(Boolean).join(" ");
+    return this.studyPlan(command, said, { knowledge: "koachlearn-choose:question", responseLanguage: state.lang,
+      screen: Object.freeze({ title: question.title, items: question.items, note: question.note }) });
+  }
+  async chooseTurn({ command, context }) {
+    const key = `${command?.tenantId}:${command?.actorId}`;
+    const state = shortPages.get(key);
+    if (!state || state.kind !== "choose" || context?.deterministicOnly === true) return null;
+    if (Date.now() - state.at >= SHORT_PAGE_MS) { shortPages.delete(key); return null; }
+    const text = stripWakeWord(command.text);
+    const lang = state.lang; const step = state.step;
+    // (a long sentence, a search for courses, or asking again from the start is a new request, not an answer)
+    if (String(text).trim().split(/\s+/).length > 6 || courseRequest(text) || chooseRequest(text)) { shortPages.delete(key); return null; }
+    const answer = step === 1 ? courseChoice.readWork(text) : courseChoice.readNumber(step, text);
+    if (!answer) {
+      if (CHOOSE_STOP.test(foldWords(text).replace(/[.!?¿¡،؟።]+/g, "").trim())) {
+        shortPages.delete(key);
+        return this.studyPlan(command, courseChoice.textFor(lang, "stopped"), { knowledge: "koachlearn-choose:stopped", responseLanguage: lang });
+      }
+      // (something else said: once more with the choices, then it is taken for what it is)
+      if ((state.misses || 0) >= 1) { shortPages.delete(key); return null; }
+      return this.chooseAsk(command, { ...state, misses: 1 }, courseChoice.hint(lang, step));
+    }
+    const answers = { ...state.answers, [step === 1 ? "work" : step === 2 ? "reading" : "level"]: answer };
+    if (step < 3) return this.chooseAsk(command, { ...state, step: step + 1, answers, misses: 0 });
+    shortPages.delete(key);
+    const list = await this.koachLearn.courses(lang).catch(() => []);
+    const found = courseChoice.found(list, answers, lang);
+    if (!found) return this.studyPlan(command, courseChoice.textFor(lang, "unavailable"), { knowledge: "koachlearn-choose:unavailable", responseLanguage: lang });
+    return this.shortCourses(command, { kind: "courses", found, offset: 0, finished: await this.koachLearnFinishedIds(command) });
   }
   studyLanguage(command, request) {
     const langs = ["en", "es", "fr", "ar", "sw", "ha", "am", "yo", "ig", "pt"];
@@ -1199,6 +1237,8 @@ class OpenEndedPlanner {
     }
     const tutoring = await this.tutorTurn({ command, context }, { starting: false });
     if (tutoring) return tutoring;
+    const choosing = await this.chooseTurn({ command, context });
+    if (choosing) return choosing;
     const shortReply = this.shortReplyTurn({ command, context });
     if (shortReply) return shortReply;
     // "Show my blood pressure readings", "delete my last reading", "that was wrong, it was 133/78", "delete all my health records", "who can see my health information": readings saved through the planner live in the
@@ -1440,6 +1480,9 @@ class OpenEndedPlanner {
       const studying = await this.courseStudyTurn({ command, context, request: studyAsk });
       if (studying) return studying;
     }
+    // "Help me choose a course", "I don't know what course to take": three short questions, then where to start (course-choice.js). Before the search, which would look for a course about "choose".
+    const chooseAsk = this.koachLearn && context?.deterministicOnly !== true && !ownWorkspace ? chooseRequest(askText) : null;
+    if (chooseAsk) return this.chooseAsk(command, { kind: "choose", step: 1, answers: {}, misses: 0, lang: this.studyLanguage(command, { wordsLang: chooseAsk.wordsLang }) });
     const courseAsk = this.koachLearn && context?.deterministicOnly !== true && !ownWorkspace ? courseRequest(askText) : null;
     if (courseAsk) {
       const found = await findKoachLearnCourses(this.koachLearn, courseAsk, { defaultLang: command.locale });
