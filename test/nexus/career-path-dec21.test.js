@@ -145,3 +145,12 @@ test("the page takes the three requests itself when spoken, and a short answer t
   for (const name of ["careerRequest", "skillsProofRequest", "skillsWorkRequest"]) assert.match(body, new RegExp(`klc\\.${name}\\(text\\)`), name);
   assert.match(app, /plan\?\.knowledge === "koachlearn-choose:question"/, "the career questions are answered by a short reply, as the course questions are");
 });
+
+test("a link from koachlearn.com (?career=<language>) opens Kyro as a guest in that language and starts the career path", () => {
+  const app = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8");
+  assert.match(app, /const career = params\.get\("career"\);/);
+  assert.match(app, /if \(career !== null\) sessionStorage\.setItem\(KYRO_CHOOSE_LINK_KEY, "career"\);/);
+  assert.match(app, /const asked = choose !== null \? choose : career !== null \? career : guest;/, "the language in the link is the language Kyro opens in");
+  // (what the link says on the person's behalf is the request the planner turns into the career path, in the language the link chose)
+  assert.ok(matcher.careerRequest("I lost my job and need new skills"));
+});
