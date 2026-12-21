@@ -154,7 +154,7 @@
   // "how many courses do I have left?", "I paid" / "check my payment". -> null | { kind: "prices" | "buy" | "balance" | "check", plan }
   const BUY = /\b(?:buy|purchase|pay for|comprar|compra|compre|acheter|achete|achat|nunua|kununua|ninunue|saya|sayi|biya|ra|zuta|izuta|zụta)\b|اشتري|اشتر|شراء|ግዛ|መግዛት|ልግዛ|እገዛ/;
   const PRICE = /\b(?:how much|price|prices|cost|costs|cuanto|cuesta|precio|precios|combien|prix|tarif|quanto|preco|precos|bei gani|bei|nawa|kudin|farashi|elo ni|owo|ego ole|ego)\b|كم|سعر|اسعار|ዋጋ|ስንት/;
-  const PLAN_COURSE = /\b(?:courses?|curso|cursos|cours|kozi|kwas|kwasa\w*|eko|nkuzi|omumu ihe|ihe omumu|lessons?|classes?|koach ?learn)\b|ኮርስ|دوره|دورات|كورس/;
+  const PLAN_COURSE = /\b(?:courses?|curso|cursos|cours|kozi|kwas|kwasa\w*|eko|nkuzi|omumu ihe|ihe omumu|lessons?|classes?|koach ?learn)\b|ኮርስ|ኮርሶ[ችቹ]|دوره|دورات|كورس/;
   const VOICE_MIN = /\b(?:voice minutes?|more minutes|minutes? of voice|minutos de voz|minutes de voix|minutos de voz|dakika za sauti|mintunan murya|iseju ohun|nkeji olu)\b|دقائق صوت|የድምፅ ደቂቃ/;
   const YEAR = /\b(?:every course|all (?:the )?courses|all courses|a year|for a year|todos los cursos|tous les cours|todos os cursos|kozi zote|duk kwasa|gbogbo eko|ihe omumu niile|ọmụmụ ihe niile)\b|كل الدورات|ሁሉንም ኮርሶች/;
   const COUNT_WORDS = { one: 1, a: 1, an: 1, uno: 1, un: 1, una: 1, um: 1, uma: 1, moja: 1, daya: 1, okan: 1, otu: 1, three: 3, tres: 3, trois: 3, tatu: 3, uku: 3, meta: 3, ato: 3, ten: 10, diez: 10, dix: 10, dez: 10, kumi: 10, goma: 10, mewa: 10, iri: 10, "واحد": 1, "ثلاث": 3, "ثلاثه": 3, "عشر": 10, "عشره": 10, "አንድ": 1, "ሶስት": 3, "ሦስት": 3, "አስር": 10, "አሥር": 10 };
