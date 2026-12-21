@@ -218,7 +218,11 @@ const COUNTRY_SERVICES = Object.freeze([
   { code: "cd", match: /^(?:dr congo|drc|dem(?:ocratic)? rep(?:ublic)?\.? of (?:the )?congo|democratic republic of (?:the )?congo|congo[- ]kinshasa|rd congo|rdc|république démocratique du congo|cd)$/i, publisher: "ONEM", kind: "service", abbr: "ONEM", url: "https://onem.cd/demandeurs-demploi/offres-demploi" },
   { code: "cm", match: /^(?:cameroon|cameroun|republic of cameroon|cm)$/i, publisher: "FNE", kind: "service", abbr: "FNE", url: "https://fnecm.org/offres" },
   { code: "ci", match: /^(?:côte d['’]ivoire|cote d['’]ivoire|ivory coast|ci)$/i, publisher: "AEJ", kind: "youth", abbr: "AEJ", url: "https://agenceemploijeunes.ci/offres-emploi" },
-  { code: "ao", match: /^(?:angola|republic of angola|ao)$/i, publisher: "INEFOP", kind: "service", abbr: "INEFOP", url: "https://www.inefop.gov.ao/" }
+  { code: "ao", match: /^(?:angola|republic of angola|ao)$/i, publisher: "INEFOP", kind: "service", abbr: "INEFOP", url: "https://www.inefop.gov.ao/" },
+  // 21 Dec 2026, second batch. Zimbabwe: the Public Service Commission's vacancies (government jobs only). Zambia: the government's labour market information site, which links its job portal (that portal is on a
+  // non-government domain, was empty when checked and shows no government branding, so it is not linked directly).
+  { code: "zw", match: /^(?:zimbabwe|republic of zimbabwe|zw)$/i, publisher: "PSC Zimbabwe", kind: "govjobs", abbr: "PSC", url: "https://erecruitment.psc.gov.zw/" },
+  { code: "zm", match: /^(?:zambia|republic of zambia|zm)$/i, publisher: "Zambia LMIS", kind: "lmis", abbr: "LMIS", url: "https://lmis.grz.gov.zm/" }
 ]);
 const SERVICE_TEXT_FIRST = {
   ng: {
@@ -247,6 +251,7 @@ const SERVICE_TEXT = Object.freeze({ ...SERVICE_TEXT_FIRST, gh: Object.freeze(SE
 const KIND_TEXT = Object.freeze({
   govjobs: { en: "government jobs portal", es: "portal de empleos públicos", fr: "portail des emplois publics", pt: "portal de empregos públicos", ar: "بوابة الوظائف الحكومية", sw: "tovuti ya ajira za serikali", ha: "shafin ayyukan gwamnati", yo: "ojú òpó iṣẹ́ ìjọba", ig: "webụsaịtị ọrụ gọọmentị", am: "የመንግሥት ሥራዎች ድረ ገጽ" },
   service: { en: "government employment service", es: "servicio de empleo del gobierno", fr: "service public de l'emploi", pt: "serviço público de emprego", ar: "خدمة التوظيف الحكومية", sw: "huduma ya ajira ya serikali", ha: "hidimar aikin gwamnati", yo: "iṣẹ́ ìrànlọ́wọ́ iṣẹ́ ìjọba", ig: "ọrụ enyemaka ọrụ gọọmentị", am: "የመንግሥት የቅጥር አገልግሎት" },
+  lmis: { en: "labour market information site", es: "sitio de información del mercado laboral", fr: "site d'information sur le marché du travail", pt: "site de informação do mercado de trabalho", ar: "موقع معلومات سوق العمل", sw: "tovuti ya taarifa za soko la ajira", ha: "shafin bayanan kasuwar aiki", yo: "ojú òpó ìwífún ọjà iṣẹ́", ig: "webụsaịtị ozi ahịa ọrụ", am: "የሥራ ገበያ መረጃ ድረ ገጽ" },
   youth: { en: "youth employment agency", es: "agencia de empleo juvenil", fr: "agence emploi jeunes", pt: "agência de emprego jovem", ar: "وكالة تشغيل الشباب", sw: "wakala wa ajira kwa vijana", ha: "hukumar aikin matasa", yo: "àjọ iṣẹ́ àwọn ọ̀dọ́", ig: "ụlọ ọrụ ọrụ ndị ntorobịa", am: "የወጣቶች ቅጥር ኤጀንሲ" }
 });
 const COUNTRY_NAMES = Object.freeze({
@@ -257,6 +262,8 @@ const COUNTRY_NAMES = Object.freeze({
   cd: { en: "DR Congo", es: "R. D. del Congo", fr: "RD Congo", pt: "RD Congo", ar: "الكونغو الديمقراطية", sw: "DR Congo", ha: "DR Congo", yo: "DR Congo", ig: "DR Congo", am: "ዲሞክራቲክ ሪፐብሊክ ኮንጎ" },
   cm: { en: "Cameroon", es: "Camerún", fr: "Cameroun", pt: "Camarões", ar: "الكاميرون", sw: "Kamerun", ha: "Kamaru", yo: "Kamẹrúùnù", ig: "Kamarun", am: "ካሜሩን" },
   ci: { en: "Côte d'Ivoire", es: "Costa de Marfil", fr: "Côte d'Ivoire", pt: "Costa do Marfim", ar: "ساحل العاج", sw: "Côte d'Ivoire", ha: "Côte d'Ivoire", yo: "Côte d'Ivoire", ig: "Côte d'Ivoire", am: "ኮት ዲቯር" },
+  zm: { en: "Zambia", es: "Zambia", fr: "Zambie", pt: "Zâmbia", ar: "زامبيا", sw: "Zambia", ha: "Zambiya", yo: "Sámbíà", ig: "Zambia", am: "ዛምቢያ" },
+  zw: { en: "Zimbabwe", es: "Zimbabue", fr: "Zimbabwe", pt: "Zimbábue", ar: "زيمبابوي", sw: "Zimbabwe", ha: "Zimbabwe", yo: "Sìmbábúè", ig: "Zimbabwe", am: "ዚምባብዌ" },
   ao: { en: "Angola", es: "Angola", fr: "Angola", pt: "Angola", ar: "أنغولا", sw: "Angola", ha: "Angola", yo: "Angola", ig: "Angola", am: "አንጎላ" }
 });
 const serviceName = (service, lang) => {
