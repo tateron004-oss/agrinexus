@@ -56331,7 +56331,12 @@ const KYRO_GUIDED_REPLY = /^(?:please\s+)?(?:done|finished|finish|next|skip|skip
 // "2", "more", "zaidi" said to a short screen: taken the typed way, so the server answers from what was just shown and the voice model never does from memory.
 let kyroShortScreenAt = 0;
 function kyroShortReply(text) {
-  try { return Boolean(kyroShortScreenAt && Date.now() - kyroShortScreenAt < 600000 && window.KyroKoachLearnCourses?.listReply?.(text)); } catch { return false; }
+  try { return Boolean((kyroShortScreenAt && Date.now() - kyroShortScreenAt < 600000 && window.KyroKoachLearnCourses?.listReply?.(text)) || kyroChooseAnswer(text)); } catch { return false; }
+}
+// "I don't know what course to take", "help me choose a course": Kyro asks three short questions (nexus/knowledge/course-choice.js). While its question is on the screen, a short reply (a number, or "farming") is the answer.
+let kyroChooseAt = 0;
+function kyroChooseAnswer(text) {
+  return Boolean(kyroChooseAt && Date.now() - kyroChooseAt < 600000 && String(text || "").trim().split(/\s+/).length <= 6);
 }
 function kyroGuidedReply(text) {
   return Boolean(kyroGuidedOpenAt && Date.now() - kyroGuidedOpenAt < 600000 && KYRO_GUIDED_REPLY.test(String(text || "").trim()));
@@ -56565,7 +56570,8 @@ function kyroParentsAbuseQuestion(text) {
 // A request to find a Koach Learn course, in any of its 10 languages ("find me a course on farming", "Ina son kwas game da noma", "ስለ ግብርና ኮርስ እፈልጋለሁ"; public/kyro-koachlearn-courses.js, shared with the server): the page takes it
 // itself so the voice model never names a course from memory. The planner answers from the Koach Learn catalogue with each course's own page. The person's own learning (continue, progress, a quiz) is never taken by it.
 function kyroKoachLearnQuestion(text) {
-  try { return Boolean(window.KyroKoachLearnCourses && typeof window.KyroKoachLearnCourses.courseRequest === "function" && window.KyroKoachLearnCourses.courseRequest(text)); } catch { return false; }
+  // ("help me choose a course" is taken with the finder: see kyroChooseAnswer for the answers to its questions)
+  try { return Boolean(window.KyroKoachLearnCourses && typeof window.KyroKoachLearnCourses.courseRequest === "function" && (window.KyroKoachLearnCourses.courseRequest(text) || (typeof window.KyroKoachLearnCourses.chooseRequest === "function" && window.KyroKoachLearnCourses.chooseRequest(text)))); } catch { return false; }
 }
 // "Help me study number 2", "teach me the farm records course", "continue my course", "next lesson", "nifundishe kozi ya kilimo": Kyro tutors from the Koach Learn course itself (public/kyro-koachlearn-study.js,
 // nexus/knowledge/koachlearn-study.js). Taken the typed way, like a course search, so it is taught from the course and never from the voice model's memory.
@@ -56605,6 +56611,18 @@ const KYRO_STUDY_LINK_KEY = "kyroStudyLink";
     }
   } catch { /* no link, or no storage: nothing to open */ }
 })();
+// The "Not sure which course? Ask Kyro" buttons on koachlearn.com open Kyro with ?choose=1 (or ?choose=sw, the visitor's language). A person who is only browsing the courses is not sent to the login screen: Kyro opens as a guest
+// with no name to type, and asks its three questions straight away (kyroRunPendingStudyLink). Lessons and the final test still need an account.
+const KYRO_CHOOSE_LINK_KEY = "kyroChooseLink";
+(function kyroCaptureChooseLink() {
+  try {
+    const asked = new URLSearchParams(window.location.search).get("choose");
+    if (asked === null) return;
+    sessionStorage.setItem(KYRO_CHOOSE_LINK_KEY, "1");
+    if (["en", "es", "fr", "ar", "sw", "ha", "am", "yo", "ig", "pt"].includes(asked)) localStorage.setItem("agrinexusLoginLanguage", asked);
+    window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+  } catch { /* no link, or no storage: nothing to open */ }
+})();
 // Back from paying for courses: Stripe returns ?koachlearn_paid=stripe&ref=<checkout id>, Paystack ?koachlearn_paid=paystack&reference=<ref>. Kept until the person is signed in;
 // then the server asks the provider whether it is paid (nothing is granted on this page's word), and Kyro says what was bought.
 const KYRO_PAID_KEY = "kyroCoursePaid";
@@ -56628,6 +56646,13 @@ async function kyroConfirmPendingPayment() {
 }
 function kyroRunPendingStudyLink() {
   try { if (typeof kyroConfirmPendingPayment === "function" && sessionStorage.getItem(KYRO_PAID_KEY)) { void kyroConfirmPendingPayment(); return true; } } catch { /* carry on */ }
+  try {
+    if (sessionStorage.getItem(KYRO_CHOOSE_LINK_KEY)) {
+      sessionStorage.removeItem(KYRO_CHOOSE_LINK_KEY);
+      setTimeout(() => { try { void handleNexusUnifiedBrainRuntimeCommand("Help me choose a course", { source: "typed", kyroDirect: true }); } catch { /* the person can still ask */ } }, 1200);
+      return true;
+    }
+  } catch { /* carry on */ }
   let asked = "";
   try { asked = sessionStorage.getItem(KYRO_STUDY_LINK_KEY) || ""; if (asked) sessionStorage.removeItem(KYRO_STUDY_LINK_KEY); } catch { return false; }
   const [lang, slug] = asked.split(":");
@@ -64990,6 +65015,8 @@ async function processNexusAuthoritativeBehaviorResult(result, text, options = {
   kyroGuidedOpenAt = result.plan?.longForm && !result.plan?.knowledge && !result.plan?.guardrail ? Date.now() : 0;
   // (after a short screen, "2" and "more" are replies to it: see kyroShortReply)
   kyroShortScreenAt = result.plan?.screen ? Date.now() : 0;
+  // (and while one of the course questions is on the screen, what is said next is its answer)
+  kyroChooseAt = result.plan?.knowledge === "koachlearn-choose:question" ? Date.now() : 0;
   // (and the reminders list is read out as the list, not as the status line the server sends with it)
   if (result.render?.presentation?.kind === "reminder") message = kyroReminderListLine(result.render.data) || message;
   try {
@@ -67680,8 +67707,10 @@ function renderLoginProfiles() {
   captureOriginalText(target);
 }
 
-async function startGuestUserSession() {
-  const guestName = String($("#guestName")?.value || "").replace(/\s+/g, " ").trim();
+async function startGuestUserSession(options) {
+  // (from a "which course?" link there is no name to type: the name saved on this device, or "Friend")
+  const automatic = options && options.automatic === true;
+  const guestName = automatic ? String(localStorage.getItem("agrinexusGuestDisplayName") || "Friend").slice(0, 80) : String($("#guestName")?.value || "").replace(/\s+/g, " ").trim();
   const loginLanguage = localStorage.getItem("agrinexusLoginLanguage") || "en";
   if (!guestName) {
     $("#loginMessage").textContent = translateText("Please type your name so Nexus can greet you.");
@@ -71251,6 +71280,8 @@ async function boot() {
     $("#appView").classList.add("hidden");
     $("#loginView").classList.remove("hidden");
     $("#password")?.focus();
+    // (a visitor who came from "which course should I take?" is not stopped at the login screen)
+    try { if (sessionStorage.getItem(KYRO_CHOOSE_LINK_KEY)) void startGuestUserSession({ automatic: true }); } catch { /* the login screen is there */ }
   }
 }
 

@@ -254,9 +254,10 @@ function koachLearnAnswer(result, { offset = 0 } = {}) {
   const page = found.slice(offset, offset + SHOWN);
   const more = found.length > offset + page.length;
   const w = short.words(lang);
-  const head = short.heading(lang, { language: result.courseLang === lang ? "" : language, query: query && !(result.topicInEnglish && lang !== "en") ? query : "" });
-  const text = [head, ...page.map((course, index) => ended(`${index + 1}. ${course.n}`)), w.pick, more ? w.moreLine : ""].filter(Boolean).join(" ");
-  const screen = { title: head, items: page.map((course, index) => ({ name: `${index + 1}. ${course.n}`, command: `number ${index + 1}` })), note: w.pick };
+  // (a plan made by the course questions, nexus/knowledge/course-choice.js, brings its own heading and, for a person who would rather listen, a line saying Kyro can teach by voice)
+  const head = result.head || short.heading(lang, { language: result.courseLang === lang ? "" : language, query: query && !(result.topicInEnglish && lang !== "en") ? query : "" });
+  const text = [head, ...page.map((course, index) => ended(`${index + 1}. ${course.n}`)), w.pick, more ? w.moreLine : "", offset === 0 ? result.tail : ""].filter(Boolean).join(" ");
+  const screen = { title: head, items: page.map((course, index) => ({ name: `${index + 1}. ${course.n}`, command: `number ${index + 1}` })), note: [w.pick, offset === 0 ? result.tail : ""].filter(Boolean).join(" ") };
   return { text, screen, page, more, sources: [] };
 }
 

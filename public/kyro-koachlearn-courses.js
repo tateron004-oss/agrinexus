@@ -164,5 +164,60 @@
     return index < 0 ? null : Object.freeze({ pick: index + 1 });
   }
 
-  return Object.freeze({ courseRequest, wordsLanguage, listReply, fold, LANGS });
+  // "I don't know what course to take", "help me choose a course", "which course is right for me": a person who cannot name a topic. Kyro asks a few short questions (nexus/knowledge/course-choice.js)
+  // and says where to start. Narrow on purpose: the words must be the whole request, so "find me a course about farming" stays a search and "what should I study for my exam" is left alone.
+  // The languages with fixed word order are matched whole; the others by the short phrase that asks it, in a sentence of at most twelve words that names no topic.
+  const CHOOSE_EN = [
+    /^(?:can you |could you )?help me (?:to )?(?:choose|pick|select|decide)(?: on)?(?: (?:a|an|the|my|which|what|right|best|first|good))*(?: course| courses| class| classes)?(?: to (?:take|study|learn|start with|do))?(?: for me)?$/,
+    /^(?:can you |could you )?help me find (?:a |the |my )?(?:right|best|first|good) (?:course|class)(?: for me)?$/,
+    /^(?:which|what) (?:course|courses|class|classes) (?:should i|do i|can i|would you|is right for me|is best for me|are right for me|fits me|is good for me)(?: (?:take|study|learn|start with|do|choose|pick))?(?: first)?(?: for me)?$/,
+    /^i (?:do not|don t|dont|am not|m not|will not|cannot|can t|cant) (?:know|sure|decide|choose) (?:which|what) (?:course|courses|class|classes)(?: to| i should| should i)?(?: take| study| learn| start| choose| pick| start with)?(?: first)?$/,
+    /^i (?:do not|don t|dont) know what (?:to|i should|i can|i want to) (?:take|study|learn|start|choose|pick)(?: first)?$/,
+    /^i (?:do not|don t|dont) know where to (?:start|begin)$/,
+    /^(?:what|where) (?:should|can|do) i (?:learn|study|take|start|begin)(?: first)?(?: with)?$/,
+    /^(?:recommend|suggest)(?: me)? (?:a|the right|a good|the best|my first) (?:course|class)(?: for me)?$/,
+    /^(?:(?:take|start|do|give me|i want|i would like) (?:the |a |an )?)?course (?:assessment|finder|quiz|questionnaire)$/,
+    /^(?:find|choose|pick) my (?:course|first course|courses)$/
+  ];
+  const CHOOSE_LOOSE = Object.freeze({
+    es: [/\b(?:elegir|escoger|decidir) (?:un |el |mi )?(?:curso|cursos)\b/, /\b(?:que|cual) curso (?:debo|puedo|deberia|me conviene|elijo|tomo|estudio|hago)\b/, /\bno se (?:que|cual) curso\b/, /\b(?:que|por donde) (?:debo|deberia|puedo) (?:aprender|estudiar|empezar)\b/, /\bno se que (?:aprender|estudiar)\b/, /\b(?:recomiendame|sugiereme) un curso\b/],
+    fr: [/\bchoisir (?:un |le |mon )?cours\b/, /\bquel cours (?:dois|devrais|puis|me convient|choisir|suivre|prendre)\b/, /\bje ne sais pas (?:quel cours|quoi (?:apprendre|etudier|suivre|prendre)|par ou commencer)\b/, /\b(?:que|par ou) (?:dois je|devrais je|puis je) (?:apprendre|etudier|commencer)\b/, /\b(?:recommande|conseille) moi un cours\b/],
+    pt: [/\bescolher (?:um |o |meu )?curso\b/, /\bqual curso (?:devo|posso|combina|e o melhor|e para mim|escolher|fazer)\b/, /\bnao sei (?:qual curso|o que (?:aprender|estudar|fazer)|por onde comecar)\b/, /\b(?:o que|por onde) (?:devo|posso) (?:aprender|estudar|comecar)\b/, /\b(?:recomende|sugira) me um curso\b/],
+    sw: [/\bkuchagua kozi\b/, /\bkozi (?:gani|ipi) (?:ni|inanifaa|nisome|nichague|nianze|nifanye|bora|sahihi)\b/, /\b(?:nichague|nisome|nianze na|nifanye) kozi (?:gani|ipi)\b/, /\bsijui (?:kozi (?:gani|ipi)|nisome nini|nianze na nini|nichague nini)\b/, /\b(?:nisome|nijifunze) nini\b/, /\bnianze na nini\b/],
+    ha: [/\bzabi (?:wani |wane )?kwas\b/, /\bwane kwas (?:zan|ya kamata|ya dace|ne ya|ce ya|ya fi)\b/, /\bban san(?:i)? wane kwas\b/, /\b(?:me|menene) (?:zan|ya kamata in) (?:koya|karanta|fara)\b/, /\bban san (?:me|abin da) (?:zan|ya kamata in) (?:koya|karanta)\b/],
+    yo: [/\byan eko\b/, /\beko wo (?:ni )?(?:mo|ki n|lo|ni o|ni mo|ye)\b/, /\bmi o mo eko\b/, /\b(?:mi o|n ko|emi ko) mo (?:eko wo|ohun ti mo)\b/, /\bnkan wo (?:ni )?(?:mo|ki n)(?: ye ki n)? ko\b/],
+    ig: [/\bihoro omumu ihe\b/, /\bkedu omumu ihe (?:m|ka m|nke)\b/, /\bamaghi m (?:kedu )?omumu ihe\b/, /\b(?:kedu|gini) (?:ka m|ka mu) (?:ga |kwesiri )?(?:imu|mu)\b/],
+    ar: [/اختيار (?:دوره|كورس)/, /(?:اي|ايه) (?:دوره|كورس) (?:اختار|ادرس|اتعلم|اخذ|تناسبني|ناسبني|افضل)/, /لا اعرف (?:اي|ايه) (?:دوره|كورس)/, /ساعدني في (?:اختيار|اختار)/, /(?:ماذا|ما) (?:يجب ان|علي ان|ينبغي ان) (?:ادرس|اتعلم)/, /لا اعرف (?:ماذا|ما) (?:ادرس|اتعلم)/],
+    am: [/ኮርስ \S*መርጥ\S*/, /የትኛ\S* ኮርስ/, /ምን (?:\S*)(?:ልማር|ላጠና|ልውሰድ|እማር|አጠና|መማር|ማጥናት)/]
+  });
+  const TOPIC_MARKER = /(?:^| )(?:about|sobre|sur|kuhusu|game da|nipa|gbasara|عن|ስለ)(?: |$)/;
+  function chooseRequest(text) {
+    const said = String(text || "").trim();
+    if (!said || said.length > 120) return null;
+    const clean = fold(said).replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").replace(/^(?:(?:hey|hi|hello|ok|okay|kyro|nexus|please|por favor|s il vous plait|tafadhali|don allah|jowo|biko) )+/, "").replace(/ (?:please|por favor|s il vous plait|tafadhali)$/, "").trim();
+    if (!clean || TOPIC_MARKER.test(clean)) return null;
+    if (CHOOSE_EN.some(pattern => pattern.test(clean))) return Object.freeze({ wordsLang: wordsLanguage(said) || "en" });
+    if (clean.split(" ").length > 12) return null;
+    for (const lang of Object.keys(CHOOSE_LOOSE)) if (CHOOSE_LOOSE[lang].some(pattern => pattern.test(clean))) return Object.freeze({ wordsLang: lang });
+    return null;
+  }
+
+  // The answer to one of the questions: "3", "number 3", "three", "tres", "tatu", "ثلاثة", "ሶስት" -> 3 (1 to 6); null for anything else. It must be the whole reply.
+  const CHOOSE_NUMBERS = [
+    ["1", "one", "first", "uno", "primero", "un", "premier", "um", "primeiro", "moja", "kwanza", "daya", "okan", "ookan", "otu", "واحد", "الأول", "አንድ", "አንደኛ"],
+    ["2", "two", "second", "dos", "segundo", "deux", "deuxieme", "dois", "mbili", "pili", "biyu", "eji", "meji", "abuo", "اثنين", "اثنان", "الثاني", "ሁለት", "ሁለተኛ"],
+    ["3", "three", "third", "tres", "tercero", "trois", "troisieme", "terceiro", "tatu", "uku", "eta", "meta", "ato", "ثلاثة", "الثالث", "ሶስት", "ሦስት", "ሶስተኛ"],
+    ["4", "four", "fourth", "cuatro", "cuarto", "quatre", "quatrieme", "quatro", "quarto", "nne", "hudu", "eerin", "merin", "ano", "أربعة", "الرابع", "አራት"],
+    ["5", "five", "fifth", "cinco", "quinto", "cinq", "cinquieme", "quinto", "tano", "biyar", "marun", "ise", "خمسة", "الخامس", "አምስት"],
+    ["6", "six", "sixth", "seis", "sexto", "sixieme", "sita", "shida", "mefa", "isii", "ستة", "السادس", "ስድስት"]
+  ].map(list => new Set(list.map(fold)));
+  function chooseAnswer(text) {
+    const said = fold(text).replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 0x660)).replace(/[.!?,؟።፣"“”]+/g, " ").replace(/\s+/g, " ").trim().replace(/^(?:kyro|nexus) /, "").replace(/ (?:please|now|thanks)$/, "");
+    if (!said || said.length > 30) return null;
+    const word = said.replace(/^(?:(?:number|numero|namba|lamba|nomba|option|the|el|la|le|o|رقم|ቁጥር) +|# *)*/, "").replace(/ (?:one|please)$/, "");
+    const index = CHOOSE_NUMBERS.findIndex(set => set.has(word));
+    return index < 0 ? null : index + 1;
+  }
+
+  return Object.freeze({ courseRequest, wordsLanguage, listReply, chooseRequest, chooseAnswer, fold, LANGS });
 });
