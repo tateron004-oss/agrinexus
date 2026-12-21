@@ -121,7 +121,7 @@ test("where to look for work: real search links for the skills, the American Job
   assert.match(abroad.sources[0].url, /^https:\/\/www\.google\.com\/search\?q=entry%20level%20jobs%20near%20me/);
   assert.equal(abroad.sources[1].url, "https://nelex.gov.ng/jobs");
   assert.match(abroad.response, /local employment office/);
-  const noService = await setup("w2b")("Find work with my skills", { country: "Ghana" });
+  const noService = await setup("w2b")("Find work with my skills", { country: "Egypt" });
   assert.equal(noService.sources.length, 1, "a country with no checked service gets the search only");
   // a linked learner's most recent finished courses are the skills
   const linked = await setup("w3", "en", { linked: true })("Find work with my skills", { country: "Nigeria" });
@@ -158,7 +158,7 @@ test("a link from koachlearn.com (?career=<language>) opens Kyro as a guest in t
   assert.ok(matcher.careerRequest("I lost my job and need new skills"));
 });
 
-test("country job links: Nigeria and Kenya get their government's own site, in every language, and only those two countries", () => {
+test("country job links: Nigeria, Kenya, Ghana and South Africa get their government's own site, in every language, and only those two countries", () => {
   const ng = career.jobLinks({ skills: ["bookkeeping"], country: "Nigeria", lang: "en" });
   assert.equal(ng.length, 2);
   assert.equal(ng[1].url, "https://nelex.gov.ng/jobs");
@@ -166,13 +166,16 @@ test("country job links: Nigeria and Kenya get their government's own site, in e
   assert.equal(ke[ke.length - 1].url, "https://neaims.go.ke/");
   assert.match(ke[ke.length - 1].name, /Mamlaka ya Taifa ya Ajira ya Kenya/);
   for (const lang of ["en", "es", "fr", "ar", "sw", "ha", "am", "yo", "ig", "pt"]) {
-    for (const country of ["Nigeria", "Kenya"]) {
+    for (const country of ["Nigeria", "Kenya", "Ghana", "South Africa"]) {
       const last = career.jobLinks({ country, lang }).pop();
       assert.ok(last.name && last.name.length > 10, `${country} ${lang} has a name`);
       assert.match(last.url, /^https:\/\//);
     }
   }
-  assert.equal(career.jobLinks({ country: "Ghana" }).length, 1);
+  assert.equal(career.jobLinks({ country: "Egypt" }).length, 1);
+  assert.equal(career.jobLinks({ country: "Ghana" }).pop().url, "https://www.glmis.gov.gh/Jobs/Joblistings");
+  assert.equal(career.jobLinks({ country: "South Africa", lang: "fr" }).pop().url, "https://essa.labour.gov.za/EssaOnline/WebBeans/");
+  assert.equal(career.jobLinks({ country: "rsa" }).length, 2);
   assert.equal(career.jobLinks({ country: "" }).length, 1);
   assert.equal(career.jobLinks({ country: "United States" }).length, 2, "the US keeps only its own finder");
   // the dead-certificate site is never offered
