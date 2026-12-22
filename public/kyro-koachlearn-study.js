@@ -47,7 +47,8 @@
   const ORDINAL_WORDS = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, primero: 1, segundo: 2, tercero: 3, premier: 1, deuxieme: 2, troisieme: 3, primeiro: 1, terceiro: 3, kwanza: 1, pili: 2, tatu: 3 };
   const ORDINAL_WORD = /\b(first|second|third|fourth|fifth|primero|segundo|tercero|premier|deuxieme|troisieme|primeiro|terceiro)\b(?: (?:one|course|curso|cours))?|\b(?:ya|la) (kwanza|pili|tatu)\b/;
   // ("Study course agri-agribusiness-farm-management ig": what the "Study with Kyro" link sends, with the language of the course page it came from)
-  const SLUG = /\bcourse ([a-z0-9]+(?:-[a-z0-9]+){2,})(?: (en|es|fr|ar|sw|ha|am|yo|ig|pt))?\b/;
+  // (a two-word course, such as internet-basics, counts when the language follows it, as the link always sends; three words or more count either way)
+  const SLUG = /\bcourse ([a-z0-9]+(?:(?:-[a-z0-9]+){2,}|-[a-z0-9]+(?= (?:en|es|fr|ar|sw|ha|am|yo|ig|pt)\b)))(?: (en|es|fr|ar|sw|ha|am|yo|ig|pt))?\b/;
   // Words that are part of the asking, not of what the course is about.
   const OWN_WORDS = new Set(("help me us to study studying learn with through go understand do finish teach tutor coach let lets let's start take walk the my this our a an please kyro hey "
     + "course courses lesson lessons koach learn koachlearn number one first second third fourth fifth again now today "

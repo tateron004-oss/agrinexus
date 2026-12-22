@@ -17036,6 +17036,10 @@ body.user-mode.kyro-task-stage.user-map-full-open #map .user-real-map {
   border-radius: 0 !important;
 }
 
+/* Kyro beside a Koach Learn lesson (app.js kyroReportToKoachLearn): a student signs in or starts by name; the introduction and the demo sign-in buttons are left out */
+html.in-koachlearn #loginView .login-hero,
+html.in-koachlearn #loginProfiles { display: none !important; }
+
 /* ===== A clean resting screen =====
    Status lines, hints and routing details are for people building and supporting Kyro, not for the person using it. They stay in the page (screen readers still read them) but are
    not drawn. The microphone's own button is the one plain line about listening; its live status text is announced, not drawn twice. */

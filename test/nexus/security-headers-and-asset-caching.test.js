@@ -61,8 +61,8 @@ const get = (server, route, headers = {}) => fetch(`${baseOf(server)}${route}`, 
 function assertSecurityHeaders(res, label, { hsts = false } = {}) {
   assert.equal(res.headers.get("x-content-type-options"), "nosniff", `${label}: nosniff`);
   assert.equal(res.headers.get("referrer-policy"), "strict-origin-when-cross-origin", `${label}: referrer-policy`);
-  assert.equal(res.headers.get("x-frame-options"), "SAMEORIGIN", `${label}: x-frame-options`);
-  assert.equal(res.headers.get("content-security-policy"), "frame-ancestors 'self'", `${label}: frame-ancestors only`);
+  assert.equal(res.headers.get("x-frame-options"), null, `${label}: no x-frame-options (it cannot name Koach Learn)`);
+  assert.equal(res.headers.get("content-security-policy"), "frame-ancestors 'self' https://koachlearn.com https://www.koachlearn.com", `${label}: frame-ancestors only`);
   if (hsts) assert.equal(res.headers.get("strict-transport-security"), "max-age=31536000", `${label}: hsts`);
   else assert.equal(res.headers.get("strict-transport-security"), null, `${label}: no hsts`);
 }
@@ -88,7 +88,7 @@ test("a request the server cannot read at all still carries the security headers
   res.resume();
   assert.ok(res.statusCode >= 200);
   assert.equal(res.headers["x-content-type-options"], "nosniff");
-  assert.equal(res.headers["x-frame-options"], "SAMEORIGIN");
+  assert.equal(res.headers["content-security-policy"], "frame-ancestors 'self' https://koachlearn.com https://www.koachlearn.com");
 });
 
 test("HSTS is sent only when HTTPS is signalled by a trusted proxy", async () => {
@@ -116,7 +116,7 @@ test("requestIsHttps and applySecurityHeaders unit behaviour", () => {
   assert.equal(requestIsHttps({ socket: {}, headers: {} }, env), false);
   const set = {};
   applySecurityHeaders({ socket: {}, headers: {} }, { setHeader: (name, value) => { set[name] = value; } }, {});
-  assert.deepEqual(Object.keys(set).sort(), ["Content-Security-Policy", "Referrer-Policy", "X-Content-Type-Options", "X-Frame-Options"]);
+  assert.deepEqual(Object.keys(set).sort(), ["Content-Security-Policy", "Referrer-Policy", "X-Content-Type-Options"]);
   assert.ok(!/includeSubDomains|preload/i.test(JSON.stringify(set)));
 });
 

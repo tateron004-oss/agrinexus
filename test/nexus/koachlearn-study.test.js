@@ -224,13 +224,13 @@ test("the spoken-only caller leaves it alone, and the general tutor and the cour
 test("the page takes a spoken study request itself, before the course finder, and the catalogue's 'Study with Kyro' link opens the course after sign-in", () => {
   const app = read("public/app.js");
   const html = read("public/index.html");
-  assert.ok(html.indexOf("/kyro-koachlearn-study.js?v=kyro-koachlearn-study-9") > html.indexOf("/kyro-koachlearn-courses.js"), "loaded after the course matcher it uses");
-  assert.ok(read("public/sw.js").includes("`/kyro-koachlearn-study.js?v=kyro-koachlearn-study-9`"));
+  assert.ok(html.indexOf("/kyro-koachlearn-study.js?v=kyro-koachlearn-study-10") > html.indexOf("/kyro-koachlearn-courses.js"), "loaded after the course matcher it uses");
+  assert.ok(read("public/sw.js").includes("`/kyro-koachlearn-study.js?v=kyro-koachlearn-study-10`"));
   assert.ok(app.includes('if (trimmed && ((typeof kyroKoachLearnStudyQuestion === "function" && kyroKoachLearnStudyQuestion(trimmed)) || (typeof kyroKoachLearnQuestion === "function" && kyroKoachLearnQuestion(trimmed)) ||'));
   // "continue my course" with nothing named: only once this person studied a Koach Learn course with Kyro on this device, or while a course lesson is open
   assert.ok(app.includes("return studied || (typeof kyroTutorOpen === \"function\" && kyroTutorOpen() && kyroTutorCourse === true);"));
   assert.ok(app.includes('if (tutor.kind === "course") localStorage.setItem("kyroKoachLearnStudied", "1");'));
-  assert.match(app, /const asked = new URLSearchParams\(window\.location\.search\)\.get\("study"\);\n    if \(asked && \/\^\[a-z\]\{2\}:\[a-z0-9\]\+\(\?:-\[a-z0-9\]\+\)\{2,\}\$\/\.test\(asked\)\)/);
+  assert.match(app, /const asked = new URLSearchParams\(window\.location\.search\)\.get\("study"\);\n    if \(asked && \/\^\[a-z\]\{2\}:\[a-z0-9\]\+\(\?:-\[a-z0-9\]\+\)\+\$\/\.test\(asked\)\)/);
   assert.ok(app.includes("void handleNexusUnifiedBrainRuntimeCommand(`Study course ${slug} ${lang}`, { source: \"typed\", kyroDirect: true });"));
   assert.ok(app.includes('  recordNexusAutonomousLearning({ type: "login-greeting", command: "Nexus ready after login" });\n  try { if (typeof kyroRunPendingStudyLink === "function") kyroRunPendingStudyLink(); }'));
   // the catalogue page: a "Study with Kyro" button on every course that has a study pack, in all 10 languages
@@ -292,4 +292,10 @@ test("an open lesson's card stays for the lesson's own next sentence until the n
   assert.ok(body.includes("kyroLessonOwnsTurn = typeof kyroTutorOpen === \"function\" && kyroTutorOpen() && typeof kyroTutorOwns === \"function\" && kyroTutorOwns(text)"), "an open lesson's own sentence");
   assert.ok(body.includes("if (!kyroLessonOwnsTurn) kyroDismissStaleWorkspace(text);"), "anything else still clears the old card");
   assert.match(read("public/kyro-result-screen.js"), /function show\(doc, model, handlers, lang\) \{\n    if \(!doc \|\| !doc\.body \|\| !model\) return null;\n    remove\(doc\);/, "the next step's card replaces the one kept");
+});
+
+test("a course with a two-word name opens from the Koach Learn link", () => {
+  assert.equal(study.studyRequest("Study course internet-basics en").slug, "internet-basics");
+  assert.equal(study.studyRequest("Study course agri-soil-health sw").slug, "agri-soil-health");
+  assert.equal(study.studyRequest("Study course farm-records").slug, null, "a hyphenated word someone says is not taken as a course name");
 });
