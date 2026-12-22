@@ -18,6 +18,7 @@ const { buildNexusPolicyDecision, validateNexusPolicyDecision } = require("./pub
 const { createNexusPlan, validateNexusPlan } = require("./public/nexus-planner.js");
 const pgUsers = require("./server/pg-users.js");
 const { applySecurityHeaders } = require("./server/security-headers.js");
+const koachLearnSite = require("./server/koachlearn-site.js");
 const { createStaticDelivery, APP_RELEASE_STAMPS } = require("./server/static-delivery.js");
 const pgHealthIntakes = require("./server/pg-health-intakes.js");
 const pgAuditEvents = require("./server/pg-audit-events.js");
@@ -6213,8 +6214,9 @@ function isInvestorUser(user) {
 // still contained a real, unredacted patient name and HIV status. Every
 // site that decides whether to redact PHI must use this shared check, not
 // isInvestorUser alone.
+// An account anyone can open for themselves on Koach Learn is a stranger's account: it is shown health records no more fully than a visitor is (older records carry no owner's name).
 function isRestrictedHealthViewer(user) {
-  return isInvestorUser(user) || user?.guest === true;
+  return isInvestorUser(user) || user?.guest === true || user?.signedUpAt === "koachlearn";
 }
 
 function projectHealthRecordForUser(record, user, key = "") {
@@ -43607,11 +43609,11 @@ function buildNexusPasswordResetEmailBody({ resetToken, expiresAt }) {
   ].join("\n");
 }
 
-async function sendNexusPasswordResetEmail(db, { to, resetToken, expiresAt, ownerId = null }, env = process.env) {
+async function sendNexusPasswordResetEmail(db, { to, resetToken, expiresAt, ownerId = null, message = null }, env = process.env) {
   env = { ...env }; // a copy, so the business-sender swap does not apply: a password reset code is system mail, sent as the platform
   const status = nexusEmailProviderStatus(env);
-  const subject = "Your Nexus password reset code";
-  const text = buildNexusPasswordResetEmailBody({ resetToken, expiresAt });
+  const subject = message ? message.subject : "Your Nexus password reset code";
+  const text = message ? message.text : buildNexusPasswordResetEmailBody({ resetToken, expiresAt });
   if (!status.configured) {
     // Found live (IDOR follow-up sweep): ownerId is the TARGET account being
     // reset, not the (usually anonymous, pre-auth) requester -- so any other
@@ -53707,7 +53709,40 @@ async function api(req, res, url) {
     }, { "set-cookie": cookies });
   }
 
-  if (url.pathname === "/api/login" && req.method === "POST") {
+  // Koach Learn's own "create account" (server/koachlearn-site.js): a learner account in the default space, with the learner limits.
+  if (url.pathname === "/api/koachlearn/signup" && req.method === "POST") {
+    if (businessSpaces.currentSpace() !== businessSpaces.DEFAULT_SPACE) return send(res, 409, { error: "That email already has an account.", code: "exists" });
+    if (!authRateLimit(req, "koachlearn-signup", 30, 3_600_000) || !rateBucketCheck("auth:koachlearn-signup:all", 300, 3_600_000)) return send(res, 429, { error: "Too many tries. Wait a little and try again.", code: "busy" });
+    const body = await readBody(req);
+    const name = businessSpaces.cleanName(body.name);
+    const email = teamManagement.emailKey(body.email);
+    const password = String(body.password || "");
+    if (!name) return send(res, 400, { error: "Enter your name.", code: "name" });
+    if (email.length > 254 || !teamManagement.validEmail(email)) return send(res, 400, { error: "Enter your email.", code: "email" });
+    if (password.length < koachLearnSite.MIN_PASSWORD || password.length > 200 || !password.trim()) return send(res, 400, { error: "Use 8 or more letters or numbers.", code: "password" });
+    const existing = db.users.find(item => teamManagement.emailKey(item.email) === email);
+    if (existing || demoAccountLocked(email) || await refuseIfRealPostgresAccountExists(email, existing) || await refuseIfEmailTakenElsewhere(email, existing)) return send(res, 409, { error: "That email already has an account.", code: "exists" });
+    const now = new Date().toISOString();
+    const account = {
+      id: crypto.randomUUID(), email, name, password: pgUsers.hashPassword(password), role: "Standard User",
+      country: String(body.country || "").replace(/[^\p{L}\p{M} '.-]/gu, "").trim().slice(0, 60),
+      language: /^(en|es|fr|ar|sw|ha|am|yo|ig|pt)$/.test(String(body.language || "")) ? body.language : "en",
+      restrictions: [...koachLearnSite.LEARNER_RESTRICTIONS], signedUpAt: "koachlearn", createdAt: now, lastUpdatedAt: now
+    };
+    if (usingPostgresAuth()) await pgCreateUserHere({ email, displayName: name, password });
+    db.users.push(account);
+    await writeDb(db);
+    const sid = crypto.randomBytes(24).toString("hex");
+    await issueSession(sid, account.id, businessSpaces.currentSpace());
+    const durableToken = issueDurableAuthToken(account.id, Date.now(), process.env, businessSpaces.currentSpace());
+    return send(res, 201, { ok: true, name }, { "set-cookie": [
+      setCookieHeader("agrinexus_sid", sid, { maxAge: 43_200, secure: secureCookieAttribute(req) }),
+      ...(durableToken ? [setCookieHeader("agrinexus_auth", durableToken, { maxAge: 43_200, secure: secureCookieAttribute(req) })] : [])
+    ] });
+  }
+
+  const koachLearnSignIn = url.pathname === "/api/koachlearn/signin";
+  if ((url.pathname === "/api/login" || koachLearnSignIn) && req.method === "POST") {
     if (!loginBudgetOpen(req, "")) return send(res, 429, { error: "Too many login attempts. Try again in a few minutes." });
     const body = await readBody(req);
     const email = String(body.email || "").trim().toLowerCase();
@@ -53803,10 +53838,10 @@ async function api(req, res, url) {
         secure: secureCookieAttribute(req)
       })] : [])
     ];
-    return send(res, 200, publicState(db, found), { "set-cookie": cookies });
+    return send(res, 200, koachLearnSignIn ? { ok: true, name: found.name } : publicState(db, found), { "set-cookie": cookies });
   }
 
-  if (url.pathname === "/api/logout" && req.method === "POST") {
+  if ((url.pathname === "/api/logout" || url.pathname === "/api/koachlearn/signout") && req.method === "POST") {
     const sid = parseCookies(req).agrinexus_sid;
     if (sid) {
       sessions.delete(sid);
@@ -53828,7 +53863,8 @@ async function api(req, res, url) {
     });
   }
 
-  if (url.pathname === "/api/auth/password-reset" && req.method === "POST") {
+  const koachLearnForgot = url.pathname === "/api/koachlearn/forgot";
+  if ((url.pathname === "/api/auth/password-reset" || koachLearnForgot) && req.method === "POST") {
     // Two limits. Per address: a generous ceiling (a clinic or an office shares one), and it is only for requests; a reset code being checked has its own budget below. Per email: at most 5 reset emails an
     // hour to any one address, however many addresses the requests come from, so nobody can fill another person's inbox. It is keyed on the typed email whether or not an account exists, and a request over
     // it gets the very same answer as any other without sending anything, so it cannot be used to find out which emails are registered. The code already sent keeps working.
@@ -53862,7 +53898,7 @@ async function api(req, res, url) {
     // targetUserId (the account BEING reset, not the anonymous requester) is
     // threaded through as the local-fallback queue item's owner -- see the
     // IDOR fix at queueNexusEmailFallback/GET /api/nexus/offline-queue.
-    if (accountExists) await sendNexusPasswordResetEmail(db, { to: email, resetToken: rawToken, expiresAt, ownerId: targetUserId });
+    if (accountExists) await sendNexusPasswordResetEmail(db, { to: email, resetToken: rawToken, expiresAt, ownerId: targetUserId, message: koachLearnForgot ? koachLearnSite.resetEmail({ email, token: rawToken, lang: String(body.language || "en") }) : null });
     const providerConfigured = nexusEmailProviderStatus().configured;
     addActivity(db.profile, `Password reset requested for ${email}.`);
     await writeDb(db);
@@ -53871,7 +53907,7 @@ async function api(req, res, url) {
     return send(res, 200, { ok: true, status: providerConfigured ? "sent" : "queued-needs-provider" });
   }
 
-  if (url.pathname === "/api/auth/password-reset/confirm" && req.method === "POST") {
+  if ((url.pathname === "/api/auth/password-reset/confirm" || url.pathname === "/api/koachlearn/reset") && req.method === "POST") {
     // Only a wrong or expired code uses up this budget (5 per address per 5 minutes), the way sign-in counts only refused attempts: a person who gets it right is never held back by neighbours on the same address.
     const resetFailureKey = `auth:password-reset-confirm:${rateLimitClientKey(req)}`;
     if (!failureBudgetOpen(resetFailureKey, 5)) return send(res, 429, { error: "Too many reset attempts. Try again in a few minutes." });
@@ -53880,6 +53916,7 @@ async function api(req, res, url) {
     const token = String(body.token || "").trim();
     const newPassword = String(body.newPassword || "");
     if (!email || !token || !newPassword.trim()) return send(res, 400, { error: "Email, token, and newPassword are required" });
+    if (url.pathname === "/api/koachlearn/reset" && newPassword.length < koachLearnSite.MIN_PASSWORD) return send(res, 400, { error: "Use 8 or more letters or numbers.", code: "password" });
     // Found live (push/auth/call-screening follow-up audit): neither path
     // below touched the victim's live session or durable "remember me"
     // cookie -- unlike /api/logout, which stamps authTokensRevokedAt and
@@ -61427,7 +61464,7 @@ async function resolveRequestSpace(req, url) {
 }
 async function resolveRequestSpaceUnchecked(req, url) {
   // A sign-in or password reset names the business by its email, and that wins over any cookie left over from another business.
-  const byEmail = req.method === "POST" && ["/api/login", "/api/auth/password-reset", "/api/auth/password-reset/confirm"].includes(url.pathname);
+  const byEmail = req.method === "POST" && ["/api/login", "/api/auth/password-reset", "/api/auth/password-reset/confirm", "/api/koachlearn/signin", "/api/koachlearn/signup", "/api/koachlearn/forgot", "/api/koachlearn/reset"].includes(url.pathname);
   const byNumber = req.method === "POST" && url.pathname.startsWith("/api/voice/phone/");
   // A payment callback (no sign-in) names its business inside the payment reference; the reference is only a pointer, the callback still has to pass its own signature or provider check.
   if (url.pathname.startsWith("/api/trade/payment-callback/")) {
@@ -61479,6 +61516,7 @@ const server = http.createServer(async (req, res) => {
   applySecurityHeaders(req, res);
   const url = parseRequestUrl(req);
   if (!url) return send(res, 400, { error: "Bad request" });
+  if (koachLearnSite.handleSiteOrigin(req, res, url.pathname)) return;
   if (/^\/api\//.test(url.pathname)) {
     const routeStarted = performance.now();
     res.on("finish", () => { try { kyroCallTimings.recordRoute(req.method, url.pathname, performance.now() - routeStarted, res.statusCode); } catch { /* timing never breaks a request */ } });
@@ -61494,7 +61532,7 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname.startsWith("/exports/")) return await serveExport(req, res, url);
       return serveStatic(req, res, url);
     }, route.info);
-    return await (req.method === "POST" && ADMIN_CHANGE_PATH.test(url.pathname) ? withSpaceChangeLock(route.space, handle) : handle());
+    return await (req.method === "POST" && (ADMIN_CHANGE_PATH.test(url.pathname) || url.pathname === "/api/koachlearn/signup") ? withSpaceChangeLock(route.space, handle) : handle());
   } catch (error) {
     // Log the real error server-side but never return its raw message to the
     // client -- an unhandled exception here can originate from a DB driver,
