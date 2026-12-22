@@ -599,6 +599,21 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
       return true;
     }
     const user = await resolveUser(req);
+    // Koach Learn's own screens (nexus/knowledge/koachlearn-site.js): prices and "am I signed in?" answer a visitor too.
+    if (url.pathname.startsWith("/api/nexus/runtime/koachlearn/site/")) {
+      try {
+        const active = await runtime(); await active.ready;
+        const context = user ? requestContext(req, user, isRestrictedFrom) : null;
+        const answer = await require("../knowledge/koachlearn-site.js").handleSite({ method: req.method, pathname: url.pathname, query: Object.fromEntries(url.searchParams.entries()),
+          body: req.method === "POST" ? await readJson(req) : {}, context, country: String(user?.country || url.searchParams.get("country") || ""), email: String(user?.email || ""),
+          billing: active.courseBilling, records: active.records });
+        send(res, answer.status, answer.json, { "cache-control": "no-store" });
+      } catch (error) {
+        logger.error?.("authoritative.koachlearn_site.failed", { code: error.code || error.name });
+        send(res, 503, { error: "Koach Learn accounts are unavailable right now. Try again." }, { "cache-control": "no-store" });
+      }
+      return true;
+    }
     if (!user) { send(res, 401, { error: "Authentication is required for authoritative Nexus tasks." }); return true; }
     try {
       const active = await runtime(); await active.ready; const api = createTaskApi(active.engine); const controls = createControlApi(active); const syncApi=createSyncApi(active); const context = requestContext(req, user, isRestrictedFrom);
