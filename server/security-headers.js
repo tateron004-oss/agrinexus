@@ -6,12 +6,12 @@
 //
 //   X-Content-Type-Options: nosniff                       browsers must trust the declared content-type
 //   Referrer-Policy: strict-origin-when-cross-origin      other sites only ever learn the origin, never a path or query
-//   X-Frame-Options: SAMEORIGIN                           other sites cannot put the app in a frame (clickjacking)
-//   Content-Security-Policy: frame-ancestors 'self'       same rule for current browsers; ONLY this one directive, see docs/SECURITY_HEADERS.md
+//   Content-Security-Policy: frame-ancestors ...          only this app and Koach Learn's pages may frame it; ONLY this one directive, see docs/SECURITY_HEADERS.md
 //   Strict-Transport-Security: max-age=31536000           only when the request really arrived over HTTPS (never includeSubDomains / preload)
 //
 // Permissions-Policy is deliberately not set here (see docs/SECURITY_HEADERS.md).
 
+const FRAME_ANCESTORS = "'self' https://koachlearn.com https://www.koachlearn.com";
 const HSTS_VALUE = "max-age=31536000";
 
 function trustProxy(env = process.env) {
@@ -34,8 +34,8 @@ function requestIsHttps(req, env = process.env) {
 function applySecurityHeaders(req, res, env = process.env) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-  res.setHeader("X-Frame-Options", "SAMEORIGIN");
-  res.setHeader("Content-Security-Policy", "frame-ancestors 'self'");
+  // Kyro teaches inside Koach Learn's own pages (owner, 22 Dec 2026), so those two addresses may show it in a frame and no one else may. X-Frame-Options cannot name a second site, so the rule is frame-ancestors alone.
+  res.setHeader("Content-Security-Policy", `frame-ancestors ${FRAME_ANCESTORS}`);
   if (requestIsHttps(req, env)) res.setHeader("Strict-Transport-Security", HSTS_VALUE);
 }
 

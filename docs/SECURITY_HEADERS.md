@@ -9,8 +9,7 @@ Tests: `test/nexus/security-headers-and-asset-caching.test.js`, `test/nexus/serv
 | --- | --- | --- |
 | `X-Content-Type-Options` | `nosniff` | The browser must trust the declared content-type. |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` | Other sites learn the origin, never a path or query. |
-| `X-Frame-Options` | `SAMEORIGIN` | Nobody else can frame the app (clickjacking). Nothing in the repo embeds the app; the app itself only embeds YouTube players, which this does not affect. |
-| `Content-Security-Policy` | `frame-ancestors 'self'` | Same rule for current browsers. This is the ONLY CSP directive; it restricts nothing the app loads. |
+| `Content-Security-Policy` | `frame-ancestors 'self' https://koachlearn.com https://www.koachlearn.com` | Only the app itself and Koach Learn's own pages may frame it (clickjacking). Kyro teaches inside Koach Learn (22 Dec 2026). `X-Frame-Options` is not sent: it cannot name a second site. This is the ONLY CSP directive; it restricts nothing the app loads. |
 | `Strict-Transport-Security` | `max-age=31536000` | Only when the request arrived over HTTPS: `req.socket.encrypted`, or, when `AGRINEXUS_TRUST_PROXY=true`, `X-Forwarded-Proto: https` (first value) or Cloudflare's `CF-Visitor` scheme. Never `includeSubDomains`, never `preload`. |
 
 API (`/api/`) and export (`/exports/`) answers also default to `Cache-Control: no-store` (a route that sets its own value still wins).

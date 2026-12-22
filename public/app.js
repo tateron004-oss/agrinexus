@@ -56604,10 +56604,22 @@ function kyroKoachLearnStudyQuestion(text) {
 let kyroTutorCourse = false;
 // The "Study with Kyro" link on a course in the Koach Learn catalogue opens Kyro with ?study=<language>:<course>. It is kept until the person is signed in (a guest signs in first), then the course is opened.
 const KYRO_STUDY_LINK_KEY = "kyroStudyLink";
+// Inside a Koach Learn page (koachlearn.com shows Kyro beside the lesson), tell that page whether Kyro's server is answering, now and every 30 seconds. The app's saved copy can open with the server down,
+// so only a real answer counts as ready. If the page hears nothing, or hears down, it says Kyro is unavailable and the lessons carry on. No data goes with it.
+(function kyroReportToKoachLearn() {
+  try {
+    if (window.parent === window) return;
+    document.documentElement.classList.add("in-koachlearn"); // (styles.css: a student sees no demo sign-in buttons there)
+    const tell = type => window.parent.postMessage({ type }, "*");
+    const check = () => fetch("/api/healthz", { cache: "no-store" }).then(response => tell(response.ok ? "kyro-ready" : "kyro-down")).catch(() => tell("kyro-down"));
+    check();
+    setInterval(check, 30000);
+  } catch { /* not in a frame that listens */ }
+})();
 (function kyroCaptureStudyLink() {
   try {
     const asked = new URLSearchParams(window.location.search).get("study");
-    if (asked && /^[a-z]{2}:[a-z0-9]+(?:-[a-z0-9]+){2,}$/.test(asked)) {
+    if (asked && /^[a-z]{2}:[a-z0-9]+(?:-[a-z0-9]+)+$/.test(asked)) {
       sessionStorage.setItem(KYRO_STUDY_LINK_KEY, asked);
       window.history.replaceState(null, "", window.location.pathname + window.location.hash);
     }
