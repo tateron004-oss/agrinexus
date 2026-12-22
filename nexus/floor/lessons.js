@@ -182,7 +182,7 @@ const prepare = text => normalize(text).replace(WAKE, "").trim();
 const NEXT_STRICT = /^(?:next(?: one| step| please)?|go on|go ahead|continue|keep going|move on|skip|endelea(?: tafadhali)?|twende|inayofuata|ifuatayo|ijayo|pita|ruka|nipe nyingine)$/;
 const NEXT_SOFT = /^(?:yes|yeah|yep|ok|okay|sure|start|begin|ready|i'?m ready|let'?s go|let'?s start|sawa|ndiyo|ndio|anza|tuanze|niko tayari|nipo tayari)$/;
 const AGAIN = /^(?:again|say (?:that|it) again|repeat(?: that| it)?|one more time|once more|pardon|what|rudia(?: tena)?|sema tena|nirudie|rudia hiyo|samahani)$/;
-const STOP = /^(?:stop(?: the lesson)?|quit|enough|finish|i'?m done|done|that'?s enough|exit|cancel|no more|not now|no thanks|acha(?: somo)?|niache|sitisha|basi|maliza|ghairi|tosha|inatosha|simama|hapana)$/;
+const STOP = /^(?:(?:please )?stop(?: (?:the|this|my) (?:lesson|practice|tutoring|teaching))?(?: (?:tutoring|teaching|the lesson|lesson|practice|it|now|please))?|quit|enough|finish|i'?m done|done|that'?s enough|exit|cancel|no more|not now|no thanks|acha(?: somo)?|niache|sitisha|basi|maliza|ghairi|tosha|inatosha|simama|hapana)$/;
 const RESTART = /\b(?:start over|from the (?:start|beginning)|begin again|anza upya|tangu mwanzo|kutoka mwanzo)\b/;
 // Words that start a question or a command: none of them is an answer to "which letter?" or "how many shillings?".
 const OTHER_REQUEST = /^(?:what|whats|how|where|when|who|why|which|can you|could you|will you|do you|is there|explain|teach me|tell me|translate|call|open|show|send|play|remind|set|add|delete|cancel my|find|search|nini|wapi|lini|nani|mbona|naomba|eleza|nifundishe|niambie|piga|fungua|onyesha|tuma|cheza|nikumbushe|tafuta)\b|\bremind me\b|\bweather\b/;

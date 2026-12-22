@@ -340,3 +340,36 @@ test("the Kiswahili strings of the floor are all present for every English one",
     }
   }
 });
+
+// 8 December 2026 (live voice check): "Stop tutoring" said in a practice lesson was answered "Say 'next' to go on...", and a spoken "Stop." the voice model did not pass on left the lesson open to take the next request.
+test("a practice lesson or interview ends on the many ways of saying stop, and a sentence that only starts with stop is not one", () => {
+  for (const said of ["Stop.", "Stop tutoring", "stop the lesson", "Stop teaching", "please stop", "stop it", "Stop now"]) {
+    const { say, practice } = conversation();
+    say("teach me letters");
+    assert.match(say(said).reply, /^Okay, we have stopped\./, said);
+    assert.equal(practice.lesson, null, said);
+  }
+  for (const said of ["stop the interview", "Stop practice", "please stop"]) {
+    const { say, practice } = conversation();
+    say("give me a practice interview");
+    assert.match(say(said).reply, /^Okay, we have stopped\./, said);
+    assert.equal(practice.interview, null, said);
+  }
+  const { say, practice } = conversation();
+  say("teach me letters");
+  assert.ok(practice.lesson);
+  const other = say("stop the music");
+  assert.ok(!/we have stopped/.test(other.reply || ""));
+});
+
+test("the page learns a practice lesson is open from its answer, and claims a spoken stop for it", () => {
+  const fs = require("node:fs");
+  const page = fs.readFileSync(require("node:path").join(__dirname, "../../public/app.js"), "utf8");
+  assert.match(page, /kyroTypedLessonOpen = !KYRO_PRACTICE_ENDED\.test/);
+  assert.match(page, /!options\.typed && typeof kyroTypedLessonOpen !== "undefined" && kyroTypedLessonOpen && typeof KYRO_PRACTICE_STOP !== "undefined" && !kyroTutorOpen\(\) && KYRO_PRACTICE_STOP\.test\(said\)/);
+  const stop = new Function(`${/const KYRO_PRACTICE_ENDED = .*;/.exec(page)[0]}\n${/const KYRO_PRACTICE_STOP = .*;/.exec(page)[0]}\nreturn { stop: KYRO_PRACTICE_STOP, ended: KYRO_PRACTICE_ENDED };`)();
+  for (const said of ["Stop.", "Okay, stop.", "Stop tutoring.", "Stop the lesson", "I'm done.", "Acha somo"]) assert.ok(stop.stop.test(said), said);
+  for (const said of ["Stop the music.", "Stop navigation", "Stop at the library", "Teach me fractions"]) assert.ok(!stop.stop.test(said), said);
+  assert.ok(stop.ended.test("Okay, we have stopped. I remember where you got to."));
+  assert.ok(!stop.ended.test("Say 'next' to go on, 'again' to hear it again, or 'stop'."));
+});

@@ -52,7 +52,9 @@ async function handleDashboard({ records, method, pathname, query = {}, body = {
     if (isGuest(context)) return { status: 403, json: { error: "Please sign in or create your free account first.", code: "sign_in_first" } };
     if (body.agree !== true) return { status: 400, json: { error: "Joining shares your progress with the group's leaders; agree to that first.", code: "group_agree_first" } };
     const joined = await groups.joinGroup(records, { userId: context.userId, tenantId: context.tenantId, name, email: context.email }, body.code, { now });
-    return joined.ok ? { status: 200, json: joined } : { status: joined.why === "full" ? 409 : 404, json: { error: joined.why === "full" ? "That group is full." : "No group has that code.", code: `group_${joined.why}` } };
+    if (joined.ok) return { status: 200, json: joined };
+    const error = joined.why === "full" ? "That group is full." : joined.why === "ended" ? "That group's free pilot has ended." : "No group has that code.";
+    return { status: joined.why === "full" || joined.why === "ended" ? 409 : 404, json: { error, code: `group_${joined.why}` } };
   }
   if (rest === "groups/leave" && method === "POST") {
     const left = await groups.leaveGroup(records, { userId: context.userId }, body.code);

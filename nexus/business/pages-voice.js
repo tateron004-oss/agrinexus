@@ -30,7 +30,7 @@ const MAX_PAGES = 20;
 const MAX_FIELDS = 12;
 const MAX_RESPONSES = 1000;
 const FIELD_SPLIT = " | ";
-const PAGE_READ_INTENTS = Object.freeze(["listPages", "pageLink", "pageResponses", ...chatVoice.CHAT_READ_INTENTS]);
+const PAGE_READ_INTENTS = Object.freeze(["listPages", "pageLink", "pageResponses", "phoneMessages", ...chatVoice.CHAT_READ_INTENTS]);
 const PAGE_WRITE_INTENTS = Object.freeze(["createPage", "setPageStatus", "deletePage", ...chatVoice.CHAT_WRITE_INTENTS]);
 const KIND_WORDS = Object.freeze({ landing: "landing page", form: "contact form", survey: "survey", booking: "booking page", chat: "chat page" });
 
@@ -39,6 +39,9 @@ function classifyPage(command = "") {
   if (!text || text.length > 900) return null;
   const chatSaid = chatVoice.classifyChat(text);
   if (chatSaid) return chatSaid;
+  // the messages customers left with the phone front desk (nexus/business/phone-front-desk.js, 6 December 2026): kept narrow, so the owner's own voicemail and call words are left alone
+  if (/\b(?:phone|front[- ]desk)\s+messages?\b|\bmessages?\s+(?:from|left (?:with|on|at))\s+(?:the\s+|my\s+|our\s+)?(?:phone|front[- ]desk)\b|\bwho (?:has\s+)?called (?:the |my |our )?(?:business|shop|store|front[- ]desk|business (?:number|line))\b/i.test(text)
+    && /\?|^(?:(?:hey|ok|okay|please)\s+)*(?:(?:kyro|nexus)[,.]?\s+)?(?:what|which|who|any|did|do|have|has|show|tell|list|give|read)\b/i.test(text)) return "phoneMessages";
   if (!/\b(?:landing\s+pages?|web\s*pages?|booking\s+pages?|online\s+booking|(?:contact|enquiry|inquiry|sign-?up|order|feedback)\s+forms?|forms?|surveys?|questionnaires?|pages?|web\s*chat|chatbot)\b/i.test(text)) return null;
   // a survey's own questions end in "?": when the sentence is asking for something to be made, only the part before its list of questions can make it a question (found live, 10 November 2026: "create a survey called Feedback with the questions What did you like? ..." was taken for a question)
   const head = /\b(?:create|make|build|set up|start|write|design|new)\b/i.test(text) ? text.replace(/\b(?:with|asking|asks?|including|questions?|fields?)\b[\s\S]*$/i, "") : text;
@@ -46,7 +49,9 @@ function classifyPage(command = "") {
   if (/^(?:how\s+(?:do|can|to|should|would|does)|why|explain|tell me how|should|what(?:'s|\u2019s| is| are)\s+(?:a|an)\b)/i.test(text) && !/\b(?:my|our)\b/i.test(text)) return null;
   // not these: a page of a book, a web page to read aloud, the farm and learning "form" words
   if (/\b(?:read|open|search|find|google|look up)\s+(?:a\s+|the\s+)?(?:web\s*page|page)\b/i.test(text) && !/\b(?:my|our)\b/i.test(text)) return null;
-  if (!asks && /\b(?:delete|remove|get rid of)\b/i.test(text) && /\b(?:page|form|survey)\b/i.test(text) && /\b(?:the|my|our)\b/i.test(text)) return "deletePage";
+  // ("Do not delete the page; just disable it" is no delete: the voice model words a turn-off that way, and the page asked to delete it for good: live voice run, 9 December 2026)
+  const unNegated = text.replace(/\b(?:do not|don'?t|never|without|not)\s+(?:\w+\s+){0,3}?(?:delete|remove|get rid of)\b/gi, " ");
+  if (!asks && /\b(?:delete|remove|get rid of)\b/i.test(unNegated) && /\b(?:page|form|survey)\b/i.test(text) && /\b(?:the|my|our)\b/i.test(text)) return "deletePage";
   if (!asks && /\b(?:turn|switch)\s+(?:off|on)\b|\b(?:unpublish|publish|take down|put back up|stop|pause|reopen|close)\b/i.test(text) && /\b(?:page|form|survey)\b/i.test(text) && /\b(?:the|my|our)\b/i.test(text)) return "setPageStatus";
   if (!asks && /\b(?:create|make|build|set up|start|new|write|design)\b/i.test(text) && /\b(?:landing\s+page|web\s*page|web\s*chat|chatbot|booking\s+page|online booking|(?:contact|enquiry|inquiry|sign-?up|order|feedback)\s+form|form|survey|questionnaire|page)\b/i.test(text)) {
     // a bare "form" is the older blank-document request ("create an intake form", "make a consent form"): it is a page only when it is named ("a form called Enquiry") or is a customer-facing kind
@@ -76,7 +81,11 @@ function titleIn(text) {
 const pageNamed = (editable, text) => {
   const wanted = lower(text);
   const pages = (editable.pages || []).slice().sort((a, b) => b.title.length - a.title.length);
-  return pages.find(page => wanted.includes(lower(page.title))) || null;
+  const exact = pages.find(page => wanted.includes(lower(page.title)));
+  if (exact) return exact;
+  // the ear sometimes joins or splits a name ("Reach Us" heard as "ReachUs"): compare with the spaces taken out
+  const tight = wanted.replace(/[^a-z0-9]+/g, "");
+  return pages.find(page => { const t = lower(page.title).replace(/[^a-z0-9]+/g, ""); return t.length >= 4 && tight.includes(t); }) || null;
 };
 // the fields a form asks for: "with the fields name, phone and message" -> ["Name", "Phone", "Message"]
 function fieldsIn(text) {
@@ -115,6 +124,12 @@ function readPage(intent, { command, editable, workspace }) {
     return `${name} has ${plural(pages.length, "page")}: ${say(pages.map(page => `${page.title} (${KIND_WORDS[page.kind] || page.kind}, ${page.status === "on" ? "on" : "off"})`))}. Ask "what is the link to the ${pages[0].title} page" for a link to share.`;
   }
   if (chatVoice.CHAT_READ_INTENTS.includes(intent)) return chatVoice.readChat(intent, { command, editable, workspace });
+  if (intent === "phoneMessages") {
+    const rows = (editable.pageResponses || []).filter(row => row.kind === "phone");
+    if (!rows.length) return `${name} has no phone messages yet. When a customer calls your business number and leaves a message with the front desk, Kyro keeps it here and tells you.`;
+    const latest = rows.slice(-5).reverse().map(row => `${row.name || "someone"}${row.contact ? `, ${row.contact}` : ""}, ${row.at}${row.answers ? `: ${String(row.answers).replace(/^Message:\s*/, "").replace(/[.!]+$/, "")}` : ""}`);
+    return `${name} has ${plural(rows.length, "phone message")}. Latest: ${latest.join("; ")}.`;
+  }
   const page = pageNamed(editable, command) || (pages.length === 1 ? pages[0] : null);
   if (!page) return pages.length ? `Which page? You have ${say(pages.map(item => item.title))}.` : `${name} has no pages yet.`;
   if (intent === "pageLink") return `The ${page.title} ${KIND_WORDS[page.kind]} is ${page.status === "on" ? "on" : "turned off"}. Its link is ${linkOf(page.slug)}${baseUrl() ? "" : " (added to your Kyro website address)"}. Anyone with the link can open it${page.status === "on" ? "" : ", once you turn it on"}.`;

@@ -42,11 +42,15 @@
       <label>Language
         <select id="loginLanguageSelect" aria-label="Choose language before sign in">
           <option value="en">English</option>
-          <option value="fr">Francais</option>
+          <option value="fr">Français</option>
           <option value="sw">Kiswahili</option>
           <option value="ar">Arabic</option>
           <option value="es">Spanish</option>
           <option value="pt">Portuguese</option>
+          <option value="ha">Hausa</option>
+          <option value="am">Amharic</option>
+          <option value="yo">Yoruba</option>
+          <option value="ig">Igbo</option>
         </select>
       </label>
       <label>Email<input id="email" value="user@agrinexus.org" autocomplete="username"></label>
@@ -81,11 +85,15 @@
         <select id="countrySelect" aria-label="Country and language"></select>
         <select id="platformLanguageSelect" aria-label="Platform language" hidden>
           <option value="en">English</option>
-          <option value="fr">Francais</option>
+          <option value="fr">Français</option>
           <option value="sw">Kiswahili</option>
           <option value="ar">Arabic</option>
           <option value="es">Spanish</option>
           <option value="pt">Portuguese</option>
+          <option value="ha">Hausa</option>
+          <option value="am">Amharic</option>
+          <option value="yo">Yoruba</option>
+          <option value="ig">Igbo</option>
         </select>
         <!-- Kyro says "Open Business services" after it saves a customer or an invoice, but nothing in the app led there: invoice PDFs, documents and the full tables live on this page. -->
         <a id="businessServicesLink" class="ghost-link" href="/business-services.html" data-testid="business-services-link">Business services</a>
@@ -147,6 +155,10 @@
             <option value="ar">Arabic</option>
             <option value="pt">Portuguese</option>
             <option value="sw">Swahili</option>
+            <option value="ha">Hausa</option>
+            <option value="am">Amharic</option>
+            <option value="yo">Yoruba</option>
+            <option value="ig">Igbo</option>
           </select>
         </label>
         <button type="button" data-user-voice-action="listen" data-nexus-os-voice-control="toggle-listening">Speak</button>
@@ -225,6 +237,10 @@
                 <option value="ar">Arabic</option>
                 <option value="pt">Portuguese</option>
                 <option value="sw">Kiswahili</option>
+                <option value="ha">Hausa</option>
+                <option value="am">Amharic</option>
+                <option value="yo">Yoruba</option>
+                <option value="ig">Igbo</option>
               </select>
             </label>
           </div>
@@ -2283,11 +2299,11 @@
   <script src="/nexus-healthcare-collaboration-runtime.js?v=nexus-healthcare-collaboration-runtime-1"></script>
   <script src="/nexus-agriculture-collaboration-runtime.js?v=nexus-agriculture-collaboration-runtime-1"></script>
   <script src="/kyro-crisis-phrases.js?v=kyro-crisis-phrases-1"></script>
-  <script src="/kyro-feelings.js?v=kyro-feelings-2"></script>
-  <script src="/kyro-crisis-lines.js?v=kyro-crisis-lines-1"></script>
+  <script src="/kyro-feelings.js?v=kyro-feelings-3"></script>
+  <script src="/kyro-crisis-lines.js?v=kyro-crisis-lines-2"></script>
   <script src="/kyro-community-topics.js?v=kyro-community-topics-8"></script>
   <script src="/kyro-business-topics.js?v=kyro-business-topics-9"></script>
-  <script src="/kyro-womens-topics.js?v=kyro-womens-topics-4"></script>
+  <script src="/kyro-womens-topics.js?v=kyro-womens-topics-5"></script>
   <script src="/kyro-chronic-topics.js?v=kyro-chronic-topics-2"></script>
   <script src="/kyro-parents-topics.js?v=kyro-parents-topics-4"></script>
   <script src="/kyro-child-help.js?v=kyro-child-help-1"></script>
@@ -2297,7 +2313,7 @@
   <script src="/kyro-athlete-topics.js?v=kyro-athlete-topics-3"></script>
   <script src="/kyro-money-topics.js?v=kyro-money-topics-2"></script>
   <script src="/kyro-howto-topics.js?v=kyro-howto-topics-4"></script>
-  <script src="/kyro-koachlearn-courses.js?v=kyro-koachlearn-courses-3"></script>
+  <script src="/kyro-koachlearn-courses.js?v=kyro-koachlearn-courses-6"></script>
   <script src="/kyro-koachlearn-study.js?v=kyro-koachlearn-study-9"></script>
   <script src="/kyro-build-business.js?v=kyro-build-business-2"></script>
   <script src="/kyro-voice-idle.js?v=kyro-voice-idle-1"></script>
@@ -2322,23 +2338,27 @@
   <script src="/browser-action-controller.js?v=nexus-action-controller-2"></script>
   <script src="/nexus-authoritative-pwa-runtime.js?v=nexus-authoritative-pwa-1"></script>
   <script src="/kyro-offline-notes.js?v=kyro-offline-notes-1"></script>
-  <script src="/kyro-navigation.js?v=kyro-navigation-8"></script>
+  <script src="/kyro-navigation.js?v=kyro-navigation-11"></script>
   <script src="/kyro-slideshow.js?v=kyro-slideshow-1"></script>
-  <script src="/kyro-emergency.js?v=kyro-emergency-2"></script>
-  <script src="/kyro-voice-intake.js?v=kyro-voice-intake-2"></script>
-  <script src="/kyro-intake-forms.js?v=kyro-intake-forms-7"></script>
-  <script src="/kyro-capture.js?v=kyro-capture-2"></script>
+  <script src="/kyro-emergency.js?v=kyro-emergency-3"></script>
+  <script src="/kyro-voice-intake.js?v=kyro-voice-intake-6"></script>
+  <script src="/kyro-form-words.js?v=kyro-form-words-1"></script>
+  <script src="/kyro-intake-forms.js?v=kyro-intake-forms-10"></script>
+  <script src="/kyro-business-asks.js?v=kyro-business-asks-1"></script>
+  <script src="/kyro-capture.js?v=kyro-capture-3"></script>
   <script src="/kyro-stall-watchdog.js?v=kyro-stall-watchdog-2"></script>
   <script src="/kyro-voice-start-backoff.js?v=kyro-voice-start-backoff-1"></script>
   <script src="/kyro-media-commands.js?v=kyro-media-commands-1"></script>
   <script src="/kyro-dismiss-commands.js?v=kyro-dismiss-commands-2"></script>
-  <script src="/kyro-accessibility-commands.js?v=kyro-accessibility-commands-2"></script>
+  <script src="/kyro-accessibility-commands.js?v=kyro-accessibility-commands-3"></script>
   <script src="/kyro-task-stage.js?v=kyro-task-stage-1"></script>
-  <script src="/kyro-answer-card.js?v=kyro-answer-card-2"></script>
-  <script src="/kyro-result-screen.js?v=kyro-result-screen-8"></script>
-  <script src="/kyro-live-transcript.js?v=kyro-live-transcript-2"></script>
-  <script src="/kyro-walkthrough.js?v=kyro-walkthrough-4"></script>
-  <script src="/kyro-media-player.js?v=kyro-media-player-2"></script>
+  <script src="/kyro-answer-card.js?v=kyro-answer-card-3"></script>
+  <script src="/kyro-result-screen.js?v=kyro-result-screen-11"></script>
+  <script src="/kyro-live-transcript.js?v=kyro-live-transcript-3"></script>
+  <script src="/kyro-walkthrough.js?v=kyro-walkthrough-5"></script>
+  <script src="/kyro-media-player.js?v=kyro-media-player-3"></script>
+  <script src="/kyro-shell-words.js?v=kyro-shell-words-2"></script>
+  <script src="/kyro-card-words.js?v=kyro-card-words-1"></script>
   <script src="/app.js?v=__NEXUS_RELEASE_SHA__"></script>
   <script src="/nexus-voice-demo-shell.js?v=nexus-behavior-306"></script>
 </body>

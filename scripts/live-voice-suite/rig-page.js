@@ -29,6 +29,8 @@ function installKyroVoiceRig(makeEvaluator) {
   wrap("handleNexusUnifiedBrainRuntimeCommand", a => `${a[0]}\u0001${(a[1] && a[1].source) || ""}`, "typed-route");
   wrap("callNexusOpenAiRealtimeTool", a => `${(a[0] && (a[0].name || a[0])) || ""}\u0001${JSON.stringify(a[1] || (a[0] && a[0].arguments) || "").slice(0, 160)}`, "tool");
   wrap("kyroSpeakPageLine", a => String(a[0] || ""), "page-line");
+  // (the page's own voice, which reads the answers of the text-only languages -- Hausa, Amharic, Yoruba, Igbo -- and says "now speaking <language>" after a switch: without this the rig heard "nothing said")
+  wrap("kyroPageSay", a => String(a[0] || ""), "page-line");
   wrap("handleKyroDismissCommand", a => String(a[0] || ""), "dismiss");
   wrap("kyroShowResultScreen", a => String(a[1] || ""), "screen-call");
   // what the idle-return watcher sees on each look (every three seconds), so a screen taken down while Kyro was still speaking can be explained

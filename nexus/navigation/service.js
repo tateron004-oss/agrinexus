@@ -60,7 +60,9 @@ function greatCircle(a, b, points = 64) {
 const kilometers = meters => Math.round(meters / 1000).toLocaleString("en-US");
 const clampLng = value => Math.max(-180, Math.min(180, value));
 
-function createNavigationService({ env = process.env, fetchImpl = globalThis.fetch, now = () => Date.now() } = {}) {
+function createNavigationService({ env = process.env, fetchImpl = globalThis.fetch, now = () => Date.now(), placeFallback } = {}) {
+  // (the backup place searches use the real network: a stand-in fetch, in tests, only asks them when told to)
+  const usesBackupSearch = placeFallback === undefined ? fetchImpl === globalThis.fetch : placeFallback === true;
   const urls = { geocoder: (env.NEXUS_GEOCODER_URL || DEFAULTS.geocoder).replace(/\/$/, ""), drive: (env.NEXUS_ROUTING_DRIVE_URL || DEFAULTS.drive).replace(/\/$/, ""), walk: (env.NEXUS_ROUTING_WALK_URL || DEFAULTS.walk).replace(/\/$/, "") };
   const enabled = String(env.NEXUS_MAPS_PUBLIC_OSM_ENABLED ?? "true").toLowerCase() !== "false" || Boolean(env.NEXUS_ROUTING_DRIVE_URL);
   const recent = new Map();
@@ -103,13 +105,15 @@ function createNavigationService({ env = process.env, fetchImpl = globalThis.fet
     return unique.length ? unique.join(", ") : text(place.display_name, 90);
   }
 
-  async function search({ query, near }) {
+  async function search({ query, near, count }) {
     const q = text(query, 120); if (!q) throw fail(400, "invalid_query", "Say where you want to go.");
     const origin = near ? point(near, "near") : null;
-    const cacheKey = `${q.toLowerCase()}|${origin ? `${origin.lat.toFixed(3)},${origin.lng.toFixed(3)}` : ""}`;
+    // (a route between two named places asks for up to six readings of each name, to tell Mexico's Guadalajara from Spain's; everything else asks for three)
+    const wanted = Math.min(6, Math.max(1, Math.round(Number(count)) || 3));
+    const cacheKey = `${q.toLowerCase()}|${origin ? `${origin.lat.toFixed(3)},${origin.lng.toFixed(3)}` : ""}${wanted === 3 ? "" : `|${wanted}`}`;
     const cachedPlaces = fromCache(searchCache, cacheKey);
     if (cachedPlaces) return cachedPlaces;
-    const url = new URL(`${urls.geocoder}/search`); url.searchParams.set("q", q); url.searchParams.set("format", "jsonv2"); url.searchParams.set("limit", "5"); url.searchParams.set("addressdetails", "1");
+    const url = new URL(`${urls.geocoder}/search`); url.searchParams.set("q", q); url.searchParams.set("format", "jsonv2"); url.searchParams.set("limit", wanted > 3 ? "10" : "5"); url.searchParams.set("addressdetails", "1");
     // Prefer what is close to the person (about 1 degree, roughly 110 km), without excluding the rest of the world.
     // Found live (navigation correctness audit): unclamped, this could send
     // a longitude past +/-180 near the antimeridian or a latitude past
@@ -118,15 +122,39 @@ function createNavigationService({ env = process.env, fetchImpl = globalThis.fet
     // set), so it silently degrades relevance for a real nearby place just
     // across that boundary instead of erroring.
     if (origin) url.searchParams.set("viewbox", [clampLng(origin.lng - 1), clampLat(origin.lat + 1), clampLng(origin.lng + 1), clampLat(origin.lat - 1)].map(value => value.toFixed(4)).join(","));
-    const payload = await getJson(url.toString());
+    let payload = null; let failure = null;
+    try { payload = await getJson(url.toString()); } catch (error) { failure = error; }
     // With no position to prefer, a named city, town, state or country is the most important one with that name ("Cairo" is Egypt's, not an Illinois village; see place-rank.js)
     const found = (Array.isArray(payload) ? payload : []).filter(item => Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lon)));
-    const places = (origin ? found : require("./place-rank.js").rankPlaces(found))
+    let places = (origin ? found : require("./place-rank.js").rankPlaces(found))
       .map(item => ({ label: label(item), lat: Number(item.lat), lng: Number(item.lon), distanceMeters: origin ? Math.round(haversine([origin.lng, origin.lat], [Number(item.lon), Number(item.lat)])) : null }));
+    // Found by the owner on 7 December 2026 ("from the Fresno airport to Fresno State": "I couldn't find the Fresno airport on the map"): this one search knew only part of the world's landmarks, and when it did not answer at all
+    // (the live server's address is sometimes refused) nothing could be found. The maps tool's own place search (English names, a backup and a third search) is asked next, with and without a leading "the".
+    if (!places.length && usesBackupSearch) places = await backupSearch(q, origin);
+    if (!places.length && failure) throw failure;
     if (origin) places.sort((a, b) => a.distanceMeters - b.distanceMeters);
-    const result = places.slice(0, 3);
+    const result = places.slice(0, wanted);
     toCache(searchCache, cacheKey, result);
     return result;
+  }
+
+  async function backupSearch(q, origin) {
+    const wordings = [...new Set([q, q.replace(/^(?:the|my|our)\s+/i, "").trim()].filter(Boolean))];
+    const { geocodeLocation } = require("../../server/providers/googleMapsProvider.js");
+    // What follows a comma is the state or country the person named ("Stockton, California"): a place that does not carry it is not the one asked for. The third search reads only the name before the first comma, so a LIST of places
+    // ("Stockton, Cairo, or Mombasa", found by the voice sweep of 8 December 2026) came back as Stockton alone, and the page never offered the rest one at a time.
+    const named = value => String(value || "").toLowerCase().replace(/\b(?:the|and|or)\b/g, " ").replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+    const parts = q.split(",").slice(1).map(named).filter(Boolean);
+    for (const wording of wordings) {
+      try {
+        const hit = await geocodeLocation(wording, fetchImpl, env);
+        if (hit && parts.some(part => !named(hit.label).includes(part))) continue;
+        if (hit && Number.isFinite(Number(hit.lat)) && Number.isFinite(Number(hit.lon))) {
+          return [{ label: text(hit.label, 90) || wording, lat: Number(hit.lat), lng: Number(hit.lon), distanceMeters: origin ? Math.round(haversine([origin.lng, origin.lat], [Number(hit.lon), Number(hit.lat)])) : null }];
+        }
+      } catch { /* the next wording, or nothing found */ }
+    }
+    return [];
   }
 
   async function reverse({ position }) {
@@ -203,7 +231,10 @@ function createNavigationService({ env = process.env, fetchImpl = globalThis.fet
     if (allowStraightLine === true && apart >= AIR_ONLY_METERS) return airFor();
     const url = `${urls[profile]}/${start.lng},${start.lat};${end.lng},${end.lat}?overview=full&geometries=geojson&steps=true&alternatives=false`;
     const payload = await getJson(url);
-    if (payload.code === "NoRoute" || !Array.isArray(payload.routes) || !payload.routes[0]) { if (allowStraightLine === true && profile === "drive") return airFor(); throw fail(404, "no_route", "I couldn't find a way there by that route."); }
+    // A road cannot be shorter than the straight line between its two ends. A "route" that is (Mexico City to Guadalajara in Spain came back as 919 km along roads in Portugal, 7 December 2026) was snapped to the wrong places
+    // by the road service: it is no route between these two points.
+    const impossible = Array.isArray(payload.routes) && payload.routes[0] && apart >= 50000 && Number(payload.routes[0].distance) < apart * 0.85;
+    if (payload.code === "NoRoute" || !Array.isArray(payload.routes) || !payload.routes[0] || impossible) { if (allowStraightLine === true && profile === "drive") return airFor(); throw fail(404, "no_route", "I couldn't find a way there by that route."); }
     let built; try { built = buildRoute(payload.routes[0], { language: languageOf(language) }); } catch { throw fail(502, "navigation_provider_error", "The directions service gave me a route I couldn't follow."); }
     return { ...built, mode: profile, destination: { label: destinationLabel, lat: end.lat, lng: end.lng }, provider: profile === "walk" && urls.walk === DEFAULTS.walk ? "openstreetmap-foot" : urls.drive === DEFAULTS.drive ? "openstreetmap-osrm" : "custom" };
   }

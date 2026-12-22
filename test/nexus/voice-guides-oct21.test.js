@@ -80,7 +80,7 @@ test("short replies while a guided question is open belong to it, for ten minute
 test("the page wires them in the right order: guided replies first, then the course and the women's guide, then the other guides; the music player and the voice model are kept out of a guided reply", () => {
   const route = app.indexOf("function routeKyroVoiceIntakeTranscript(");
   assert.ok(route > 0);
-  const body = app.slice(route, route + 14000);
+  const body = app.slice(route, route + 16000);
   const guided = body.indexOf("kyroGuidedReply(trimmed)");
   const course = body.indexOf("kyroGuidedCourseRequest(trimmed)");
   const women = body.indexOf("kyroWomensHealthQuestion(trimmed)");
@@ -95,10 +95,10 @@ test("the page wires them in the right order: guided replies first, then the cou
 test("the page loads the shared matcher before app.js and caches it", () => {
   const index = fs.readFileSync(path.join(__dirname, "../../public/index.html"), "utf8");
   const sw = fs.readFileSync(path.join(__dirname, "../../public/sw.js"), "utf8");
-  const tag = '<script src="/kyro-womens-topics.js?v=kyro-womens-topics-4"></script>';
+  const tag = '<script src="/kyro-womens-topics.js?v=kyro-womens-topics-5"></script>';
   assert.ok(index.includes(tag));
   assert.ok(index.indexOf(tag) < index.search(/<script[^>]+src="\/app\.js/), "before app.js");
-  assert.ok(sw.includes("`/kyro-womens-topics.js?v=kyro-womens-topics-4`"));
+  assert.ok(sw.includes("`/kyro-womens-topics.js?v=kyro-womens-topics-5`"));
   assert.ok(fs.existsSync(path.join(__dirname, "../../public/kyro-womens-topics.js")));
 });
 

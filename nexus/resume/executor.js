@@ -54,8 +54,10 @@ async function alreadySaved(documents, context, fingerprint, now) {
   } catch { return null; }
 }
 
-function createResumeCreateExecutor({ env = process.env, documents = null, memory = null } = {}) {
+function createResumeCreateExecutor({ env = process.env, documents = null, memory = null, translateDocument = null } = {}) {
   const saveDocument = createDocumentsCreateExecutor({ env, documents });
+  // (13 Dec 2026) headings and summary in the person's language; the English file if that cannot be done
+  const inTheirLanguage = async (text, language) => (translateDocument && language ? (await translateDocument(text, language)) || text : text);
   return async function execute({ input = {}, context, taskId, stepId, idempotencyKey }) {
     const known = await knownAbout(memory, context);
     // A person who grows or keeps something has a real, if small, set of skills; add them only when they gave no skills of their own.
@@ -65,7 +67,7 @@ function createResumeCreateExecutor({ env = process.env, documents = null, memor
       languages: hasContent(input.languages) ? input.languages : list(known.language) });
     const fingerprint = `resume:${crypto.createHash("sha256").update(`${context?.userId || ""}\n${resume.text}`).digest("hex").slice(0, 32)}`;
     const saved = await alreadySaved(documents, context, fingerprint, Date.now())
-      || await saveDocument({ input: { title: `Resume - ${resume.name}`, content: fileBody(resume), format: "pdf", fingerprint }, context, taskId, stepId, idempotencyKey });
+      || await saveDocument({ input: { title: `Resume - ${resume.name}`, content: await inTheirLanguage(fileBody(resume), input.language), format: "pdf", fingerprint }, context, taskId, stepId, idempotencyKey });
     return { ...saved, resume: true, resumeName: resume.name, resumeText: resume.text, sections: Object.fromEntries(Object.entries(resume.sections).map(([key, items]) => [key, items.length])) };
   };
 }

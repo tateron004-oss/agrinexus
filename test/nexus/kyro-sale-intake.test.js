@@ -70,7 +70,7 @@ test("it is wired: spoken and typed requests start it, the tool-call and workspa
   assert.match(app, /if \(!kyroActiveVoiceIntake && window\.KyroIntakeForms\?\.isSaleRequest\?\.\(text\)\) \{\s*startKyroSaleIntake\(\{ seedUtterance: \{ id: "", text \}, source: options\.source \|\| "typed" \}\);\s*return true;/);
   assert.match(app, /window\.KyroIntakeForms\?\.isResumeBuildRequest\?\.\(command\) \|\| window\.KyroIntakeForms\?\.isSaleRequest\?\.\(command\)/);
   assert.match(app, /&& !window\.KyroIntakeForms\?\.isSaleRequest\?\.\(command\); \/\/ "I want to sell 50 bags of maize" is the short interview/);
-  assert.match(app, /KyroVoiceIntake\.create\(definition, \{ seedUtterance: options\.seedUtterance, language: languageCode\(\), initialValues: options\.initialValues \}\)/);
+  assert.match(app, /KyroVoiceIntake\.create\(definition, \{ seedUtterance: options\.seedUtterance, language: languageCode\(\), initialValues: options\.initialValues,/);
   const submit = app.slice(app.indexOf("async function submitKyroSaleIntake"), app.indexOf("// ---- Answer-first (the Jarvis way)"));
   assert.match(submit, /kyroFetchWithTimeout\("\/api\/voice\/realtime\/tool"/); assert.match(submit, /name: "nexus_everyday_records"/);
   assert.match(submit, /if \(response\.ok && \/\^Posted\\b\/i\.test\(said\)\) \{\s*kyroShowResultScreen\("nexus_everyday_records", command, result\);/, "only 'Posted.' counts as posted, and it is shown as the answer");

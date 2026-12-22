@@ -12,6 +12,8 @@ const campaignVoice = require("./campaigns-voice.js");
 const pipelineVoice = require("./pipeline-voice.js");
 const sequenceVoice = require("./sequences-voice.js");
 const pagesVoice = require("./pages-voice.js");
+const planVoice = require("./plan-voice.js");
+const frontDeskSetup = require("./front-desk-setup.js");
 const { normalizeSpokenText } = require("../i18n/spoken-input.js");
 const automationCommands = require("../../public/kyro-automation-commands.js");
 const { whenOf, parseEachPrice, parseQuantity, parseCount } = require("../farmwork/parse.js");
@@ -911,12 +913,18 @@ function computeBusinessDashboard(editable, period = {}) {
 // function (rather than a second, hand-maintained copy of these regexes).
 // (the insight reads -- cash outlook, follow-ups due, deadlines due, people served, volunteer hours -- are in insights.js; "how are we doing" is the dashboard)
 const INSIGHT_READS = insights.INSIGHT_INTENTS.filter(intent => intent !== "howAreWeDoing");
-const READ_INTENTS = new Set(["dashboard", "list", "financeSummary", "donationSummary", "listListings", ...crmVoice.CRM_READ_INTENTS, ...INSIGHT_READS, ...financeVoice.FINANCE_READ_INTENTS, ...programsVoice.PROGRAM_READ_INTENTS, ...operationsVoice.OPERATIONS_READ_INTENTS, ...scheduleVoice.SCHEDULE_READ_INTENTS, ...campaignVoice.CAMPAIGN_READ_INTENTS, ...pipelineVoice.PIPELINE_READ_INTENTS, ...sequenceVoice.SEQUENCE_READ_INTENTS, ...pagesVoice.PAGE_READ_INTENTS]);
+const READ_INTENTS = new Set(["dashboard", "list", "financeSummary", "donationSummary", "listListings", ...crmVoice.CRM_READ_INTENTS, ...INSIGHT_READS, ...financeVoice.FINANCE_READ_INTENTS, ...programsVoice.PROGRAM_READ_INTENTS, ...operationsVoice.OPERATIONS_READ_INTENTS, ...scheduleVoice.SCHEDULE_READ_INTENTS, ...campaignVoice.CAMPAIGN_READ_INTENTS, ...pipelineVoice.PIPELINE_READ_INTENTS, ...sequenceVoice.SEQUENCE_READ_INTENTS, ...pagesVoice.PAGE_READ_INTENTS, ...planVoice.PLAN_READ_INTENTS]);
 
 function classify(command = "") {
   // A request about the person's own outside-tool automations ("send new customer Grace to my sales sheet automation", "show my automations", "connect Zapier") is the automations', never a business request: the
   // words "new customer" in it read as adding a customer, and a person with no business workspace was told they had nowhere to put it.
   if (automationCommands.parseTrigger(command) || automationCommands.isList(command) || automationCommands.isOpen(command)) return null;
+  // The finished "set up my front desk" interview (front-desk-setup.js): its own fixed sentence, sent by the page with the answers; never a sentence a person says
+  const setupIntent = frontDeskSetup.classifySetup(command);
+  if (setupIntent) return setupIntent;
+  // Kyro for Business plans (plan-voice.js): before the pages, whose "web chat" would otherwise take "subscribe to the web chat plan"
+  const planIntent = planVoice.classifyPlan(command);
+  if (planIntent) return planIntent;
   // Questions about how the organisation is doing, money to cover expenses, who needs a follow-up, funding deadlines, people served and volunteer hours come before the general word-matching below, which
   // would otherwise read "customers or donors" as a list request and "log 3 volunteer hours for Joy" as a new person called by that whole phrase.
   // Follow-up sequences come before the front desk: a sequence is named by its own word, and its name may hold another command's word ("Quote Follow-up" is not the quotes) (sequences-voice.js).
@@ -1180,6 +1188,57 @@ async function run({ command = "", args = {}, confirmed, businessRequest, timeZo
   if (typeof businessRequest !== "function") throw new Error("A businessRequest bridge function is required.");
   const isConfirmed = confirmed !== undefined ? Boolean(confirmed) : (args.confirmed === true || args.confirmation === true);
   const intent = classify(command);
+
+  // The front desk setup interview's answers (front-desk-setup.js): the chat answers, the opening hours and an Ask Us chat page, in one write after one yes that reads every answer back
+  if (intent === "frontDeskSetup") {
+    const resolved = await resolveBusinessClient(businessRequest, command);
+    if (!resolved.client) return { status: "needs-input", response: "You do not have a business or nonprofit workspace yet. Tell me its name and I can start one.", missingInformation: ["businessName"] };
+    const workspace = resolved.client.data?.info?.businessName || "your workspace";
+    const editable = resolved.client.data.editable;
+    const plan = frontDeskSetup.planFrontDeskSetup({ args, editable, workspace, today: todayIn(new Date(), timeZone) });
+    if (plan.response) return plan.info ? { status: "completed", localOnly: true, response: plan.response, summary: plan.response } : { status: "needs-input", response: plan.response, missingInformation: plan.missingInformation || [] };
+    if (!isConfirmed) return { status: "needs-confirmation", requiresConfirmation: true, response: plan.prompt };
+    const updated = await businessRequest({ method: "PUT", pathname: `/api/nexus/runtime/business/clients/${resolved.client.record_id}`,
+      body: { expectedVersion: resolved.client.version, info: resolved.client.data.info, editable: plan.apply(editable) } });
+    return { status: "completed", localOnly: true, response: plan.done, businessRecord: updated?.body || null, summary: plan.done };
+  }
+
+  // "Add French to my business phone" (front-desk-setup.js)
+  if (intent === "phoneLanguageOn" || intent === "phoneLanguageOff") {
+    const resolved = await resolveBusinessClient(businessRequest, command);
+    if (!resolved.client) return { status: "needs-input", response: "You do not have a business or nonprofit workspace yet. Tell me its name and I can start one.", missingInformation: ["businessName"] };
+    const editable = resolved.client.data.editable;
+    const plan = frontDeskSetup.planPhoneLanguage({ ...frontDeskSetup.phoneLanguageRequest(command), editable, workspace: resolved.client.data?.info?.businessName || "your workspace" });
+    if (plan.response) return { status: "completed", localOnly: true, response: plan.response, summary: plan.response };
+    if (!isConfirmed) return { status: "needs-confirmation", requiresConfirmation: true, response: plan.prompt };
+    const updated = await businessRequest({ method: "PUT", pathname: `/api/nexus/runtime/business/clients/${resolved.client.record_id}`,
+      body: { expectedVersion: resolved.client.version, info: resolved.client.data.info, editable: plan.apply(editable) } });
+    return { status: "completed", localOnly: true, response: plan.done, businessRecord: updated?.body || null, summary: plan.done };
+  }
+
+  // Kyro for Business: what plan the business is on and its phone minutes, and subscribing (a yes first, then a Stripe payment page; the plan starts when Stripe says it is paid)
+  if (planVoice.PLAN_READ_INTENTS.includes(intent) || planVoice.PLAN_WRITE_INTENTS.includes(intent)) {
+    const resolved = await resolveBusinessClient(businessRequest, command);
+    if (!resolved.client) return { status: "needs-input", response: "You do not have a business or nonprofit workspace yet. Tell me its name and I can start one.", missingInformation: ["businessName"] };
+    const workspace = resolved.client.data?.info?.businessName || "your workspace";
+    if (planVoice.PLAN_READ_INTENTS.includes(intent)) {
+      const response = planVoice.readPlan(intent, { client: resolved.client, workspace });
+      return { status: "completed", localOnly: true, response, summary: response };
+    }
+    const plan = planVoice.planSubscribe({ command, client: resolved.client, workspace });
+    if (plan.response) return plan.info ? { status: "completed", localOnly: true, response: plan.response, summary: plan.response } : { status: "needs-input", response: plan.response, missingInformation: plan.missingInformation || [] };
+    if (!isConfirmed) return { status: "needs-confirmation", requiresConfirmation: true, response: plan.prompt };
+    let made;
+    try {
+      made = await businessRequest({ method: "POST", pathname: `/api/nexus/runtime/business/clients/${resolved.client.record_id}/checkout`, body: { confirmed: true, consent: true, expectedVersion: resolved.client.version, plan: plan.plan, ...(plan.trial ? { trial: true } : {}) } });
+    } catch (error) {
+      return { status: "needs-input", response: `I could not make the payment page, so nothing was charged. ${String(error?.message || "").replace(/\s+/g, " ").trim()}`.trim(), missingInformation: [] };
+    }
+    const url = made?.body?.data?.subscription?.checkoutUrl;
+    if (!url) return { status: "needs-input", response: "I could not make the payment page, so nothing was charged.", missingInformation: [] };
+    const response = plan.done(url);
+    return { status: "completed", localOnly: true, response, businessRecord: made.body, summary: response };
+  }
 
   if (scheduleVoice.SCHEDULE_READ_INTENTS.includes(intent) || scheduleVoice.SCHEDULE_WRITE_INTENTS.includes(intent)) {
     const resolved = await resolveBusinessClient(businessRequest, command);

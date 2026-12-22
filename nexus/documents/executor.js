@@ -111,6 +111,8 @@ function createDocumentsCreateExecutor({ env = process.env, documents = null, pi
       content: truncated ? rawContent.slice(0, MAX_DOCUMENT_CONTENT_LENGTH) : rawContent,
       // (a web page is only made for a designed document; any other document asked for as a web page is a Word file)
       format: (format => (format === "html" && !design ? "docx" : format))(normalizeDocumentFormat(existing ? existing.document_type : input.format)),
+      // a spreadsheet is only ever the rows made by documents/spreadsheet-export.js: any other document asked for as CSV stays as before, and is never ordinary writing in a .csv file
+      ...((existing ? existing.document_type === "csv" : input.spreadsheet === true && String(input.format).toLowerCase() === "csv") ? { format: "csv", spreadsheet: true } : {}),
       ...(design ? { design } : {}),
       ...(pictures.length ? { images: pictures } : {})
     };
@@ -129,7 +131,7 @@ function createDocumentsCreateExecutor({ env = process.env, documents = null, pi
         const bytes = require("node:fs").readFileSync(data.localPath);
         const checksum = crypto.createHash("sha256").update(bytes).digest("hex");
         const document = existing ? { document_id: existing.document_id } : await documents.create({ tenantId: context.tenantId, ownerId: context.userId,
-          taskId, title: body.title, documentType: body.format,
+          taskId, title: body.title, documentType: String(data.filename || "").split(".").pop() || body.format, // (a PDF that could not hold the letters was made as a Word file)
           // fingerprint: an optional short label a caller can use to recognise "this exact thing was already saved" (see nexus/resume/executor.js).
           metadata: { exportId: data.exportId, filename: data.filename, bytes: data.bytes, ...(design ? { design } : {}), ...(Number(data.pictureCount) > 0 ? { pictures: picturesLib.summariseForMetadata(pictures) } : {}), ...(typeof input.fingerprint === "string" && input.fingerprint ? { fingerprint: input.fingerprint.slice(0, 80) } : {}) } });
         const version = await documents.addVersion({ documentId: document.document_id, tenantId: context.tenantId,

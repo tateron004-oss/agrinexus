@@ -6,6 +6,7 @@ const { businessPlanDocument, KEYS: BUSINESS_PLAN_KEYS } = require("../knowledge
 const { sponsorshipProposalDocument, teamPacketDocument, SPONSORSHIP_KEYS, TEAM_PACKET_KEYS } = require("../knowledge/athlete-docs.js");
 const { moneyPlanDocument, programKitDocument, MONEY_PLAN_KEYS, PROGRAM_KIT_KEYS } = require("../knowledge/money-docs.js");
 const { doctorVisitDocument, KEYS: DOCTOR_VISIT_KEYS } = require("../knowledge/doctor-visit.js");
+const frontDeskSetup = require("../business/front-desk-setup.js");
 
 // A small, explicit allowlist turning a completed voice intake (public/kyro-voice-intake.js +
 // public/kyro-intake-forms.js) into a plan step, in exactly the shape nexus/brain/planner.js's
@@ -69,6 +70,14 @@ const STRUCTURED_INTAKES = Object.freeze({
     toolId: "documents.create",
     title: "Save your appointment sheet",
     keys: DOCTOR_VISIT_KEYS
+  }),
+  // The front desk of a small business (public/kyro-intake-forms.js "frontDeskSetup", 9 Dec 2026): eight answers in the owner's own words become its chat answers, opening hours and an Ask Us chat page
+  // (nexus/business/front-desk-setup.js). It is a business write, so the owner hears every answer read back and says yes before anything is saved.
+  "front-desk-setup": Object.freeze({
+    application: "business",
+    toolId: "business.manage",
+    title: "Save your front desk",
+    keys: frontDeskSetup.SETUP_KEYS
   })
 });
 
@@ -116,6 +125,16 @@ function structuredIntakePlan(intakeId, values) {
       riskTier: "low",
       clarification: null,
       steps: [{ clientStepId: "create-pr-brief", title: definition.title, toolId: definition.toolId, input: { title: made.title, content: made.content, format: "docx", reopenAfterSave: true }, dependsOn: [], fallbackToolIds: [] }]
+    };
+  }
+  if (intakeId === "front-desk-setup") {
+    if (!clean(input.what)) throw new NexusRuntimeError("front_desk_setup_incomplete", "The front desk needs to know what the business does.", 422);
+    return {
+      goal: "Set up the front desk",
+      application: definition.application,
+      riskTier: "low",
+      clarification: null,
+      steps: [{ clientStepId: "save-front-desk", title: definition.title, toolId: definition.toolId, input: { command: frontDeskSetup.SAVE_COMMAND, args: { frontDesk: input } }, dependsOn: [], fallbackToolIds: [] }]
     };
   }
   if (intakeId === "doctor-visit") {

@@ -139,8 +139,10 @@ test("the voice starts in every language: the speech-to-text is told the languag
   const grab = name => { const i = server.indexOf(`function ${name}(`); let depth = 0; for (let k = server.indexOf("{", i); k < server.length; k += 1) { if (server[k] === "{") depth += 1; else if (server[k] === "}") { depth -= 1; if (!depth) return server.slice(i, k + 1); } } return ""; };
   const set = /const OPENAI_TRANSCRIPTION_LANGUAGES = new Set\(\[[^\]]+\]\);/.exec(server)[0];
   const pick = new Function(`${set}\n${grab("openAiRealtimeTranscriptionLanguage")}\nreturn openAiRealtimeTranscriptionLanguage;`)();
-  for (const code of ["en", "es", "fr", "sw", "ar", "pt"]) assert.equal(pick(code), code);
-  assert.equal(pick("sw-KE"), "sw");
+  for (const code of ["en", "es", "fr"]) assert.equal(pick(code), code);
+  assert.equal(pick("fr-FR"), "fr");
+  // (14 Dec 2026: told their language, Swahili, Arabic and Portuguese speech-to-text heard the English switch commands wrong)
+  for (const code of ["sw", "ar", "pt"]) assert.equal(pick(code), undefined, `${code} is found from the speech`);
   for (const code of FOUR) assert.equal(pick(code), undefined, `${code} is found from the speech`);
   assert.ok(server.includes("language: openAiRealtimeTranscriptionLanguage(language),"));
 });
@@ -178,19 +180,27 @@ test("the speech-to-text for the four uses the larger model and a hint in their 
   const server = read("server.js");
   const hints = /const OPENAI_NATIVE_TRANSCRIPTION_HINTS = \{[\s\S]*?\n\};/.exec(server)[0];
   const english = /const OPENAI_REALTIME_TRANSCRIPTION_HINT = "[^"]+";/.exec(server)[0];
-  const make = new Function(`${hints}\n${english}\n${grabFrom(server, "openAiRealtimeTranscriptionCode")}\n${grabFrom(server, "openAiRealtimeTranscriptionModel")}\n${grabFrom(server, "openAiRealtimeTranscriptionHint")}\nreturn { model: openAiRealtimeTranscriptionModel, hint: openAiRealtimeTranscriptionHint, english: OPENAI_REALTIME_TRANSCRIPTION_HINT };`)();
+  const commands = /const OPENAI_COMMAND_HINTS = \{[\s\S]*?\n\};/.exec(server)[0];
+  const make = new Function(`${hints}\n${english}\n${commands}\n${grabFrom(server, "openAiRealtimeTranscriptionCode")}\n${grabFrom(server, "openAiRealtimeTranscriptionModel")}\n${grabFrom(server, "openAiRealtimeTranscriptionHint")}\nreturn { model: openAiRealtimeTranscriptionModel, hint: openAiRealtimeTranscriptionHint, english: OPENAI_REALTIME_TRANSCRIPTION_HINT };`)();
   for (const code of FOUR) {
     assert.equal(make.model(code, {}), "gpt-4o-transcribe", code);
     assert.equal(make.model(`${code}-NG`, { OPENAI_REALTIME_NATIVE_TRANSCRIBE_MODEL: "gpt-x" }), "gpt-x", "it can be changed without a release");
     const hint = make.hint(code);
     assert.notEqual(hint, make.english, `${code} has its own hint`);
     assert.ok(hint.includes("Koach Learn") && hint.includes("English: Switch to English, Hausa, Amharic, Yoruba, Igbo, Kiswahili, French, Arabic, Spanish or Portuguese. Close the screen."), `${code}: names and the English commands (without them "Close the screen" was written in ${code})`);
-    assert.ok(hint.length < 220, "short: a long list can be echoed back on silence");
+    assert.ok(hint.length < 400, "short: a long list can be echoed back on silence (the page drops an echo: kyroIsHintEcho)");
   }
   assert.match(make.hint("am"), /[ሀ-፿]/, "the Amharic hint is in Ethiopic letters");
-  for (const code of ["en", "es", "fr", "sw", "ar", "pt"]) {
-    assert.equal(make.model(code, {}), "gpt-4o-mini-transcribe", `${code} is as before`);
-    assert.equal(make.hint(code), make.english);
+  assert.equal(make.model("en", {}), "gpt-4o-mini-transcribe", "English is as before");
+  assert.equal(make.hint("en"), make.english);
+  // (14 Dec 2026: the small model misheard their short commands: "Ghairi" as "Gyri", "Annuler" as "On me")
+  for (const code of ["es", "fr", "sw", "ar", "pt"]) {
+    assert.equal(make.model(code, {}), "gpt-4o-transcribe", code);
+    assert.ok(make.hint(code).startsWith(make.english) && make.hint(code).length > make.english.length, `${code} has its command words`);
+  }
+  // every language keeps the English switch commands, or a person cannot leave it by voice (live, 14 Dec 2026)
+  for (const code of ["es", "fr", "sw", "ar", "pt", ...FOUR]) {
+    assert.ok(make.hint(code).includes("Switch to English, Hausa, Amharic, Yoruba, Igbo, Kiswahili, French, Arabic, Spanish or Portuguese. Close the screen."), `${code}: the switch commands`);
   }
   const config = server.slice(server.indexOf("function openAiRealtimeSessionConfig("), server.indexOf("function openAiAgentsRealtimeClientConfig("));
   assert.ok(config.includes("model: openAiRealtimeTranscriptionModel(language, env),"));
@@ -479,7 +489,7 @@ test("a translation into these languages is given time to finish, and the Englis
   const call = server.slice(server.indexOf('"Use plain language suitable for rural, low-tech users."'), server.indexOf('provider = "openai-translation";'));
   assert.ok(call.includes("}, OPENAI_TRANSLATION_TIMEOUT_MS);"));
   const app = read("public/app.js");
-  assert.ok(app.includes('const translated = offered && !/^\[[A-Z]{2}\]\s/.test(offered) ? offered : responseMessage;'), "a caption keeps its words when no translation happened");
+  assert.ok(app.includes(String.raw`const translated = offered && !/^\[[A-Z]{2}\]\s/.test(offered) ? offered : responseMessage;`), "a caption keeps its words when no translation happened");
 });
 
 test("the sweep's fixes: the four keep the semantic turn detector, the line after a switch is said by the page, a no is answered in the person's language, and a translation is plain text", () => {
@@ -726,4 +736,58 @@ test("a screen redrawn in the person's language keeps the form under a list and 
   assert.equal(api.go({ response: "You have no upcoming reminders." }), true);
   await new Promise(resolve => setTimeout(resolve, 5));
   assert.deepEqual(added, ["buttons", "composer:reminders"]);
+});
+
+test("a change of language asked for in the person's own language changes it, and a sentence that only mentions one does not (14 Dec 2026)", () => {
+  const app = read("public/app.js");
+  const from = app.indexOf("const KYRO_OWN_SWITCH = ");
+  const code = new Function(app.slice(from, app.indexOf("function languageFromVoiceCommand(", from)) + "return kyroOwnLanguageSwitch;")();
+  for (const [said, want] of [["Cambia al inglés.", "en"], ["Cambiar a inglés", "en"], ["Cambia al amárico.", "am"], ["Cambia a Hausa.", "ha"], ["Passe à l'anglais", "en"], ["Changez en amharique.", "am"], ["Passe en haoussa", "ha"],
+    ["Mude para o Hausa.", "ha"], ["Mude para Amárico.", "am"], ["Trocar para inglês", "en"], ["Badilisha kwenda Kiingereza.", "en"], ["بدل إلى الهوسا.", "ha"], ["غير إلى الإنجليزية", "en"], ["سويتش تو إنجليش", "en"],
+    ["Cambia a español, por favor", "es"], ["Parlez français", "fr"], ["Ongea Kiswahili", "sw"], ["تحدث العربية", "ar"]]) assert.equal(code(said), want, said);
+  for (const said of ["Hablo español.", "Je parle français.", "Eu falo português.", "Ninazungumza Kiswahili.", "أتحدث العربية.", "¿Cómo cambia el clima en Egipto?", "Busca cursos en inglés.", "Que se passe-t-il en Égypte ?", "Mude para Lagos.", ""]) {
+    assert.equal(code(said), "", said);
+  }
+});
+
+test("the voice tool's own English command starts a form in the chosen language, and Igbo misheard as Ibil is still Igbo (14 Dec 2026)", () => {
+  const app = read("public/app.js");
+  const tool = app.slice(app.indexOf("function kyroToolCallWithNames("), app.indexOf("\nasync function callNexusOpenAiRealtimeTool("));
+  assert.ok(tool.includes("languageCode() !== \"en\" && typeof kyroStarterRequest === \"function\" && kyroStarterRequest(worded)) kyroAskedInEnglishAt = Date.now();"), "kept language: the form does not switch to English");
+  const from = app.indexOf("const KYRO_OWN_SWITCH = ");
+  const to = app.indexOf("\nfunction ", app.indexOf("function languageFromVoiceCommand(") + 10);
+  const code = new Function(app.slice(from, to) + "\nreturn languageFromVoiceCommand;")();
+  for (const said of ["Switch to Ibil.", "Switch to Ebal", "Switch to Igbo."]) assert.equal(code(said), "ig", said);
+  const server = read("server.js");
+  for (const words of ["የንግድ እቅድ፣", "kọ ètò ìṣòwò,", "dee atụmatụ azụmahịa,"]) assert.ok(server.includes(words), `the business plan is in the hearing hint: ${words}`);
+});
+
+test("a request made of words the hint has, without the hint's commas, is heard; an Igbo request is not English (14 Dec 2026)", () => {
+  const app = read("public/app.js");
+  const from = app.indexOf("function kyroIsHintEcho(");
+  const echo = new Function("let kyroTranscriptionHint = '';\n" + app.slice(from, app.indexOf("\n}\n", from) + 3) + "return kyroIsHintEcho;")();
+  const server = read("server.js");
+  const commands = new Function(/const OPENAI_COMMAND_HINTS = \{[\s\S]*?\n\};/.exec(server)[0] + "\nreturn OPENAI_COMMAND_HINTS;")();
+  for (const [code, said] of [["am", "የንግድ እቅድ እንድጽፍ እርዳኝ።"], ["yo", "Ràn mí lọ́wọ́ láti kọ ètò ìṣòwò."], ["ig", "Nyere m aka dee atụmatụ azụmahịa."]]) assert.equal(echo(said, commands[code]), false, said);
+  // the hint coming back on silence, whole or in part
+  for (const code of Object.keys(commands)) assert.equal(echo(commands[code], commands[code]), true, code);
+  const { detectLanguage } = require("../../public/kyro-voice-intake.js");
+  assert.equal(detectLanguage("Nyere m aka dee atụmatụ azụmahịa."), null);
+  assert.equal(detectLanguage("Write my business plan."), "en");
+  assert.equal(detectLanguage("That’s all, please."), "en");
+});
+
+test("a switch cut short is finished by the language's name, and a name on its own otherwise changes nothing (14 Dec 2026)", () => {
+  const app = read("public/app.js");
+  const from = app.indexOf("let kyroHalfSwitchAt = 0;");
+  const rest = new Function(app.slice(from, app.indexOf("\n}\n", from) + 3) + "return kyroRestOfSwitch;")();
+  assert.equal(rest("English."), "", "nothing was cut short");
+  assert.equal(rest("Switch."), "");
+  assert.equal(rest("English."), "Switch to english");
+  assert.equal(rest("to Hausa"), "Switch to hausa");
+  assert.equal(rest("Switch to..."), "");
+  assert.equal(rest("Igbo, please"), "Switch to igbo");
+  for (const said of ["Show me English courses.", "What is Hausa?", "Gary", ""]) assert.equal(rest(said), "", said);
+  const route = app.slice(app.indexOf("function routeKyroVoiceIntakeTranscript("), app.indexOf("function routeKyroVoiceIntakeTranscript(") + 12000);
+  assert.ok(route.includes("void kyroSwitchLanguageBySpeech(restOfSwitch);"));
 });

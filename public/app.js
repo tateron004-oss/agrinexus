@@ -7121,28 +7121,28 @@ const voiceStopTranslations = {
     "Hello": "Hola",
     "Stop": "Detener",
     "Stop speaking": "Detener voz",
-    "Stopped. I am ready when you are.": "Detenido. Estoy listo cuando usted lo este.",
-    "Stopped. Ask me the next question or tell me where to go next.": "Detenido. Hagame la siguiente pregunta o digame a donde ir despues.",
-    "Nexus stopped speaking": "Nexus dejo de hablar",
-    "I stopped speaking and I am ready for the next instruction.": "Deje de hablar y estoy listo para la siguiente instruccion."
+    "Stopped. I am ready when you are.": "Detenido. Estoy listo cuando usted lo esté.",
+    "Stopped. Ask me the next question or tell me where to go next.": "Detenido. Hágame la siguiente pregunta o dígame a dónde ir después.",
+    "Nexus stopped speaking": "Nexus dejó de hablar",
+    "I stopped speaking and I am ready for the next instruction.": "Dejé de hablar y estoy listo para la siguiente instrucción."
   },
   pt: {
-    "Hello": "Ola",
+    "Hello": "Olá",
     "Stop": "Parar",
     "Stop speaking": "Parar voz",
-    "Stopped. I am ready when you are.": "Parei. Estou pronto quando voce estiver.",
-    "Stopped. Ask me the next question or tell me where to go next.": "Parei. Faca a proxima pergunta ou diga para onde devo ir.",
+    "Stopped. I am ready when you are.": "Parei. Estou pronto quando você estiver.",
+    "Stopped. Ask me the next question or tell me where to go next.": "Parei. Faça a próxima pergunta ou diga para onde devo ir.",
     "Nexus stopped speaking": "Nexus parou de falar",
-    "I stopped speaking and I am ready for the next instruction.": "Parei de falar e estou pronto para a proxima instrucao."
+    "I stopped speaking and I am ready for the next instruction.": "Parei de falar e estou pronto para a próxima instrução."
   },
   fr: {
     "Hello": "Bonjour",
-    "Stop": "Arreter",
-    "Stop speaking": "Arreter la voix",
-    "Stopped. I am ready when you are.": "Arrete. Je suis pret quand vous l'etes.",
-    "Stopped. Ask me the next question or tell me where to go next.": "Arrete. Posez-moi la prochaine question ou dites-moi ou aller ensuite.",
-    "Nexus stopped speaking": "Nexus a arrete de parler",
-    "I stopped speaking and I am ready for the next instruction.": "J'ai arrete de parler et je suis pret pour la prochaine instruction."
+    "Stop": "Arrêter",
+    "Stop speaking": "Arrêter la voix",
+    "Stopped. I am ready when you are.": "Arrêté. Je suis prêt quand vous l'êtes.",
+    "Stopped. Ask me the next question or tell me where to go next.": "Arrêté. Posez-moi la prochaine question ou dites-moi où aller ensuite.",
+    "Nexus stopped speaking": "Nexus a arrêté de parler",
+    "I stopped speaking and I am ready for the next instruction.": "J'ai arrêté de parler et je suis prêt pour la prochaine instruction."
   },
   sw: {
     "Hello": "Habari",
@@ -7240,30 +7240,30 @@ const workspaceTranslations = {
   fr: {
     "Dashboard": "Tableau de bord",
     "Choose a simple action, run a pilot, or open a live module.": "Choisissez une action simple, lancez un pilote ou ouvrez un module actif.",
-    "Learning & Development": "Apprentissage et developpement",
-    "Start courses, complete lessons, issue certificates, and translate training content.": "Commencez des cours, terminez des lecons, emettez des certificats et traduisez le contenu de formation.",
-    "Workforce": "Main-d'oeuvre",
-    "Apply for roles, review skill gaps, plan shifts, and track workforce readiness.": "Postulez a des roles, examinez les ecarts de competences, planifiez les quarts et suivez la preparation.",
-    "AFAYAI Health": "Sante AFAYAI",
-    "Run accessible telehealth, triage visits, care plans, and patient support workflows.": "Lancez la telesante accessible, le triage, les plans de soins et les flux de soutien patient.",
+    "Learning & Development": "Apprentissage et développement",
+    "Start courses, complete lessons, issue certificates, and translate training content.": "Commencez des cours, terminez des leçons, émettez des certificats et traduisez le contenu de formation.",
+    "Workforce": "Main-d'œuvre",
+    "Apply for roles, review skill gaps, plan shifts, and track workforce readiness.": "Postulez à des rôles, examinez les écarts de compétences, planifiez les quarts et suivez la préparation.",
+    "AFAYAI Health": "Santé AFAYAI",
+    "Run accessible telehealth, triage visits, care plans, and patient support workflows.": "Lancez la télésanté accessible, le triage, les plans de soins et les flux de soutien patient.",
     "Agritrade": "Agritrade",
-    "Manage crops, buyers, orders, logistics, wallet actions, and market support.": "Gerez cultures, acheteurs, commandes, logistique, wallet et support marche.",
+    "Manage crops, buyers, orders, logistics, wallet actions, and market support.": "Gérez cultures, acheteurs, commandes, logistique, wallet et support marché.",
     "Map & AI": "Carte et IA",
-    "View country operations, drone missions, provider status, and location intelligence.": "Consultez operations pays, missions drone, etat fournisseur et intelligence geographique.",
+    "View country operations, drone missions, provider status, and location intelligence.": "Consultez opérations pays, missions drone, état fournisseur et intelligence géographique.",
     "Agent AI": "Agent IA",
-    "Use voice or text commands to route tasks across the platform.": "Utilisez la voix ou le texte pour orienter les taches dans toute la plateforme.",
-    "Integrations": "Integrations",
-    "Check live engine status, provider endpoints, API readiness, and production setup.": "Verifiez l'etat des moteurs, endpoints fournisseurs, API et configuration production.",
+    "Use voice or text commands to route tasks across the platform.": "Utilisez la voix ou le texte pour orienter les tâches dans toute la plateforme.",
+    "Integrations": "Intégrations",
+    "Check live engine status, provider endpoints, API readiness, and production setup.": "Vérifiez l'état des moteurs, points de terminaison fournisseurs, API et configuration production.",
     "Admin": "Admin",
-    "Review subscribers, system readiness, evidence, and operator controls.": "Revoyez abonnes, preparation systeme, preuves et controles operateur.",
-    "Stop": "Arreter",
-    "Stop speaking": "Arreter la voix",
-    "Stopped. I am ready when you are.": "Arrete. Je suis pret quand vous l'etes.",
-    "Stopped. Ask me the next question or tell me where to go next.": "Arrete. Posez-moi la prochaine question ou dites-moi ou aller ensuite.",
-    "Nexus stopped speaking": "Nexus a arrete de parler",
-    "I stopped speaking and I am ready for the next instruction.": "J'ai arrete de parler et je suis pret pour la prochaine instruction.",
+    "Review subscribers, system readiness, evidence, and operator controls.": "Revoyez abonnés, préparation système, preuves et contrôles opérateur.",
+    "Stop": "Arrêter",
+    "Stop speaking": "Arrêter la voix",
+    "Stopped. I am ready when you are.": "Arrêté. Je suis prêt quand vous l'êtes.",
+    "Stopped. Ask me the next question or tell me where to go next.": "Arrêté. Posez-moi la prochaine question ou dites-moi où aller ensuite.",
+    "Nexus stopped speaking": "Nexus a arrêté de parler",
+    "I stopped speaking and I am ready for the next instruction.": "J'ai arrêté de parler et je suis prêt pour la prochaine instruction.",
     "Profile": "Profil",
-    "Manage user settings, accessibility preferences, language, and saved progress.": "Gerez parametres, preferences d'accessibilite, langue et progression sauvegardee."
+    "Manage user settings, accessibility preferences, language, and saved progress.": "Gérez paramètres, préférences d'accessibilité, langue et progression sauvegardée."
   },
   sw: {
     "Dashboard": "Dashibodi",
@@ -7445,7 +7445,61 @@ const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, character =>
   "'": "&#39;"
 }[character]));
 const learningCopy = {
-  en: {
+  es: {
+    studio: "Sala de estudio",
+    title: "Aprender y crecer",
+    intro: "Prepárese con cursos guiados, preguntas de práctica, certificados y destrezas útiles para el trabajo.",
+    readiness: "Preparación",
+    focus: "En qué está ahora",
+    choose: "Elija un curso",
+    emptySummary: "Empiece un curso para comenzar a tener un registro comprobado de lo que aprende.",
+    quiz: "Terminar la prueba",
+    certificate: "Entregar certificado",
+    completeLesson: "Terminar la lección",
+    record: "Registro de aprendizaje",
+    certificates: "Certificados",
+    allTracks: "Todos los temas",
+    complete: "completado",
+    status: "Estado",
+    impact: "Cuánto le ayuda a prepararse",
+    duration: "Duración",
+    continueCourse: "Seguir el curso",
+    startCourse: "Empezar el curso",
+    path: "Camino de aprendizaje",
+    active: "Curso actual",
+    hours: "Horas de estudio",
+    streak: "Días seguidos",
+    score: "Nota de la prueba",
+    noCertificates: "Todavía no tiene certificados.",
+    action: "acción(es)"
+  }, pt: {
+    studio: "Sala de estudos",
+    title: "Aprender e crescer",
+    intro: "Prepare-se com cursos guiados, perguntas para treinar, certificados e habilidades úteis para o trabalho.",
+    readiness: "Preparação",
+    focus: "Onde você está agora",
+    choose: "Escolha um curso",
+    emptySummary: "Comece um curso para começar a ter um registro comprovado do que você aprende.",
+    quiz: "Terminar o teste",
+    certificate: "Emitir certificado",
+    completeLesson: "Terminar a aula",
+    record: "Registro de aprendizado",
+    certificates: "Certificados",
+    allTracks: "Todos os temas",
+    complete: "concluído",
+    status: "Situação",
+    impact: "Quanto ajuda no seu preparo",
+    duration: "Duração",
+    continueCourse: "Continuar o curso",
+    startCourse: "Começar o curso",
+    path: "Caminho de aprendizado",
+    active: "Curso atual",
+    hours: "Horas de estudo",
+    streak: "Dias seguidos",
+    score: "Nota do teste",
+    noCertificates: "Você ainda não tem certificados.",
+    action: "ação(ões)"
+  }, en: {
     studio: "Learning studio",
     title: "Learning & Development",
     intro: "Build readiness through guided courses, quizzes, certificates, and workforce-aligned skills.",
@@ -7475,15 +7529,15 @@ const learningCopy = {
   },
   fr: {
     studio: "Studio d'apprentissage",
-    title: "Apprentissage et developpement",
-    intro: "Renforcez la preparation avec des cours guides, des quiz, des certificats et des competences professionnelles.",
-    readiness: "Preparation",
-    focus: "Priorite actuelle",
+    title: "Apprentissage et développement",
+    intro: "Renforcez la préparation avec des cours guidés, des quiz, des certificats et des compétences professionnelles.",
+    readiness: "Préparation",
+    focus: "Priorité actuelle",
     choose: "Choisir un cours",
     emptySummary: "Commencez un cours pour creer un dossier d'apprentissage verifie.",
     quiz: "Terminer le quiz",
-    certificate: "Emettre le certificat",
-    completeLesson: "Terminer la lecon",
+    certificate: "Émettre le certificat",
+    completeLesson: "Terminer la leçon",
     record: "Dossier d'apprentissage",
     certificates: "Certificats",
     allTracks: "Toutes les pistes",
@@ -7695,27 +7749,27 @@ const platformCopy = {
     languageToast: "Platform language updated"
   },
   fr: {
-    nav: ["Tableau de bord", "Apprentissage", "Main-d'oeuvre", "Sante AFAYAI", "Agritrade", "Carte et IA", "Agent IA", "Integrations", "Admin", "Profil"],
-    logout: "Deconnexion",
+    nav: ["Tableau de bord", "Apprentissage", "Main-d'œuvre", "Santé AFAYAI", "Agritrade", "Carte et IA", "Agent IA", "Intégrations", "Admin", "Profil"],
+    logout: "Déconnexion",
     dashboardTitle: "Tableau de commande",
-    dashboardIntro: "Lancez les flux d'apprentissage, de main-d'oeuvre, de sante, de commerce, d'IA et d'integration depuis une seule file operationnelle.",
-    learningTitle: "Apprentissage et developpement",
-    learningIntro: "Renforcez la preparation avec des cours guides, des quiz, des certificats et des competences professionnelles.",
-    workforceTitle: "Pipeline main-d'oeuvre",
-    workforceIntro: "Passez de la preparation aux candidatures, entretiens, mentors, quarts planifies et opportunites remunerees.",
-    healthTitle: "Sante AFAYAI",
-    healthIntro: "Gerez les admissions patient, l'escalade representant, les revues securite et les plans de soins supervises.",
+    dashboardIntro: "Lancez les flux d'apprentissage, de main-d'œuvre, de santé, de commerce, d'IA et d'intégration depuis une seule file opérationnelle.",
+    learningTitle: "Apprentissage et développement",
+    learningIntro: "Renforcez la préparation avec des cours guidés, des quiz, des certificats et des compétences professionnelles.",
+    workforceTitle: "Pipeline main-d'œuvre",
+    workforceIntro: "Passez de la préparation aux candidatures, entretiens, mentors, quarts planifiés et opportunités rémunérées.",
+    healthTitle: "Santé AFAYAI",
+    healthIntro: "Gérez les admissions patient, l'escalade représentant, les revues sécurité et les plans de soins supervisés.",
     tradeTitle: "Agritech + Agritrade",
-    tradeIntro: "Gerez lots produits, interet acheteur, transactions wallet, points de route et passations logistiques.",
+    tradeIntro: "Gérez lots produits, intérêt acheteur, transactions wallet, points de route et passations logistiques.",
     mapTitle: "Carte globale et IA",
-    mapIntro: "Surveillez pays, routes, fournisseurs et recommandations IA depuis une vue operationnelle.",
-    integrationsTitle: "Integrations",
-    integrationsIntro: "Surveillez les chemins fournisseurs locaux et prets pour le direct dans tous les modules.",
-    adminTitle: "Salle de controle admin",
-    adminIntro: "Revoyez utilisateurs, sante modules, activite fournisseurs et evenements d'audit.",
-    profileTitle: "Profil unifie",
-    profileIntro: "Le profil reflete l'etat backend engage dans tous les domaines.",
-    languageToast: "Langue de la plateforme mise a jour"
+    mapIntro: "Surveillez pays, routes, fournisseurs et recommandations IA depuis une vue opérationnelle.",
+    integrationsTitle: "Intégrations",
+    integrationsIntro: "Surveillez les chemins fournisseurs locaux et prêts pour le direct dans tous les modules.",
+    adminTitle: "Salle de contrôle admin",
+    adminIntro: "Revoyez utilisateurs, santé modules, activité fournisseurs et événements d'audit.",
+    profileTitle: "Profil unifié",
+    profileIntro: "Le profil reflète l'état backend engagé dans tous les domaines.",
+    languageToast: "Langue de la plateforme mise à jour"
   },
   sw: {
     nav: ["Dashibodi", "Mafunzo", "Nguvukazi", "Afya AFAYAI", "Agritrade", "Ramani na AI", "Wakala AI", "Miunganisho", "Admin", "Wasifu"],
@@ -7746,44 +7800,44 @@ const platformCopy = {
     dashboardTitle: "Panel de mando",
     dashboardIntro: "Inicie flujos reales de aprendizaje, trabajo, salud, comercio, IA e integraciones desde una sola cola.",
     learningTitle: "Aprendizaje y desarrollo",
-    learningIntro: "Construya preparacion con cursos guiados, pruebas, certificados y habilidades para el trabajo.",
+    learningIntro: "Construya preparación con cursos guiados, pruebas, certificados y habilidades para el trabajo.",
     workforceTitle: "Ruta laboral",
-    workforceIntro: "Pase de la preparacion a solicitudes, entrevistas, mentores, turnos y oportunidades pagadas.",
+    workforceIntro: "Pase de la preparación a solicitudes, entrevistas, mentores, turnos y oportunidades pagadas.",
     healthTitle: "Salud AFAYAI",
     healthIntro: "Gestione admisiones, apoyo de representantes, revisiones de seguridad y planes de cuidado.",
     tradeTitle: "Agritech + Agritrade",
-    tradeIntro: "Gestione cultivos, compradores, pedidos, pagos, rutas y logistica.",
+    tradeIntro: "Gestione cultivos, compradores, pedidos, pagos, rutas y logística.",
     mapTitle: "Mapa global e IA",
-    mapIntro: "Monitoree paises, rutas, proveedores y recomendaciones de IA desde una vista operativa.",
+    mapIntro: "Monitoree países, rutas, proveedores y recomendaciones de IA desde una vista operativa.",
     integrationsTitle: "Integraciones",
-    integrationsIntro: "Revise motores, proveedores, API y configuracion de produccion.",
+    integrationsIntro: "Revise motores, proveedores, API y configuración de producción.",
     adminTitle: "Sala de control admin",
-    adminIntro: "Revise usuarios, salud de modulos, actividad de proveedores y eventos de auditoria.",
+    adminIntro: "Revise usuarios, salud de módulos, actividad de proveedores y eventos de auditoría.",
     profileTitle: "Perfil unificado",
     profileIntro: "El perfil refleja el estado guardado en todos los dominios de la plataforma.",
     languageToast: "Idioma de la plataforma actualizado"
   },
   pt: {
-    nav: ["Painel", "Aprendizagem", "Trabalho", "Saude AFAYAI", "Agritrade", "Mapa e IA", "Agente IA", "Integracoes", "Admin", "Perfil"],
+    nav: ["Painel", "Aprendizagem", "Trabalho", "Saúde AFAYAI", "Agritrade", "Mapa e IA", "Agente IA", "Integrações", "Admin", "Perfil"],
     logout: "Sair",
     dashboardTitle: "Painel de comando",
-    dashboardIntro: "Inicie fluxos de aprendizagem, trabalho, saude, comercio, IA e integracoes a partir de uma fila operacional.",
+    dashboardIntro: "Inicie fluxos de aprendizagem, trabalho, saúde, comércio, IA e integrações a partir de uma fila operacional.",
     learningTitle: "Aprendizagem e desenvolvimento",
-    learningIntro: "Construa preparacao com cursos guiados, testes, certificados e competencias para o trabalho.",
+    learningIntro: "Construa preparação com cursos guiados, testes, certificados e competências para o trabalho.",
     workforceTitle: "Caminho de trabalho",
-    workforceIntro: "Passe da preparacao para candidaturas, entrevistas, mentores, turnos e oportunidades pagas.",
-    healthTitle: "Saude AFAYAI",
-    healthIntro: "Prepare acesso a cuidados, telehealth, farmacia, clinica movel e revisao de seguranca sem substituir profissionais.",
+    workforceIntro: "Passe da preparação para candidaturas, entrevistas, mentores, turnos e oportunidades pagas.",
+    healthTitle: "Saúde AFAYAI",
+    healthIntro: "Prepare acesso a cuidados, telessaúde, farmácia, clínica móvel e revisão de segurança sem substituir profissionais.",
     tradeTitle: "Agritech + Agritrade",
-    tradeIntro: "Revise produtos, compradores, rotas e perguntas antes de qualquer transacao.",
+    tradeIntro: "Revise produtos, compradores, rotas e perguntas antes de qualquer transação.",
     mapTitle: "Mapa global e IA",
-    mapIntro: "Revise paises, rotas, provedores e recomendacoes de IA em uma vista operacional.",
-    integrationsTitle: "Integracoes",
-    integrationsIntro: "Revise motores, provedores, APIs e configuracao de producao.",
+    mapIntro: "Revise países, rotas, provedores e recomendações de IA em uma vista operacional.",
+    integrationsTitle: "Integrações",
+    integrationsIntro: "Revise motores, provedores, APIs e configuração de produção.",
     adminTitle: "Sala de controle admin",
-    adminIntro: "Revise usuarios, saude dos modulos, atividade de provedores e eventos de auditoria.",
+    adminIntro: "Revise usuários, saúde dos módulos, atividade de provedores e eventos de auditoria.",
     profileTitle: "Perfil unificado",
-    profileIntro: "O perfil reflete o estado salvo em todos os dominios da plataforma.",
+    profileIntro: "O perfil reflete o estado salvo em todos os domínios da plataforma.",
     languageToast: "Idioma da plataforma atualizado"
   },
   ar: {
@@ -7905,203 +7959,203 @@ const platformCopy = {
 
 const contentTranslations = {
   es: {
-    "Nexus, what can you do": "Nexus, que puedes hacer",
+    "Nexus, what can you do": "Nexus, ¿qué puedes hacer?",
     "Nexus, show voice help": "Nexus, muestra ayuda de voz",
-    "Nexus, run full mission": "Nexus, ejecuta la mision completa",
+    "Nexus, run full mission": "Nexus, ejecuta la misión completa",
     "Nexus, test provider engines": "Nexus, prueba los motores de proveedores",
     "Nexus, open learning": "Nexus, abre aprendizaje",
     "Nexus, open workforce": "Nexus, abre trabajo",
     "Nexus, open telehealth": "Nexus, abre telesalud",
     "Nexus, open agritrade": "Nexus, abre Agritrade",
     "Nexus, open maps": "Nexus, abre mapas",
-    "Nexus, build captions": "Nexus, crea subtitulos",
-    "Nexus, create audio guide": "Nexus, crea guia de audio",
-    "Nexus, complete my lesson": "Nexus, completa mi leccion",
+    "Nexus, build captions": "Nexus, crea subtítulos",
+    "Nexus, create audio guide": "Nexus, crea guía de audio",
+    "Nexus, complete my lesson": "Nexus, completa mi lección",
     "Nexus, issue my certificate": "Nexus, emite mi certificado",
-    "Nexus, apply for that job": "Nexus, ayudame a solicitar ese trabajo",
+    "Nexus, apply for that job": "Nexus, ayúdame a solicitar ese trabajo",
     "Nexus, review my workforce gaps": "Nexus, revisa mis brechas laborales",
     "Nexus, schedule my shift": "Nexus, programa mi turno",
-    "Nexus, prepare me for an interview": "Nexus, preparame para una entrevista",
-    "Nexus, start telehealth intake": "Nexus, inicia admision de telesalud",
-    "Nexus, connect me to a provider": "Nexus, conectame con un proveedor",
+    "Nexus, prepare me for an interview": "Nexus, prepárame para una entrevista",
+    "Nexus, start telehealth intake": "Nexus, inicia admisión de telesalud",
+    "Nexus, connect me to a provider": "Nexus, conéctame con un proveedor",
     "Nexus, capture vitals": "Nexus, captura signos vitales",
     "Nexus, create a referral": "Nexus, crea una referencia",
     "Nexus, schedule my follow-up": "Nexus, programa mi seguimiento",
-    "Hey AgriTrade, speak French": "AgriTrade, habla frances",
+    "Hey AgriTrade, speak French": "AgriTrade, habla francés",
     "Hey AgriTrade, switch to Kiswahili": "AgriTrade, cambia a kiswahili",
-    "Hey AgriTrade, use Arabic": "AgriTrade, usa arabe",
-    "Hey AgriTrade, change language to Spanish": "AgriTrade, cambia el idioma a espanol",
+    "Hey AgriTrade, use Arabic": "AgriTrade, usa árabe",
+    "Hey AgriTrade, change language to Spanish": "AgriTrade, cambia el idioma a español",
     "Nexus, contact my buyer": "Nexus, contacta a mi comprador",
     "Nexus, create buyer order": "Nexus, crea pedido de comprador",
     "Nexus, run drone scan": "Nexus, ejecuta escaneo de dron",
-    "Hey AgriTrade, how can we improve operational efficiency": "AgriTrade, como podemos mejorar la eficiencia operativa",
-    "Hey AgriTrade, prepare a buyer update": "AgriTrade, prepara una actualizacion para el comprador",
-    "Hey AgriTrade, brief the logistics team": "AgriTrade, informa al equipo de logistica",
+    "Hey AgriTrade, how can we improve operational efficiency": "AgriTrade, ¿cómo podemos mejorar la eficiencia operativa?",
+    "Hey AgriTrade, prepare a buyer update": "AgriTrade, prepara una actualización para el comprador",
+    "Hey AgriTrade, brief the logistics team": "AgriTrade, informa al equipo de logística",
     "Nexus, assign field task": "Nexus, asigna tarea de campo",
     "Nexus, check my route risk": "Nexus, revisa el riesgo de mi ruta",
-    "Start here": "Empiece aqui",
+    "Start here": "Empiece aquí",
     "Go to a workspace": "Ir a un espacio",
     "Learning": "Aprendizaje",
     "Workforce": "Trabajo",
     "Telehealth": "Telesalud",
     "Farm, Trade, And Drones": "Campo, comercio y drones",
     "Use these when someone is new to the platform.": "Use estas frases cuando alguien es nuevo en la plataforma.",
-    "Open the main work areas without searching menus.": "Abra las areas principales sin buscar menus.",
-    "Run training, accessibility, and certificate workflows.": "Ejecute capacitacion, accesibilidad y certificados.",
+    "Open the main work areas without searching menus.": "Abra las áreas principales sin buscar menús.",
+    "Run training, accessibility, and certificate workflows.": "Ejecute capacitación, accesibilidad y certificados.",
     "Help a user find, prepare for, and apply to work.": "Ayude a una persona a encontrar, prepararse y solicitar trabajo.",
-    "Guide patients through care access and support.": "Guie pacientes hacia acceso y apoyo de salud.",
-    "Support farmers, buyers, field teams, and crop intelligence.": "Apoye agricultores, compradores, equipos de campo e inteligencia de cultivos.",
+    "Guide patients through care access and support.": "Guíe a pacientes hacia acceso y apoyo de salud.",
+    "Support farmers, buyers, field teams, and crop intelligence.": "Apoye a agricultores, compradores, equipos de campo e inteligencia de cultivos.",
     "Behavior": "Comportamiento",
-    "Assistant readiness": "Preparacion del asistente",
+    "Assistant readiness": "Preparación del asistente",
     "Progress": "Progreso",
     "Ready": "Listo",
     "Stop": "Detener",
     "Stop speaking": "Detener voz",
-    "Stopped. I am ready when you are.": "Detenido. Estoy listo cuando usted lo este.",
-    "Stopped. Ask me the next question or tell me where to go next.": "Detenido. Hagame la siguiente pregunta o digame a donde ir despues.",
-    "Nexus stopped speaking": "Nexus dejo de hablar",
-    "I stopped speaking and I am ready for the next instruction.": "Deje de hablar y estoy listo para la siguiente instruccion.",
-    "Language changed to Spanish. AgriTrade phrases and responses will use Spanish.": "Idioma cambiado a espanol. Las frases y respuestas de AgriTrade usaran espanol."
+    "Stopped. I am ready when you are.": "Detenido. Estoy listo cuando usted lo esté.",
+    "Stopped. Ask me the next question or tell me where to go next.": "Detenido. Hágame la siguiente pregunta o dígame a dónde ir después.",
+    "Nexus stopped speaking": "Nexus dejó de hablar",
+    "I stopped speaking and I am ready for the next instruction.": "Dejé de hablar y estoy listo para la siguiente instrucción.",
+    "Language changed to Spanish. AgriTrade phrases and responses will use Spanish.": "Idioma cambiado a español. Las frases y respuestas de AgriTrade usarán español."
   },
   fr: {
-    "Nexus, apply for that job": "Nexus, aide-moi a postuler a cet emploi",
-    "Nexus, what can you do": "Nexus, que peux-tu faire",
+    "Nexus, apply for that job": "Nexus, aide-moi à postuler à cet emploi",
+    "Nexus, what can you do": "Nexus, que peux-tu faire ?",
     "Nexus, show voice help": "Nexus, affiche l'aide vocale",
-    "Nexus, run full mission": "Nexus, lance la mission complete",
+    "Nexus, run full mission": "Nexus, lance la mission complète",
     "Nexus, test provider engines": "Nexus, teste les moteurs fournisseurs",
     "Nexus, open learning": "Nexus, ouvre l'apprentissage",
-    "Nexus, open workforce": "Nexus, ouvre la main-d'oeuvre",
-    "Nexus, open telehealth": "Nexus, ouvre la telesante",
+    "Nexus, open workforce": "Nexus, ouvre la main-d'œuvre",
+    "Nexus, open telehealth": "Nexus, ouvre la télésanté",
     "Nexus, open agritrade": "Nexus, ouvre agritrade",
     "Nexus, open maps": "Nexus, ouvre les cartes",
     "Nexus, open admin": "Nexus, ouvre l'administration",
-    "Nexus, build captions": "Nexus, cree les sous-titres",
-    "Nexus, create audio guide": "Nexus, cree le guide audio",
-    "Nexus, complete my lesson": "Nexus, termine ma lecon",
-    "Nexus, issue my certificate": "Nexus, emets mon certificat",
-    "Nexus, review my workforce gaps": "Nexus, analyse mes ecarts de preparation",
+    "Nexus, build captions": "Nexus, crée les sous-titres",
+    "Nexus, create audio guide": "Nexus, crée le guide audio",
+    "Nexus, complete my lesson": "Nexus, termine ma leçon",
+    "Nexus, issue my certificate": "Nexus, émets mon certificat",
+    "Nexus, review my workforce gaps": "Nexus, analyse mes écarts de préparation",
     "Nexus, schedule my shift": "Nexus, planifie mon quart",
-    "Nexus, prepare me for an interview": "Nexus, prepare-moi pour un entretien",
-    "Nexus, start telehealth intake": "Nexus, demarre l'admission telesante",
-    "Nexus, connect me to a provider": "Nexus, connecte-moi a un fournisseur",
+    "Nexus, prepare me for an interview": "Nexus, prépare-moi pour un entretien",
+    "Nexus, start telehealth intake": "Nexus, démarre l'admission télésanté",
+    "Nexus, connect me to a provider": "Nexus, connecte-moi à un fournisseur",
     "Nexus, capture vitals": "Nexus, capture les signes vitaux",
-    "Nexus, create a referral": "Nexus, cree une reference",
+    "Nexus, create a referral": "Nexus, crée une référence",
     "Nexus, schedule my follow-up": "Nexus, planifie mon suivi",
-    "Hey AgriTrade, speak French": "AgriTrade, parle francais",
+    "Hey AgriTrade, speak French": "AgriTrade, parle français",
     "Hey AgriTrade, switch to Kiswahili": "AgriTrade, passe en kiswahili",
     "Hey AgriTrade, use Arabic": "AgriTrade, utilise l'arabe",
     "Hey AgriTrade, change language to Spanish": "AgriTrade, change la langue en espagnol",
     "Nexus, contact my buyer": "Nexus, contacte mon acheteur",
-    "Nexus, create buyer order": "Nexus, cree une commande acheteur",
+    "Nexus, create buyer order": "Nexus, crée une commande acheteur",
     "Nexus, run drone scan": "Nexus, lance le scan drone",
-    "Hey AgriTrade, how can we improve operational efficiency": "AgriTrade, comment ameliorer l'efficacite operationnelle",
-    "Hey AgriTrade, prepare a buyer update": "AgriTrade, prepare une mise a jour acheteur",
-    "Hey AgriTrade, brief the logistics team": "AgriTrade, informe l'equipe logistique",
-    "Nexus, assign field task": "Nexus, assigne une tache terrain",
-    "Nexus, check my route risk": "Nexus, verifie le risque de mon trajet",
+    "Hey AgriTrade, how can we improve operational efficiency": "AgriTrade, comment améliorer l'efficacité opérationnelle ?",
+    "Hey AgriTrade, prepare a buyer update": "AgriTrade, prépare une mise à jour acheteur",
+    "Hey AgriTrade, brief the logistics team": "AgriTrade, informe l'équipe logistique",
+    "Nexus, assign field task": "Nexus, assigne une tâche terrain",
+    "Nexus, check my route risk": "Nexus, vérifie le risque de mon trajet",
     "Command help": "Aide commandes",
     "Say or tap a command": "Dites ou touchez une commande",
     "Voice help": "Aide vocale",
-    "Voice command help is open. Say a command or tap one to run it.": "L'aide vocale est ouverte. Dites une commande ou touchez-la pour l'executer.",
+    "Voice command help is open. Say a command or tap one to run it.": "L'aide vocale est ouverte. Dites une commande ou touchez-la pour l'exécuter.",
     "Voice command help opened": "Aide vocale ouverte",
-    "Voice command help closed": "Aide vocale fermee",
-    "Go to a workspace": "Aller a un espace de travail",
-    "Use these when someone is new to the platform.": "Utilisez ceci quand une personne decouvre la plateforme.",
+    "Voice command help closed": "Aide vocale fermée",
+    "Go to a workspace": "Aller à un espace de travail",
+    "Use these when someone is new to the platform.": "Utilisez ceci quand une personne découvre la plateforme.",
     "Open the main work areas without searching menus.": "Ouvrez les espaces principaux sans chercher dans les menus.",
-    "Run training, accessibility, and certificate workflows.": "Lancez les flux de formation, accessibilite et certificat.",
-    "Help a user find, prepare for, and apply to work.": "Aidez un utilisateur a trouver, preparer et demander un emploi.",
-    "Telehealth": "Telesante",
-    "Guide patients through care access and support.": "Guidez les patients vers l'acces aux soins et au support.",
+    "Run training, accessibility, and certificate workflows.": "Lancez les flux de formation, accessibilité et certificat.",
+    "Help a user find, prepare for, and apply to work.": "Aidez un utilisateur à trouver, préparer et demander un emploi.",
+    "Telehealth": "Télésanté",
+    "Guide patients through care access and support.": "Guidez les patients vers l'accès aux soins et au support.",
     "Farm, Trade, And Drones": "Ferme, commerce et drones",
-    "Support farmers, buyers, field teams, and crop intelligence.": "Soutenez agriculteurs, acheteurs, equipes terrain et intelligence agricole.",
+    "Support farmers, buyers, field teams, and crop intelligence.": "Soutenez agriculteurs, acheteurs, équipes terrain et intelligence agricole.",
     "English": "Anglais",
-    "French": "Francais",
+    "French": "Français",
     "Kiswahili": "Kiswahili",
     "Arabic": "Arabe",
     "Start course": "Commencer le cours",
-    "Complete lesson": "Terminer la lecon",
+    "Complete lesson": "Terminer la leçon",
     "Complete quiz": "Terminer le quiz",
-    "Issue certificate": "Emettre le certificat",
-    "Build profile": "Creer le profil",
+    "Issue certificate": "Émettre le certificat",
+    "Build profile": "Créer le profil",
     "Apply to role": "Postuler",
     "Schedule interview": "Planifier l'entretien",
     "Assign mentor": "Assigner un mentor",
-    "Start shift": "Demarrer le quart",
-    "Start intake": "Demarrer l'admission",
-    "Connect representative": "Connecter un representant",
-    "Run safety review": "Lancer la revue securite",
-    "Generate care plan": "Generer le plan de soins",
-    "Create order": "Creer la commande",
+    "Start shift": "Démarrer le quart",
+    "Start intake": "Démarrer l'admission",
+    "Connect representative": "Connecter un représentant",
+    "Run safety review": "Lancer la revue sécurité",
+    "Generate care plan": "Générer le plan de soins",
+    "Create order": "Créer la commande",
     "Advance order": "Avancer la commande",
     "Post M-Pesa payment": "Publier paiement M-Pesa",
     "Run price AI": "Lancer IA prix",
     "Run route AI": "Lancer IA route",
     "Run command center": "Lancer le centre de commande",
     "Inspect route": "Inspecter la route",
-    "Assess route risk": "Evaluer le risque route",
+    "Assess route risk": "Évaluer le risque route",
     "Test all providers": "Tester tous les fournisseurs",
-    "Run health check": "Lancer le controle sante",
+    "Run health check": "Lancer le contrôle santé",
     "Open profile": "Ouvrir le profil",
     "Continue active course": "Continuer le cours actif",
-    "Start learning record": "Demarrer le dossier d'apprentissage",
-    "Build workforce pipeline": "Construire le pipeline main-d'oeuvre",
+    "Start learning record": "Démarrer le dossier d'apprentissage",
+    "Build workforce pipeline": "Construire le pipeline main-d'œuvre",
     "Move placement forward": "Faire avancer le placement",
     "Open care case": "Ouvrir un dossier de soins",
-    "Review care operations": "Revoir les operations de soins",
-    "Create market order": "Creer une commande marche",
+    "Review care operations": "Revoir les opérations de soins",
+    "Create market order": "Créer une commande marché",
     "Advance trade order": "Avancer la commande commerciale",
     "Run route intelligence": "Lancer l'intelligence route",
     "Test all engines": "Tester tous les moteurs",
-    "Run platform health": "Controler la sante plateforme",
-    "Review unified record": "Revoir le dossier unifie",
+    "Run platform health": "Contrôler la santé plateforme",
+    "Review unified record": "Revoir le dossier unifié",
     "Today's Work Queue": "File de travail du jour",
-    "Funding Demo Proof": "Preuves pour demo financement",
-    "Active Operating Region": "Region operationnelle active",
+    "Funding Demo Proof": "Preuves pour démo financement",
+    "Active Operating Region": "Région opérationnelle active",
     "Learner Workbench": "Poste de travail apprenant",
     "Training Catalog": "Catalogue de formation",
     "Training Evidence": "Preuves de formation",
     "Placement Desk": "Bureau de placement",
-    "Readiness Gates": "Seuils de preparation",
+    "Readiness Gates": "Seuils de préparation",
     "Support & Handoff": "Support et passation",
-    "Patient Access Desk": "Bureau acces patient",
+    "Patient Access Desk": "Bureau accès patient",
     "Case Records": "Dossiers de cas",
-    "Public Health Context": "Contexte de sante publique",
-    "Market Operations Queue": "File operations marche",
-    "Shipment Lane": "Couloir expedition",
+    "Public Health Context": "Contexte de santé publique",
+    "Market Operations Queue": "File opérations marché",
+    "Shipment Lane": "Couloir expédition",
     "Product & Payment Evidence": "Preuves produit et paiement",
-    "Route Operations Desk": "Bureau operations route",
+    "Route Operations Desk": "Bureau opérations route",
     "Intelligence Runs": "Analyses IA",
-    "Geospatial Evidence": "Preuves geospatiales",
+    "Geospatial Evidence": "Preuves géospatiales",
     "Connection Workbench": "Poste de connexion",
     "Module Activation Desk": "Bureau activation modules",
     "Setup Evidence": "Preuves de configuration",
-    "Operator Queue": "File operateur",
-    "Module Health Desk": "Bureau sante modules",
-    "Audit & Activity Evidence": "Preuves audit et activite",
-    "Ready": "Pret",
+    "Operator Queue": "File opérateur",
+    "Module Health Desk": "Bureau santé modules",
+    "Audit & Activity Evidence": "Preuves audit et activité",
+    "Ready": "Prêt",
     "Start here": "Commencer ici",
-    "Complete": "Termine",
+    "Complete": "Terminé",
     "Pending": "En attente",
     "Open": "Ouvert",
-    "Connected": "Connecte",
+    "Connected": "Connecté",
     "Active": "Actif",
     "Tracked": "Suivi",
     "Audit": "Audit",
-    "Activity": "Activite",
+    "Activity": "Activité",
     "Provider": "Fournisseur",
     "Credentials": "Identifiants",
     "Status": "Statut",
     "Risk": "Risque",
     "Country": "Pays",
     "Route": "Route",
-    "Checkpoint": "Point de controle",
+    "Checkpoint": "Point de contrôle",
     "Orders": "Commandes",
-    "Facilities": "Etablissements",
+    "Facilities": "Établissements",
     "Learning": "Apprentissage",
-    "Workforce": "Main-d'oeuvre",
-    "Healthcare": "Sante",
+    "Workforce": "Main-d'œuvre",
+    "Healthcare": "Santé",
     "AgriTrade": "AgriTrade",
-    "Integrations": "Integrations",
+    "Integrations": "Intégrations",
     "Admin": "Admin",
     "Profile": "Profil"
   },
@@ -8579,14 +8633,14 @@ const contentTranslations = {
 
 const deepContentTranslations = {
   fr: {
-    "Unified AI Copilot": "Copilote IA unifie",
-    "Executive Demo Run": "Demo executive",
-    "Run full platform demo": "Lancer la demo complete",
+    "Unified AI Copilot": "Copilote IA unifié",
+    "Executive Demo Run": "Démo exécutive",
+    "Run full platform demo": "Lancer la démo complète",
     "AI Next Actions": "Prochaines actions IA",
     "Ask copilot": "Demander au copilote",
     "Run command AI": "Lancer l'IA de commande",
     "Map Inspector": "Inspecteur de carte",
-    "Layer Status": "Etat des couches",
+    "Layer Status": "État des couches",
     "Route Intelligence": "Intelligence des routes",
     "AI Run History": "Historique des analyses IA",
     "Global Map & AI": "Carte mondiale et IA",
@@ -8595,26 +8649,26 @@ const deepContentTranslations = {
     "Layers": "Couches",
     "Active country": "Pays actif",
     "Active route": "Route active",
-    "Current checkpoint": "Point de controle actuel",
-    "Facilities layer": "Couche des etablissements",
+    "Current checkpoint": "Point de contrôle actuel",
+    "Facilities layer": "Couche des établissements",
     "Command analysis": "Analyse de commande",
     "Inspector analysis": "Analyse de l'inspecteur",
     "Route risk": "Risque de route",
-    "Latest insight": "Derniere analyse",
+    "Latest insight": "Dernière analyse",
     "Tile provider": "Fournisseur de cartes",
     "Country markers": "Marqueurs de pays",
     "Route lines": "Lignes de route",
     "AI provider": "Fournisseur IA",
     "Analyze": "Analyser",
-    "active checkpoint": "point de controle actif",
+    "active checkpoint": "point de contrôle actif",
     "Country context": "Contexte pays",
     "route movement": "mouvement de route",
-    "provider status": "etat fournisseur",
+    "provider status": "état fournisseur",
     "AI recommendations": "Recommandations IA",
     "patients": "patients",
     "facilities": "etablissements",
-    "Facility": "Etablissement",
-    "Health": "Sante",
+    "Facility": "Établissement",
+    "Health": "Santé",
     "Wallet": "Portefeuille",
     "AI": "IA",
     "completed": "termines",
@@ -8743,48 +8797,48 @@ Object.entries(deepContentTranslations).forEach(([lang, entries]) => {
 
 const workflowPhraseTranslations = {
   fr: {
-    "Geospatial command": "Commande geospatiale",
-    "Command center run": "Execution du centre de commande",
+    "Geospatial command": "Commande géospatiale",
+    "Command center run": "Exécution du centre de commande",
     "Route inspection": "Inspection de route",
     "Focus map": "Centrer la carte",
     "AI analysis": "Analyse IA",
-    "Command center run recorded": "Execution du centre de commande enregistree",
-    "Route inspection recorded": "Inspection de route enregistree",
-    "Route risk recorded": "Risque de route enregistre",
+    "Command center run recorded": "Exécution du centre de commande enregistrée",
+    "Route inspection recorded": "Inspection de route enregistrée",
+    "Route risk recorded": "Risque de route enregistré",
     "Layer": "Couche",
     "Markers": "Marqueurs",
     "Routes": "Routes",
     "Queue": "File",
-    "Route stage": "Etape de route",
+    "Route stage": "Étape de route",
     "Focused": "Centre",
     "ready": "pret",
-    "near the active country": "pres du pays actif",
+    "near the active country": "près du pays actif",
     "with": "avec",
-    "checkpoint": "point de controle",
+    "checkpoint": "point de contrôle",
     "country markers available": "marqueurs de pays disponibles",
     "route corridor": "couloir de route",
     "available": "disponible",
     "Local AI engine": "Moteur IA local",
-    "configured through webhook provider": "configure via le fournisseur webhook",
-    "synchronized learning, workforce, health, trade, and route activity": "a synchronise apprentissage, main-d'oeuvre, sante, commerce et activite de route",
-    "Keep operators focused on": "Garder les operateurs concentres sur",
-    "map inspector reviewed": "l'inspecteur de carte a examine",
+    "configured through webhook provider": "configuré via le fournisseur webhook",
+    "synchronized learning, workforce, health, trade, and route activity": "a synchronisé apprentissage, main-d'œuvre, santé, commerce et activité de route",
+    "Keep operators focused on": "Garder les opérateurs concentrés sur",
+    "map inspector reviewed": "l'inspecteur de carte a examiné",
     "confirms": "confirme",
-    "is the active operational focus": "est le point operationnel actif",
+    "is the active operational focus": "est le point opérationnel actif",
     "route engine recommends monitoring": "le moteur de route recommande de surveiller",
-    "then validating logistics events against provider deliveries before advancing the route": "puis de valider les evenements logistiques avec les livraisons fournisseur avant d'avancer la route",
-    "Representative connected": "Representant connecte",
-    "Moderate": "Modere",
-    "Quality check": "Controle qualite",
+    "then validating logistics events against provider deliveries before advancing the route": "puis de valider les événements logistiques avec les livraisons fournisseur avant d'avancer la route",
+    "Representative connected": "Représentant connecté",
+    "Moderate": "Modéré",
+    "Quality check": "Contrôle qualité",
     "In transit": "En transit",
     "Interview": "Entretien",
-    "Eligible": "Eligible",
-    "Operations": "Operations",
+    "Eligible": "Éligible",
+    "Operations": "Opérations",
     "Evidence": "Preuves",
     "Context": "Contexte",
     "Countries": "Pays",
     "Patients": "Patients",
-    "Facilities": "Etablissements",
+    "Facilities": "Établissements",
     "Orders": "Commandes"
   },
   sw: {
@@ -9098,20 +9152,20 @@ Object.entries(workspaceTranslations).forEach(([lang, entries]) => {
 
 const loginPersonalizationTranslations = {
   es: {
-    "Sign in": "Iniciar sesion",
+    "Sign in": "Iniciar sesión",
     "Language": "Idioma",
-    "Choose language before sign in": "Elija idioma antes de iniciar sesion",
-    "Email": "Correo electronico",
-    "Password": "Contrasena",
-    "No login yet?": "Aun no tiene inicio de sesion?",
+    "Choose language before sign in": "Elija idioma antes de iniciar sesión",
+    "Email": "Correo electrónico",
+    "Password": "Contraseña",
+    "No login yet?": "¿Aún no tiene inicio de sesión?",
     "Your name": "Su nombre",
     "Type your name": "Escriba su nombre",
     "Start as User": "Comenzar como usuario",
     "Enter platform": "Entrar a la plataforma",
-    "Nexus will greet you by name and keep the app simple.": "Nexus le saludara por su nombre y mantendra la app sencilla.",
+    "Nexus will greet you by name and keep the app simple.": "Nexus le saludará por su nombre y mantendrá la app sencilla.",
     "Please type your name so Nexus can greet you.": "Escriba su nombre para que Nexus pueda saludarle.",
-    "Nexus is opening your workspace.": "Nexus esta abriendo su espacio de trabajo.",
-    "How can I assist you?": "Como puedo ayudarle?"
+    "Nexus is opening your workspace.": "Nexus está abriendo su espacio de trabajo.",
+    "How can I assist you?": "¿Cómo puedo ayudarle?"
   },
   pt: {
     "Sign in": "Entrar",
@@ -9119,14 +9173,14 @@ const loginPersonalizationTranslations = {
     "Choose language before sign in": "Escolha o idioma antes de entrar",
     "Email": "E-mail",
     "Password": "Senha",
-    "No login yet?": "Ainda nao tem login?",
+    "No login yet?": "Ainda não tem login?",
     "Your name": "Seu nome",
     "Type your name": "Digite seu nome",
-    "Start as User": "Comecar como usuario",
+    "Start as User": "Começar como usuário",
     "Enter platform": "Entrar na plataforma",
-    "Nexus will greet you by name and keep the app simple.": "Nexus vai cumprimentar voce pelo nome e manter o aplicativo simples.",
-    "Please type your name so Nexus can greet you.": "Digite seu nome para que Nexus possa cumprimentar voce.",
-    "Nexus is opening your workspace.": "Nexus esta abrindo seu espaco de trabalho.",
+    "Nexus will greet you by name and keep the app simple.": "Nexus vai cumprimentar você pelo nome e manter o aplicativo simples.",
+    "Please type your name so Nexus can greet you.": "Digite seu nome para que Nexus possa cumprimentar você.",
+    "Nexus is opening your workspace.": "Nexus está abrindo seu espaço de trabalho.",
     "How can I assist you?": "Como posso ajudar?"
   },
   fr: {
@@ -9231,52 +9285,52 @@ const workflowModalTranslations = {
     "Workflow": "Flux de travail",
     "Learning workflow": "Flux apprentissage",
     "Accessible learning": "Apprentissage accessible",
-    "Workforce workflow": "Flux main-d'oeuvre",
-    "Health workflow": "Flux sante",
-    "Accessible telehealth": "Telesante accessible",
+    "Workforce workflow": "Flux main-d'œuvre",
+    "Health workflow": "Flux santé",
+    "Accessible telehealth": "Télésanté accessible",
     "Trade workflow": "Flux commerce",
     "AI workflow": "Flux IA",
-    "Integration workflow": "Flux integration",
+    "Integration workflow": "Flux intégration",
     "Admin workflow": "Flux admin",
-    "Review the lesson context, confirm progress, and add a note before the learning record is updated.": "Revoyez le contexte de la lecon, confirmez la progression et ajoutez une note avant la mise a jour du dossier d'apprentissage.",
-    "Start or continue the selected course and create a learning record tied to readiness.": "Commencez ou continuez le cours selectionne et creez un dossier d'apprentissage lie a la preparation.",
-    "Prepare captions, transcript, and relay handoff for a hearing-impaired learner.": "Preparez les sous-titres, la transcription et la passation relais pour un apprenant malentendant.",
-    "Prepare audio narration, screen-reader outline, and large-print summary for a visually impaired learner.": "Preparez la narration audio, le plan lecteur d'ecran et le resume gros caracteres pour un apprenant malvoyant.",
-    "Prepare an SMS-friendly and offline lesson packet for rural low-bandwidth access.": "Preparez un paquet de lecon compatible SMS et hors ligne pour l'acces rural a faible bande passante.",
-    "Review learning, certificates, and readiness before verifying the workforce profile.": "Revoyez l'apprentissage, les certificats et la preparation avant de verifier le profil main-d'oeuvre.",
-    "Confirm readiness and record calendar plus notification provider events.": "Confirmez la preparation et enregistrez les evenements calendrier et notification.",
-    "Match a mentor to readiness gaps and role fit.": "Associez un mentor aux ecarts de preparation et a l'adequation du role.",
-    "Create the next paid shift after interview support is in place.": "Creez le prochain quart remunere apres la mise en place du soutien entretien.",
-    "Confirm role fit, readiness, and provider handoff before submitting the application.": "Confirmez l'adequation du role, la preparation et la passation fournisseur avant de soumettre la candidature.",
-    "Collect patient need, urgency, accessibility supports, language, caregiver, and callback details before opening the telehealth case.": "Collectez le besoin patient, l'urgence, les supports d'accessibilite, la langue, l'aidant et les details de rappel avant d'ouvrir le dossier de telesante.",
-    "Create a telehealth access plan with captions, audio description, caregiver handoff, and low-bandwidth fallback.": "Creez un plan d'acces telesante avec sous-titres, description audio, passation aidant et solution faible bande passante.",
-    "Start a caption relay session and transcript workflow for a hearing-impaired patient.": "Demarrez une session de relais sous-titres et un flux de transcription pour un patient malentendant.",
-    "Notify a caregiver or community accessibility aide for supported telehealth follow-up.": "Informez un aidant ou un accompagnateur communautaire pour le suivi telesante assiste.",
-    "Record plain-language telehealth, caregiver, translation, privacy, and assistive-format consent.": "Enregistrez le consentement en langage clair pour la telesante, l'aidant, la traduction, la confidentialite et les formats assistifs.",
-    "Capture supervised vitals and triage evidence before clinical escalation.": "Capturez les signes vitaux supervises et les preuves de triage avant l'escalade clinique.",
-    "Create a referral handoff to a partner clinic, representative, or community health worker.": "Creez une passation de reference vers une clinique partenaire, un representant ou un agent de sante communautaire.",
-    "Schedule a low-bandwidth callback with SMS, caregiver packet, large-print, and audio support.": "Planifiez un rappel faible bande passante avec SMS, paquet aidant, gros caracteres et support audio.",
-    "Prepare a buyer communication workflow with the active crop, order, route context, channel, and message draft before sending through live communications.": "Preparez un flux de communication acheteur avec la culture active, la commande, le contexte route, le canal et le brouillon avant l'envoi via communications en direct.",
-    "Run a complete agritech drone workflow: compliant flight planning, crop intelligence, findings, map evidence, and field intervention tasks.": "Lancez un flux drone agritech complet : plan de vol conforme, intelligence culture, constats, preuves carte et taches terrain.",
-    "Confirm the market, wallet, logistics, or AI action before the trade ledger changes.": "Confirmez l'action marche, wallet, logistique ou IA avant la modification du registre commercial.",
-    "Run the AI engine with the active country, route, checkpoint, learning, workforce, health, trade, and provider context.": "Lancez le moteur IA avec le pays actif, la route, le point de controle, l'apprentissage, la main-d'oeuvre, la sante, le commerce et le contexte fournisseur.",
+    "Review the lesson context, confirm progress, and add a note before the learning record is updated.": "Revoyez le contexte de la leçon, confirmez la progression et ajoutez une note avant la mise à jour du dossier d'apprentissage.",
+    "Start or continue the selected course and create a learning record tied to readiness.": "Commencez ou continuez le cours sélectionné et créez un dossier d'apprentissage lié à la préparation.",
+    "Prepare captions, transcript, and relay handoff for a hearing-impaired learner.": "Préparez les sous-titres, la transcription et la passation relais pour un apprenant malentendant.",
+    "Prepare audio narration, screen-reader outline, and large-print summary for a visually impaired learner.": "Préparez la narration audio, le plan lecteur d'écran et le résumé gros caractères pour un apprenant malvoyant.",
+    "Prepare an SMS-friendly and offline lesson packet for rural low-bandwidth access.": "Préparez un paquet de leçon compatible SMS et hors ligne pour l'accès rural à faible bande passante.",
+    "Review learning, certificates, and readiness before verifying the workforce profile.": "Revoyez l'apprentissage, les certificats et la préparation avant de vérifier le profil main-d'œuvre.",
+    "Confirm readiness and record calendar plus notification provider events.": "Confirmez la préparation et enregistrez les événements calendrier et notification.",
+    "Match a mentor to readiness gaps and role fit.": "Associez un mentor aux écarts de préparation et à l'adéquation du rôle.",
+    "Create the next paid shift after interview support is in place.": "Créez le prochain quart rémunéré après la mise en place du soutien entretien.",
+    "Confirm role fit, readiness, and provider handoff before submitting the application.": "Confirmez l'adéquation du rôle, la préparation et la passation fournisseur avant de soumettre la candidature.",
+    "Collect patient need, urgency, accessibility supports, language, caregiver, and callback details before opening the telehealth case.": "Collectez le besoin patient, l'urgence, les supports d'accessibilité, la langue, l'aidant et les détails de rappel avant d'ouvrir le dossier de télésanté.",
+    "Create a telehealth access plan with captions, audio description, caregiver handoff, and low-bandwidth fallback.": "Créez un plan d'accès télésanté avec sous-titres, description audio, passation aidant et solution faible bande passante.",
+    "Start a caption relay session and transcript workflow for a hearing-impaired patient.": "Démarrez une session de relais sous-titres et un flux de transcription pour un patient malentendant.",
+    "Notify a caregiver or community accessibility aide for supported telehealth follow-up.": "Informez un aidant ou un accompagnateur communautaire pour le suivi télésanté assisté.",
+    "Record plain-language telehealth, caregiver, translation, privacy, and assistive-format consent.": "Enregistrez le consentement en langage clair pour la télésanté, l'aidant, la traduction, la confidentialité et les formats assistifs.",
+    "Capture supervised vitals and triage evidence before clinical escalation.": "Capturez les signes vitaux supervisés et les preuves de triage avant l'escalade clinique.",
+    "Create a referral handoff to a partner clinic, representative, or community health worker.": "Créez une passation de référence vers une clinique partenaire, un représentant ou un agent de santé communautaire.",
+    "Schedule a low-bandwidth callback with SMS, caregiver packet, large-print, and audio support.": "Planifiez un rappel faible bande passante avec SMS, paquet aidant, gros caractères et support audio.",
+    "Prepare a buyer communication workflow with the active crop, order, route context, channel, and message draft before sending through live communications.": "Préparez un flux de communication acheteur avec la culture active, la commande, le contexte route, le canal et le brouillon avant l'envoi via communications en direct.",
+    "Run a complete agritech drone workflow: compliant flight planning, crop intelligence, findings, map evidence, and field intervention tasks.": "Lancez un flux drone agritech complet : plan de vol conforme, intelligence culture, constats, preuves carte et tâches terrain.",
+    "Confirm the market, wallet, logistics, or AI action before the trade ledger changes.": "Confirmez l'action marché, wallet, logistique ou IA avant la modification du registre commercial.",
+    "Run the AI engine with the active country, route, checkpoint, learning, workforce, health, trade, and provider context.": "Lancez le moteur IA avec le pays actif, la route, le point de contrôle, l'apprentissage, la main-d'œuvre, la santé, le commerce et le contexte fournisseur.",
     "Confirm": "Confirmer",
     "Confirm action": "Confirmer l'action",
-    "Record created": "Dossier cree",
+    "Record created": "Dossier créé",
     "Provider evidence": "Preuve fournisseur",
-    "Workflow event and profile state update": "Evenement de flux et mise a jour du profil",
-    "Activity and integration audit when applicable": "Activite et audit d'integration si applicable",
+    "Workflow event and profile state update": "Événement de flux et mise à jour du profil",
+    "Activity and integration audit when applicable": "Activité et audit d'intégration si applicable",
     "Workflow note": "Note du flux",
-    "Voice or typed response": "Reponse vocale ou ecrite",
+    "Voice or typed response": "Réponse vocale ou écrite",
     "Say or type: confirm, yes, cancel": "Dites ou tapez : confirmer, oui, annuler",
-    "Run response": "Executer la reponse",
+    "Run response": "Exécuter la réponse",
     "Cancel": "Annuler",
     "Close": "Fermer",
     "Patient or household name": "Nom du patient ou du foyer",
-    "Primary health need": "Besoin de sante principal",
+    "Primary health need": "Besoin de santé principal",
     "Urgency": "Urgence",
-    "Preferred language": "Langue preferee",
-    "Accessibility needs": "Besoins d'accessibilite",
+    "Preferred language": "Langue préférée",
+    "Accessibility needs": "Besoins d'accessibilité",
     "Best contact method": "Meilleur moyen de contact",
     "Caregiver or community aide": "Aidant ou relais communautaire"
   },
@@ -9688,16 +9742,16 @@ const wordTranslations = {
 
 const userModeTranslationPack = {
   es: {
-    "How can we help?": "Como podemos ayudar?",
-    "Tap one big button. Or say: Nexus, help me.": "Toque un boton grande. O diga: Nexus, ayudame.",
-    "Guide me": "Guiame",
+    "How can we help?": "¿Cómo podemos ayudar?",
+    "Tap one big button. Or say: Nexus, help me.": "Toque un botón grande. O diga: Nexus, ayúdame.",
+    "Guide me": "Guíame",
     "Language": "Idioma",
     "Change screen and voice language.": "Cambiar idioma de pantalla y voz.",
     "Check app": "Revisar app",
-    "Make sure buttons are ready.": "Asegurar que los botones esten listos.",
-    "Readiness": "Preparacion",
+    "Make sure buttons are ready.": "Asegurar que los botones estén listos.",
+    "Readiness": "Preparación",
     "Choose language": "Elegir idioma",
-    "Say: change language to French, Arabic, Swahili, Spanish, Portuguese, or English.": "Diga: cambiar idioma a frances, arabe, suajili, espanol, portugues o ingles.",
+    "Say: change language to French, Arabic, Swahili, Spanish, Portuguese, or English.": "Diga: cambiar idioma a francés, árabe, suajili, español, portugués o inglés.",
     "Open a service": "Abrir un servicio",
     "Talk to Nexus": "Hablar con Nexus",
     "Learn": "Aprender",
@@ -9706,33 +9760,33 @@ const userModeTranslationPack = {
     "Sell Crops": "Vender cultivos",
     "Map": "Mapa",
     "AI Help": "Ayuda IA",
-    "Back": "Atras",
+    "Back": "Atrás",
     "Close": "Cerrar",
     "Pick a course.": "Elija un curso.",
     "Choose a job.": "Elija un trabajo.",
-    "Tell us what health help is needed.": "Diganos que ayuda de salud necesita.",
-    "Choose what you want to do with crops.": "Elija que quiere hacer con los cultivos.",
+    "Tell us what health help is needed.": "Díganos qué ayuda de salud necesita.",
+    "Choose what you want to do with crops.": "Elija qué quiere hacer con los cultivos.",
     "Choose map help.": "Elija ayuda de mapa.",
     "Ask Nexus for help.": "Pida ayuda a Nexus.",
-    "More actions": "Mas acciones",
-    "Nexus is ready.": "Nexus esta listo.",
+    "More actions": "Más acciones",
+    "Nexus is ready.": "Nexus está listo.",
     "Start a Course": "Iniciar curso",
-    "Finish Lesson": "Terminar leccion",
+    "Finish Lesson": "Terminar lección",
     "Get Certificate": "Obtener certificado",
     "Find Jobs": "Buscar empleos",
     "Apply for Job": "Solicitar empleo",
     "Prepare Interview": "Preparar entrevista",
-    "Start Health Intake": "Iniciar admision de salud",
+    "Start Health Intake": "Iniciar admisión de salud",
     "Call Provider": "Llamar proveedor",
     "Contact Caregiver": "Contactar cuidador",
     "Sell Crop": "Vender cultivo",
     "Contact Buyer": "Contactar comprador",
-    "Track Shipment": "Seguir envio",
+    "Track Shipment": "Seguir envío",
     "Check Route": "Revisar ruta",
     "Find Facility": "Encontrar centro",
     "Explain Map": "Explicar mapa",
     "Ask Question": "Hacer pregunta",
-    "Plan Mission": "Planear mision",
+    "Plan Mission": "Planear misión",
     "Read to Me": "Leerme"
   },
   fr: {
@@ -9740,43 +9794,43 @@ const userModeTranslationPack = {
     "Tap one big button. Or say: Nexus, help me.": "Touchez un grand bouton. Ou dites : Nexus, aide-moi.",
     "Guide me": "Guide-moi",
     "Language": "Langue",
-    "Change screen and voice language.": "Changer la langue de l'ecran et de la voix.",
-    "Check app": "Verifier l'app",
-    "Make sure buttons are ready.": "Verifier que les boutons sont prets.",
-    "Readiness": "Preparation",
+    "Change screen and voice language.": "Changer la langue de l'écran et de la voix.",
+    "Check app": "Vérifier l'app",
+    "Make sure buttons are ready.": "Vérifier que les boutons sont prêts.",
+    "Readiness": "Préparation",
     "Choose language": "Choisir la langue",
-    "Say: change language to French, Arabic, Swahili, Spanish, Portuguese, or English.": "Dites : changer la langue en francais, arabe, swahili, espagnol, portugais ou anglais.",
+    "Say: change language to French, Arabic, Swahili, Spanish, Portuguese, or English.": "Dites : changer la langue en français, arabe, swahili, espagnol, portugais ou anglais.",
     "Open a service": "Ouvrir un service",
-    "Talk to Nexus": "Parler a Nexus",
+    "Talk to Nexus": "Parler à Nexus",
     "Learn": "Apprendre",
     "Find Work": "Trouver du travail",
-    "Get Health Help": "Obtenir une aide sante",
-    "Sell Crops": "Vendre les recoltes",
+    "Get Health Help": "Obtenir une aide santé",
+    "Sell Crops": "Vendre les récoltes",
     "Map": "Carte",
     "AI Help": "Aide IA",
     "Back": "Retour",
     "Close": "Fermer",
     "Pick a course.": "Choisissez un cours.",
     "Choose a job.": "Choisissez un emploi.",
-    "Tell us what health help is needed.": "Dites-nous quelle aide sante est necessaire.",
-    "Choose what you want to do with crops.": "Choisissez quoi faire avec les recoltes.",
+    "Tell us what health help is needed.": "Dites-nous quelle aide santé est nécessaire.",
+    "Choose what you want to do with crops.": "Choisissez quoi faire avec les récoltes.",
     "Choose map help.": "Choisissez l'aide carte.",
-    "Ask Nexus for help.": "Demandez de l'aide a Nexus.",
+    "Ask Nexus for help.": "Demandez de l'aide à Nexus.",
     "More actions": "Plus d'actions",
-    "Nexus is ready.": "Nexus est pret.",
+    "Nexus is ready.": "Nexus est prêt.",
     "Start a Course": "Commencer un cours",
-    "Finish Lesson": "Terminer la lecon",
+    "Finish Lesson": "Terminer la leçon",
     "Get Certificate": "Obtenir le certificat",
     "Find Jobs": "Trouver des emplois",
     "Apply for Job": "Postuler",
-    "Prepare Interview": "Preparer entretien",
-    "Start Health Intake": "Demarrer l'admission sante",
+    "Prepare Interview": "Préparer entretien",
+    "Start Health Intake": "Démarrer l'admission santé",
     "Call Provider": "Appeler fournisseur",
     "Contact Caregiver": "Contacter aidant",
-    "Sell Crop": "Vendre recolte",
+    "Sell Crop": "Vendre récolte",
     "Contact Buyer": "Contacter acheteur",
     "Track Shipment": "Suivre livraison",
-    "Check Route": "Verifier route",
+    "Check Route": "Vérifier route",
     "Find Facility": "Trouver centre",
     "Explain Map": "Expliquer carte",
     "Ask Question": "Poser question",
@@ -9874,72 +9928,72 @@ Object.entries(userModeTranslationPack).forEach(([lang, entries]) => {
 const demoAccessibilityTranslations = {
   fr: {
     "Investor proof run": "Parcours de preuve investisseur",
-    "WOW Demo Mode": "Mode demo WOW",
-    "Run a complete rural Nigeria scenario: accessible learning, workforce placement, telehealth accessibility, trade logistics, map intelligence, AI recommendations, notifications, and provider evidence.": "Lancer un scenario rural complet au Nigeria : apprentissage accessible, placement emploi, telesante accessible, logistique commerciale, intelligence carte, recommandations IA, notifications et preuves fournisseur.",
+    "WOW Demo Mode": "Mode démo WOW",
+    "Run a complete rural Nigeria scenario: accessible learning, workforce placement, telehealth accessibility, trade logistics, map intelligence, AI recommendations, notifications, and provider evidence.": "Lancer un scénario rural complet au Nigeria : apprentissage accessible, placement emploi, télésanté accessible, logistique commerciale, intelligence carte, recommandations IA, notifications et preuves fournisseur.",
     "Run investor proof run": "Lancer le parcours de preuve investisseur",
     "Run standard proof run": "Lancer le parcours de preuve standard",
-    "Accessible learner starts": "L'apprenant accessible demarre",
+    "Accessible learner starts": "L'apprenant accessible démarre",
     "Training becomes work": "La formation devient emploi",
-    "Telehealth meets ADA needs": "La telesante repond aux besoins d'accessibilite",
-    "AI remains supervised": "L'IA reste supervisee",
-    "Trade engine moves value": "Le moteur commerce cree de la valeur",
+    "Telehealth meets ADA needs": "La télésanté répond aux besoins d'accessibilité",
+    "AI remains supervised": "L'IA reste supervisée",
+    "Trade engine moves value": "Le moteur commerce crée de la valeur",
     "Investor proof appears": "Les preuves investisseur apparaissent",
-    "Run the WOW demo to complete the rural Nigeria accessibility scenario.": "Lancez la demo WOW pour completer le scenario d'accessibilite rural au Nigeria.",
-    "Learning records can become workforce readiness, applications, mentor support, and shifts.": "Les dossiers de formation deviennent preparation emploi, candidatures, mentorat et quarts.",
-    "Captions, audio support, caregiver handoff, and low-bandwidth support are ready to run.": "Sous-titres, support audio, passation aidant et mode faible bande passante sont prets.",
-    "Every pilot action creates state, activity, provider evidence, and notifications.": "Chaque action pilote cree un etat, une activite, des preuves fournisseur et des notifications.",
-    "Telehealth course completed with captions, audio guide, screen-reader outline, and offline packet.": "Cours de telesante termine avec sous-titres, guide audio, plan lecteur d'ecran et paquet hors ligne.",
-    "Candidate is verified, matched to a health access role, assigned mentor support, and scheduled for a paid shift.": "Le candidat est verifie, associe a un role d'acces sante, accompagne par un mentor et planifie pour un quart paye.",
-    "Patient receives caption relay, audio description, caregiver notification, and low-bandwidth callback support.": "Le patient recoit relais sous-titres, description audio, notification aidant et rappel faible bande passante.",
-    "AI guidance is recorded with safety review, care plan, route intelligence, and human oversight.": "Les conseils IA sont enregistres avec revue securite, plan de soins, intelligence route et supervision humaine.",
-    "Nigeria product order advances through quality check with wallet and route evidence.": "La commande produit Nigeria avance au controle qualite avec preuves wallet et route.",
-    "Provider events, notifications, activity, map context, and profile state update across the whole platform.": "Evenements fournisseur, notifications, activite, contexte carte et profil se mettent a jour sur toute la plateforme.",
-    "Learning accommodation + certificate": "Amenagement apprentissage + certificat",
+    "Run the WOW demo to complete the rural Nigeria accessibility scenario.": "Lancez la démo WOW pour compléter le scénario d'accessibilité rural au Nigeria.",
+    "Learning records can become workforce readiness, applications, mentor support, and shifts.": "Les dossiers de formation deviennent préparation emploi, candidatures, mentorat et quarts.",
+    "Captions, audio support, caregiver handoff, and low-bandwidth support are ready to run.": "Sous-titres, support audio, passation aidant et mode faible bande passante sont prêts.",
+    "Every pilot action creates state, activity, provider evidence, and notifications.": "Chaque action pilote crée un état, une activité, des preuves fournisseur et des notifications.",
+    "Telehealth course completed with captions, audio guide, screen-reader outline, and offline packet.": "Cours de télésanté terminé avec sous-titres, guide audio, plan lecteur d'écran et paquet hors ligne.",
+    "Candidate is verified, matched to a health access role, assigned mentor support, and scheduled for a paid shift.": "Le candidat est vérifié, associé à un rôle d'accès santé, accompagné par un mentor et planifié pour un quart payé.",
+    "Patient receives caption relay, audio description, caregiver notification, and low-bandwidth callback support.": "Le patient reçoit relais sous-titres, description audio, notification aidant et rappel faible bande passante.",
+    "AI guidance is recorded with safety review, care plan, route intelligence, and human oversight.": "Les conseils IA sont enregistrés avec revue sécurité, plan de soins, intelligence route et supervision humaine.",
+    "Nigeria product order advances through quality check with wallet and route evidence.": "La commande produit Nigeria avance au contrôle qualité avec preuves wallet et route.",
+    "Provider events, notifications, activity, map context, and profile state update across the whole platform.": "Événements fournisseur, notifications, activité, contexte carte et profil se mettent à jour sur toute la plateforme.",
+    "Learning accommodation + certificate": "Aménagement apprentissage + certificat",
     "HRIS + calendar + notification": "SIRH + calendrier + notification",
-    "Telehealth + EHR + notification": "Telesante + DME + notification",
-    "AI run + governance trail": "Execution IA + piste gouvernance",
-    "Market + payment + logistics": "Marche + paiement + logistique",
-    "Audit-ready operating record": "Dossier operationnel pret audit",
-    "Ready to run": "Pret a lancer",
-    "Workflow chain": "Chaine de flux",
-    "Access pathway": "Parcours d'acces",
+    "Telehealth + EHR + notification": "Télésanté + DME + notification",
+    "AI run + governance trail": "Exécution IA + piste gouvernance",
+    "Market + payment + logistics": "Marché + paiement + logistique",
+    "Audit-ready operating record": "Dossier opérationnel prêt audit",
+    "Ready to run": "Prêt à lancer",
+    "Workflow chain": "Chaîne de flux",
+    "Access pathway": "Parcours d'accès",
     "Audit trail": "Piste d'audit",
     "Accessible Learning Mode": "Mode apprentissage accessible",
-    "Convert active lessons into captioned, screen-reader, large-print, and low-bandwidth study support for hearing and visually impaired learners.": "Convertit les lecons actives en support sous-titre, lecteur d'ecran, gros caracteres et faible bande passante pour apprenants malentendants et malvoyants.",
+    "Convert active lessons into captioned, screen-reader, large-print, and low-bandwidth study support for hearing and visually impaired learners.": "Convertit les leçons actives en support sous-titré, lecteur d'écran, gros caractères et faible bande passante pour apprenants malentendants et malvoyants.",
     "Inclusive learning": "Apprentissage inclusif",
-    "ADA support": "Support accessibilite",
-    "Build captions": "Creer les sous-titres",
-    "Create audio guide": "Creer le guide audio",
+    "ADA support": "Support accessibilité",
+    "Build captions": "Créer les sous-titres",
+    "Create audio guide": "Créer le guide audio",
     "Send offline packet": "Envoyer le paquet hors ligne",
     "Assistive pathway": "Parcours d'assistance",
-    "Rural access": "Acces rural",
-    "Learner Accommodation Plan": "Plan d'amenagement apprenant",
-    "Accessible Telehealth Session": "Session telesante accessible",
-    "Prepare a care session with captions, visual-assist narration, caregiver handoff, language support, and low-bandwidth fallback.": "Prepare une session de soins avec sous-titres, narration visuelle, aidant, langue et secours faible bande passante.",
-    "Inclusive telehealth": "Telesante inclusive",
+    "Rural access": "Accès rural",
+    "Learner Accommodation Plan": "Plan d'aménagement apprenant",
+    "Accessible Telehealth Session": "Session télésanté accessible",
+    "Prepare a care session with captions, visual-assist narration, caregiver handoff, language support, and low-bandwidth fallback.": "Prépare une session de soins avec sous-titres, narration visuelle, aidant, langue et secours faible bande passante.",
+    "Inclusive telehealth": "Télésanté inclusive",
     "Hearing + vision": "Audition + vision",
-    "Build access plan": "Creer le plan d'acces",
-    "Start caption relay": "Demarrer le relais sous-titres",
+    "Build access plan": "Créer le plan d'accès",
+    "Start caption relay": "Démarrer le relais sous-titres",
     "Notify caregiver": "Notifier l'aidant",
     "Patient support": "Support patient",
-    "Accessibility Case Notes": "Notes de cas accessibilite",
+    "Accessibility Case Notes": "Notes de cas accessibilité",
     "Hearing support": "Support auditif",
     "Vision support": "Support visuel",
     "Bandwidth mode": "Mode bande passante",
-    "Preferred formats": "Formats preferes",
-    "Last accommodation": "Dernier amenagement",
+    "Preferred formats": "Formats préférés",
+    "Last accommodation": "Dernier aménagement",
     "Captions, transcript, and relay handoff": "Sous-titres, transcription et passation relais",
-    "Audio guide, screen-reader outline, and large print": "Guide audio, plan lecteur d'ecran et gros caracteres",
-    "No accessible lesson packet yet": "Aucun paquet de lecon accessible",
-    "No accessible learning accommodations prepared yet.": "Aucun amenagement d'apprentissage accessible prepare.",
-    "Active access case": "Cas d'acces actif",
+    "Audio guide, screen-reader outline, and large print": "Guide audio, plan lecteur d'écran et gros caractères",
+    "No accessible lesson packet yet": "Aucun paquet de leçon accessible",
+    "No accessible learning accommodations prepared yet.": "Aucun aménagement d'apprentissage accessible préparé.",
+    "Active access case": "Cas d'accès actif",
     "Caption relay and transcript": "Relais sous-titres et transcription",
-    "Audio description and large-print summary": "Description audio et resume gros caracteres",
+    "Audio description and large-print summary": "Description audio et résumé gros caractères",
     "Rural fallback": "Secours rural",
     "SMS, callback, and offline packet": "SMS, rappel et paquet hors ligne",
-    "Last action": "Derniere action",
-    "No accessibility session yet": "Aucune session accessibilite",
-    "No telehealth accessibility notes recorded yet.": "Aucune note d'accessibilite telesante enregistree."
+    "Last action": "Dernière action",
+    "No accessibility session yet": "Aucune session accessibilité",
+    "No telehealth accessibility notes recorded yet.": "Aucune note d'accessibilité télésanté enregistrée."
   },
   sw: {
     "Investor proof run": "Uendeshaji wa uthibitisho kwa wawekezaji",
@@ -10083,118 +10137,118 @@ Object.entries(demoAccessibilityTranslations).forEach(([lang, entries]) => {
 const moduleWideTranslations = {
   fr: {
     "Active Context": "Contexte actif",
-    "Recent Activity": "Activite recente",
-    "Current access status": "Etat d'acces actuel",
-    "Candidate stage": "Etape candidat",
-    "Role Marketplace": "Marche des roles",
-    "Readiness and certificates determine eligibility": "La preparation et les certificats determinent l'eligibilite",
+    "Recent Activity": "Activité récente",
+    "Current access status": "État d'accès actuel",
+    "Candidate stage": "Étape candidat",
+    "Role Marketplace": "Marché des rôles",
+    "Readiness and certificates determine eligibility": "La préparation et les certificats déterminent l'éligibilité",
     "Candidate Profile": "Profil candidat",
     "Applications": "Candidatures",
     "Shift Schedule": "Planning des quarts",
-    "AI Workforce Coach": "Coach IA main-d'oeuvre",
-    "Workforce Provider Evidence": "Preuves fournisseur main-d'oeuvre",
-    "Workforce Engine Tests": "Tests moteur main-d'oeuvre",
-    "Build profile": "Creer le profil",
+    "AI Workforce Coach": "Coach IA main-d'œuvre",
+    "Workforce Provider Evidence": "Preuves fournisseur main-d'œuvre",
+    "Workforce Engine Tests": "Tests moteur main-d'œuvre",
+    "Build profile": "Créer le profil",
     "Schedule interview": "Planifier l'entretien",
     "Assign mentor": "Assigner un mentor",
-    "Start shift": "Demarrer le quart",
-    "Review readiness gaps": "Revoir les ecarts de preparation",
-    "Prep interview": "Preparer l'entretien",
-    "Test workforce engines": "Tester les moteurs main-d'oeuvre",
+    "Start shift": "Démarrer le quart",
+    "Review readiness gaps": "Revoir les écarts de préparation",
+    "Prep interview": "Préparer l'entretien",
+    "Test workforce engines": "Tester les moteurs main-d'œuvre",
     "Active Case": "Cas actif",
     "Intake Queue": "File d'admission",
     "Care Plans": "Plans de soins",
-    "Safety Reviews": "Revues de securite",
+    "Safety Reviews": "Revues de sécurité",
     "AI Governance": "Gouvernance IA",
-    "Telehealth Provider Evidence": "Preuves fournisseur telesante",
-    "Healthcare Engine Tests": "Tests moteur sante",
+    "Telehealth Provider Evidence": "Preuves fournisseur télésanté",
+    "Healthcare Engine Tests": "Tests moteur santé",
     "Run AI triage": "Lancer triage IA",
     "Run map inspector": "Lancer inspecteur carte",
-    "Test healthcare engines": "Tester moteurs sante",
-    "Product Market": "Marche produits",
+    "Test healthcare engines": "Tester moteurs santé",
+    "Product Market": "Marché produits",
     "Wallet Ledger": "Registre wallet",
     "Trade Route": "Route commerciale",
     "Trade Provider Evidence": "Preuves fournisseur commerce",
     "Trade Engine Tests": "Tests moteur commerce",
-    "Create buyer order": "Creer commande acheteur",
+    "Create buyer order": "Créer commande acheteur",
     "Advance logistics": "Avancer logistique",
     "Post wallet payment": "Publier paiement wallet",
-    "Run market AI": "Lancer IA marche",
-    "Create trade order": "Creer commande commerciale",
+    "Run market AI": "Lancer IA marché",
+    "Create trade order": "Créer commande commerciale",
     "Open Trade": "Ouvrir commerce",
     "Map Evidence": "Preuves carte",
     "Provider Workbench": "Poste fournisseur",
     "Provider Cards": "Cartes fournisseur",
-    "Admin Control Room": "Salle de controle admin",
+    "Admin Control Room": "Salle de contrôle admin",
     "Module Records": "Dossiers modules",
     "Audit Feed": "Flux audit",
-    "Production Readiness": "Preparation production",
-    "Unified Profile": "Profil unifie",
+    "Production Readiness": "Préparation production",
+    "Unified Profile": "Profil unifié",
     "Learning Provider Evidence": "Preuves fournisseur apprentissage",
     "Learning Engine Tests": "Tests moteur apprentissage",
     "AI Tutor": "Tuteur IA",
     "Ask AI tutor": "Demander au tuteur IA",
-    "Generate quiz help": "Generer aide quiz",
+    "Generate quiz help": "Générer aide quiz",
     "Test learning engines": "Tester moteurs apprentissage",
     "Learning Record": "Dossier d'apprentissage",
     "Certificates": "Certificats",
     "Pathway": "Parcours",
-    "Current focus": "Priorite actuelle",
-    "Readiness": "Preparation",
+    "Current focus": "Priorité actuelle",
+    "Readiness": "Préparation",
     "Provider evidence": "Preuves fournisseur",
     "Provider Evidence": "Preuves fournisseur",
     "Engine Tests": "Tests moteur",
     "No provider evidence yet.": "Aucune preuve fournisseur.",
     "No AI guidance yet.": "Aucune guidance IA.",
     "No applications submitted yet.": "Aucune candidature soumise.",
-    "No shifts scheduled yet.": "Aucun quart planifie.",
+    "No shifts scheduled yet.": "Aucun quart planifié.",
     "No patient intakes yet.": "Aucune admission patient.",
-    "No care plans generated yet.": "Aucun plan de soins genere.",
-    "No safety reviews run yet.": "Aucune revue securite lancee.",
+    "No care plans generated yet.": "Aucun plan de soins généré.",
+    "No safety reviews run yet.": "Aucune revue sécurité lancée.",
     "No wallet transactions yet.": "Aucune transaction wallet.",
-    "No orders created yet.": "Aucune commande creee.",
-    "No AI run yet": "Aucune execution IA",
-    "No events yet": "Aucun evenement",
+    "No orders created yet.": "Aucune commande créée.",
+    "No AI run yet": "Aucune exécution IA",
+    "No events yet": "Aucun événement",
     "No active intake": "Aucune admission active",
-    "Start an intake to open a case": "Demarrer une admission pour ouvrir un cas",
-    "Not connected": "Non connecte",
-    "Connected": "Connecte",
-    "Locked": "Verrouille",
+    "Start an intake to open a case": "Démarrer une admission pour ouvrir un cas",
+    "Not connected": "Non connecté",
+    "Connected": "Connecté",
+    "Locked": "Verrouillé",
     "Submitted": "Soumis",
-    "Booked": "Reserve",
-    "Reviewed": "Revise",
+    "Booked": "Réservé",
+    "Reviewed": "Révisé",
     "Needs intake": "Admission requise",
     "Needs profile": "Profil requis",
-    "Needs readiness": "Preparation requise",
-    "Ready to apply": "Pret a postuler",
+    "Needs readiness": "Préparation requise",
+    "Ready to apply": "Prêt à postuler",
     "Apply now": "Postuler maintenant",
-    "Review gaps": "Revoir les ecarts",
+    "Review gaps": "Revoir les écarts",
     "Human review": "Revue humaine",
-    "Required before committing AI-guided actions": "Requise avant de confirmer les actions guidees par IA",
-    "Latest run": "Derniere execution",
+    "Required before committing AI-guided actions": "Requise avant de confirmer les actions guidées par IA",
+    "Latest run": "Dernière exécution",
     "Mode": "Mode",
     "Provider": "Fournisseur",
     "Records": "Dossiers",
     "Module": "Module",
     "Action": "Action",
-    "Detail": "Detail",
-    "Created": "Cree",
+    "Detail": "Détail",
+    "Created": "Créé",
     "Live": "Direct",
-    "Ready": "Pret",
+    "Ready": "Prêt",
     "Fallback": "Secours",
-    "Sandbox": "Bac a sable",
+    "Sandbox": "Bac à sable",
     "Local": "Local",
     "Credential": "Identifiant",
     "Credential workflow": "Flux certificat",
     "Learning workflow": "Flux apprentissage",
-    "Workforce workflow": "Flux main-d'oeuvre",
-    "Health workflow": "Flux sante",
+    "Workforce workflow": "Flux main-d'œuvre",
+    "Health workflow": "Flux santé",
     "Trade workflow": "Flux commerce",
     "Confirm": "Confirmer",
     "Confirm action": "Confirmer l'action",
     "Cancel": "Annuler",
     "Close": "Fermer",
-    "Record created": "Dossier cree",
+    "Record created": "Dossier créé",
     "Human oversight": "Supervision humaine",
     "Governance": "Gouvernance",
     "Assistive support": "Support d'assistance",
@@ -10203,28 +10257,28 @@ const moduleWideTranslations = {
     "Course context": "Contexte cours",
     "Learner need": "Besoin apprenant",
     "Assistive output": "Sortie d'assistance",
-    "Prepared": "Prepare",
-    "Access": "Acces",
+    "Prepared": "Préparé",
+    "Access": "Accès",
     "Case": "Cas",
-    "Safety": "Securite",
+    "Safety": "Sécurité",
     "Course": "Cours",
     "Modules": "Modules",
-    "Outcome": "Resultat",
+    "Outcome": "Résultat",
     "Record": "Dossier",
-    "Assessment": "Evaluation",
+    "Assessment": "Évaluation",
     "Credential": "Certificat",
     "Hours": "Heures",
-    "Activity": "Activite",
-    "Role": "Role",
+    "Activity": "Activité",
+    "Role": "Rôle",
     "Support": "Support",
     "Schedule": "Planning",
     "Notify": "Notifier",
-    "Market": "Marche",
+    "Market": "Marché",
     "Payment": "Paiement",
     "Logistics": "Logistique",
     "Wallet": "Wallet",
     "Volume": "Volume",
-    "Network": "Reseau"
+    "Network": "Réseau"
   },
   sw: {
     "Active Context": "Muktadha hai",
@@ -11034,7 +11088,7 @@ Object.entries(moduleWideTranslations).forEach(([lang, entries]) => {
 
 const learningContent = {
   tracks: {
-    fr: { Digital: "Numerique", Field: "Terrain", Health: "Sante", Trade: "Commerce", Logistics: "Logistique", Intelligence: "Intelligence" },
+    fr: { Digital: "Numerique", Field: "Terrain", Health: "Santé", Trade: "Commerce", Logistics: "Logistique", Intelligence: "Intelligence" },
     sw: { Digital: "Kidijitali", Field: "Shambani", Health: "Afya", Trade: "Biashara", Logistics: "Usafirishaji", Intelligence: "Uchambuzi" },
     ar: { Digital: "\u0631\u0642\u0645\u064a", Field: "\u0645\u064a\u062f\u0627\u0646\u064a", Health: "\u0635\u062d\u0629", Trade: "\u062a\u062c\u0627\u0631\u0629", Logistics: "\u0644\u0648\u062c\u0633\u062a\u064a\u0627\u062a", Intelligence: "\u0627\u0633\u062a\u062e\u0628\u0627\u0631\u0627\u062a" },
     ha: { Digital: "Na zamani", Field: "Gona", Health: "Lafiya", Trade: "Kasuwanci", Logistics: "Jigilar kaya", Intelligence: "Basira" },
@@ -11840,10 +11894,10 @@ function voiceLanguageCode() {
   return canonicalLanguageCode(data?.user?.language || localStorage.getItem("agrinexusLoginLanguage") || "en", { allowPartial: true });
 }
 
-// The language for Kyro's own screen pieces (answer cards, walkthroughs, forms, the composer, the media player...), whose words are in English, Kiswahili, Hausa, Amharic, Yoruba and Igbo:
+// The language for Kyro's own screen pieces (answer cards, walkthroughs, forms, the composer, the media player...), whose words are in all ten languages (13 December 2026):
 // the person's language when it is one of those, otherwise English (each piece falls back to English for any line it has no words for).
 function kyroModuleLanguage() {
-  try { const code = languageCode(); return ["sw", "ha", "am", "yo", "ig"].includes(code) ? code : "en"; } catch { return "en"; }
+  try { const code = languageCode(); return ["es", "fr", "pt", "ar", "sw", "ha", "am", "yo", "ig"].includes(code) ? code : "en"; } catch { return "en"; }
 }
 
 function voiceLocale() {
@@ -13492,7 +13546,36 @@ function nexusAdaptiveUnderstandingSummary() {
   return `Adaptive understanding is active. Nexus heard: ${stored.original || "nothing yet"}. It normalized that to: ${stored.rewrittenCommand || stored.normalized || "no command yet"}. Intent: ${stored.intent}. Confidence: ${Math.round((stored.confidence || 0) * 100)} percent. Next best question: ${stored.nextQuestion || "What do you need next?"} ${stored.needsHumanCheck ? "For unclear or risky speech, Nexus will confirm before acting." : "Nexus can route this without extra friction."}`;
 }
 
+// "Switch to English" sometimes arrives as only "Switch" or "Switch to" (computer voice, 14 Dec 2026: four times in about forty-five). Kyro then asks which language, and the name alone answers it.
+let kyroHalfSwitchAt = 0;
+function kyroRestOfSwitch(text) {
+  const said = String(text || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  if (/^(?:switch|switch to|change|change to|change the language|change the language to)$/.test(said)) { kyroHalfSwitchAt = Date.now(); return ""; }
+  if (!kyroHalfSwitchAt || Date.now() - kyroHalfSwitchAt > 25000) return "";
+  const name = /^(?:to )?(english|french|francais|swahili|kiswahili|arabic|spanish|espanol|portuguese|portugues|hausa|amharic|yoruba|igbo)(?: please)?$/.exec(said)?.[1];
+  return name ? `Switch to ${name}` : "";
+}
+
+// A change of language asked for in the person's own language: "Cambia al inglés", "Passe à l'anglais", "Mude para o Hausa", "Badilisha kwenda Kiingereza", "بدل إلى الهوسا". The speech-to-text
+// sometimes writes even the English "Switch to English" that way, and none of these changed the language (computer voice, 14 Dec 2026). A whole sentence only, so "¿Cómo cambia el clima en Egipto?" is not one.
+const KYRO_OWN_SWITCH = new RegExp("^(?:(?:por favor|s il vous plait|s il te plait|tafadhali|من فضلك) )?"
+  + "(?:cambia|cambie|cambiar|cambiame|pasa|pasar|habla|hable|passe|passez|passer|change|changez|changer|parle|parlez|mude|muda|mudar|troque|troca|trocar|fale|fala|falar|badilisha|badili|badilishe|ongea|zungumza|بدل|غير|تحدث|تكلم|حول|سويتش تو)"
+  + "(?: (?:el|al|a|la|le|l|o|para|en|em|idioma|lingua|langue|language|lugha|kwenda|kwa|hadi|الى|اللغة|ل))*"
+  + " (ingles|anglais|kiingereza|الانجليزية|الانجليزيه|انجليزي|انجليزية|انجليش|frances|francais|kifaransa|الفرنسية|فرنسي|suajili|swahili|suahili|suaili|kiswahili|السواحيلية|السواحلية|سواحيلي"
+  + "|arabe|kiarabu|العربية|عربي|espanol|espagnol|espanhol|castellano|kihispania|الاسبانية|اسباني|portugues|portugais|kireno|البرتغالية|برتغالي|hausa|haoussa|haussa|hauca|kihausa|الهوسا|هوسا"
+  + "|amarico|amharico|amharique|amharic|kiamhari|الامهرية|امهرية|yoruba|ioruba|kiyoruba|اليوروبا|يوروبا|igbo|ibo|kiigbo|الايغبو|ايغبو)"
+  + "(?: (?:por favor|s il vous plait|s il te plait|tafadhali|من فضلك))?$");
+const KYRO_OWN_SWITCH_CODES = [["en", /ingles|anglais|kiingereza|نجليز|نجليش/], ["fr", /frances|francais|kifaransa|فرنس/], ["sw", /suajili|swahili|suahili|suaili|سواح/], ["es", /espanol|espagnol|espanhol|castellano|kihispania|اسبان/],
+  ["pt", /portugu|portugais|kireno|برتغال/], ["ar", /arabe|kiarabu|عرب/], ["ha", /hau|haoussa|هوسا/], ["am", /amari|amhari|kiamhari|مهر/], ["yo", /yoruba|ioruba|يوروبا/], ["ig", /igbo|ibo|يغبو/]];
+function kyroOwnLanguageSwitch(command) {
+  const said = String(command || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const name = KYRO_OWN_SWITCH.exec(said)?.[1];
+  return name ? KYRO_OWN_SWITCH_CODES.find(([, pattern]) => pattern.test(name))?.[0] || "" : "";
+}
+
 function languageFromVoiceCommand(command) {
+  const own = typeof kyroOwnLanguageSwitch === "function" ? kyroOwnLanguageSwitch(command) : "";
+  if (own) return own;
   const lower = String(command || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   if (/[\u0627-\u064a]/.test(command)) {
     if (/\u0627\u0646\u062c\u0644\u064a\u0632\u064a|\u0627\u0646\u0643\u0644\u064a\u0632\u064a|\u0627\u0644\u0627\u0646\u062c\u0644\u064a\u0632\u064a\u0629/.test(command)) return "en";
@@ -13549,10 +13632,10 @@ function languageFromVoiceCommand(command) {
     igbo: "ig",
     kiigbo: "ig"
   };
-  const match = lower.match(/\b(?:to|into|in|as|use|speak|talk|respond|reply|change|switch|set|translate|mudar|trocar|usar|falar|responder)\s+(english|eng|englsh|englisch|inglish|anglais|ingles|kiingereza|nigeria|nigerian|french|francais|frances|kifaransa|drc|congo|swahili|kiswahili|suajili|kenya|kenyan|arabic|arabe|kiarabu|egypt|egyptian|spanish|espanol|espanhol|kihispania|portuguese|portugues|portuguesa|brazil|brasil|brasileiro|hausa|haoussa|kihausa|amharic|amharique|kiamhari|yoruba|kiyoruba|igbo|kiigbo|ibo|ego|eebo)\b/);
+  const match = lower.match(/\b(?:to|into|in|as|use|speak|talk|respond|reply|change|switch|set|translate|mudar|trocar|usar|falar|responder)\s+(english|eng|englsh|englisch|inglish|anglais|ingles|kiingereza|nigeria|nigerian|french|francais|frances|kifaransa|drc|congo|swahili|kiswahili|suajili|kenya|kenyan|arabic|arabe|kiarabu|egypt|egyptian|spanish|espanol|espanhol|kihispania|portuguese|portugues|portuguesa|brazil|brasil|brasileiro|hausa|haoussa|kihausa|amharic|amharique|kiamhari|yoruba|kiyoruba|igbo|kiigbo|ibo|ego|eebo|ibil|ebal)\b/);
   // "Switch to Igbo" was written "Switch to ego" by the live speech-to-text (local voice run, 25 Nov 2026), and Igbo is also spelled Ibo: these count only right after "switch to", "speak" and the like,
   // never anywhere in a sentence (the fallback below), so "my ego" or "Lego" is never a language.
-  if (match?.[1]) return languages[match[1]] || ({ ibo: "ig", ego: "ig", eebo: "ig" })[match[1]] || "";
+  if (match?.[1]) return languages[match[1]] || ({ ibo: "ig", ego: "ig", eebo: "ig", ibil: "ig", ebal: "ig" })[match[1]] || "";
   return Object.entries(languages).find(([name]) => lower.includes(name))?.[1] || "";
 }
 
@@ -13653,9 +13736,15 @@ function userLanguageQuickSwitchHtml() {
 }
 
 function isUniversalLanguageCommand(command) {
-  const lower = String(command || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (typeof kyroOwnLanguageSwitch === "function" && kyroOwnLanguageSwitch(command)) return true;
+  // ("sign language", "body language" and the like are about something else, and a country or nationality named in a sentence is not a language asked for unless a verb of changing or speaking is there:
+  //  "Where can I find sign language materials for my classroom in Nigeria?" changed the language to English; live voice run, 8 Dec 2026)
+  const lowerAll = String(command || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const lower = lowerAll.replace(/\b(?:sign|body|programming|coding|computer|machine|foreign|second|native|official)\s+languages?\b/g, " ");
+  const asked = /\b(change|switch|set|translate|speak|talk|respond|reply|cambiar|hablar|parler|ongea|zungumza|responder|mudar|trocar|falar)\b/.test(lower)
+    ? command : lower.replace(/\b(?:nigeria|nigerian|kenya|kenyan|egypt|egyptian|brazil|brasil|brasileiro|drc|congo)\b/g, " ");
   return /\b(change|switch|set|translate|language|speak|talk|respond|reply|use|back|return|cambiar|idioma|langue|lugha|lingua|hablar|parler|ongea|zungumza|responder|mudar|trocar|usar|falar|lingua|portugues)\b/.test(lower)
-    && Boolean(languageFromVoiceCommand(command))
+    && Boolean(languageFromVoiceCommand(asked))
     || (/[\u0627-\u064a]/.test(command) && /(\u063a\u064a\u0631|\u0628\u062f\u0644|\u062a\u0643\u0644\u0645|\u0627\u0633\u062a\u062e\u062f\u0645|\u0627\u0644\u0644\u063a\u0629)/.test(command) && Boolean(languageFromVoiceCommand(command)));
 }
 
@@ -14489,21 +14578,15 @@ function translateByWordMap(value, lang) {
   });
 }
 
+// A line is given whole, from the lists, or left whole: English words swapped into a sentence ("Murya transcript appears here") read as broken in both languages.
+// The newer, checked lists (public/kyro-shell-words.js and /page-words/app-<language>.json) come before the older tables.
 function translateText(value) {
   const lang = languageCode();
-  const map = contentTranslations[lang];
   if (!value || lang === "en") return value;
-  let output = String(value);
-  const exact = map?.[output.trim()];
-  if (exact) return output.replace(output.trim(), exact);
-  Object.entries(map || {})
-    .sort((a, b) => b[0].length - a[0].length)
-    .forEach(([source, target]) => {
-      if (source.length <= 4 || !output.includes(source)) return;
-      const escaped = source.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      output = output.replace(new RegExp(`\\b${escaped}\\b`, "g"), target);
-    });
-  return translateByWordMap(output, lang);
+  const output = String(value);
+  const key = output.trim();
+  const exact = globalThis.KyroShellWords?.[lang]?.[key] || contentTranslations[lang]?.[key];
+  return exact ? output.replace(key, exact) : output;
 }
 
 function captureOriginalText(root = document.body) {
@@ -14532,13 +14615,30 @@ function captureOriginalText(root = document.body) {
   });
 }
 
+// The wording of the app's own panels is fetched when a language is chosen (/page-words/app-<language>.json); the tables above still come first.
+function kyroLoadAppWords(lang) {
+  const words = globalThis.KyroShellWords?.[lang];
+  const asked = kyroLoadAppWords.asked || (kyroLoadAppWords.asked = new Set());
+  if (!words || asked.has(lang) || typeof globalThis.fetch !== "function") return;
+  asked.add(lang);
+  globalThis.fetch(`/page-words/app-${lang}.json`)
+    .then(response => (response.ok ? response.json() : null))
+    .then(extra => {
+      if (!extra) return asked.delete(lang);
+      Object.assign(words, { ...extra, ...words });
+      if (languageCode() === lang) refreshLanguageEverywhere();
+    })
+    .catch(() => asked.delete(lang)); // (asked again next time)
+}
+
 function applyContentTranslations() {
+  if (typeof kyroLoadAppWords === "function") kyroLoadAppWords(languageCode());
   const map = contentTranslations[languageCode()];
   const roots = [
-    "#loginView", ".topbar", ".sidebar",
+    ".skip-link", "#loginView", ".topbar", ".sidebar",
     "#dashboard", "#learning", "#workforce", "#health", "#trade",
     "#map", "#agent", "#integrations", "#admin", "#profile", "#workflowModal",
-    "#workspaceBar", "#globalAssistantBar", "#accessibilityPanel",
+    "#workspaceBar", "#globalAssistantBar", "#accessibilityPanel", "#userMobileDock", "#userBackHomeBtn", "#userVoiceDock", "#nexusOnboardingModal", "#jarvisDock",
     "#userWorkspace", "#userLanguagePanel", "#userCaptionPanel", ".user-simple-module"
   ];
   roots.forEach(selector => {
@@ -14577,6 +14677,8 @@ function applyContentTranslations() {
 function refreshLanguageEverywhere() {
   applyPlatformLanguage();
   applyContentTranslations();
+  const mic = document.querySelector("#nexusPermanentMicrophoneBtn");
+  if (mic?.dataset?.nexusPermanentMicrophoneState) setNexusPermanentMicrophoneState(mic.dataset.nexusPermanentMicrophoneState, mic.dataset.kyroMicMessage || undefined);
   const active = currentSectionId?.() || "dashboard";
   if (experienceMode === "user") {
     if (active === "dashboard") {
@@ -14775,7 +14877,7 @@ function courseStatus(course) {
   const enrollment = courseEnrollment(course.id);
   const lang = languageCode();
   const labels = {
-    en: { certified: "Certified", progress: "in progress", notStarted: "Not started" },
+    es: { certified: "Con certificado", progress: "en curso", notStarted: "Sin empezar" }, pt: { certified: "Com certificado", progress: "em andamento", notStarted: "Não começou" }, en: { certified: "Certified", progress: "in progress", notStarted: "Not started" },
     fr: { certified: "Certifie", progress: "en cours", notStarted: "Pas commence" },
     sw: { certified: "Imethibitishwa", progress: "inaendelea", notStarted: "Haijaanza" },
     ar: { certified: "\u0645\u0639\u062a\u0645\u062f", progress: "\u0642\u064a\u062f \u0627\u0644\u062a\u0642\u062f\u0645", notStarted: "\u0644\u0645 \u064a\u0628\u062f\u0623" },
@@ -19143,7 +19245,9 @@ function normalizeLocalizedVoiceCommand(rawCommand) {
   const langMap = contentTranslations[languageCode()] || {};
   const match = voiceCommandExamples().find(command => {
     const translated = langMap[command] || command;
-    return translated.toLowerCase() === lowered || cleanWakeCommand(translated).toLowerCase() === cleanWakeCommand(localizedWake).toLowerCase();
+    // (accents and punctuation do not count: "ejecuta la mision completa" is the same request as "¿ejecuta la misión completa?")
+    const fold = text => String(text || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[¿¡?!.]+/g, "").replace(/\s+/g, " ").trim();
+    return translated.toLowerCase() === lowered || fold(translated) === fold(lowered) || fold(cleanWakeCommand(translated)) === fold(cleanWakeCommand(localizedWake));
   });
   return match || localizedWake;
 }
@@ -32973,7 +33077,8 @@ function updateNexusCoreOrbDom() {
     });
   });
   document.querySelectorAll("[data-nexus-core-status-text]").forEach((status) => {
-    status.textContent = contract.label || nexusCoreRuntimeState.statusText || "Nexus is ready.";
+    const line = contract.label || nexusCoreRuntimeState.statusText || "Nexus is ready.";
+    status.textContent = typeof translateText === "function" ? translateText(line) : line;
   });
 }
 
@@ -48721,6 +48826,9 @@ function setVoiceResponse(message, speak = false, options = {}) {
   kyroNoteActivity();
   if (kyroVoiceCapture) kyroVoiceCapture.push(String(message ?? "")); // (a tool call answered by the governed route hands these words to the model: kyroAnswerLikeTyped)
   if (options.turnToken && !isCurrentNexusVoiceTurn(options.turnToken)) return;
+  // A line the page wrote itself in English is shown and spoken from its own translation, with no call to the translator.
+  const kyroOwnWords = typeof kyroCardLine === "function" ? kyroCardLine(message) : message;
+  if (kyroOwnWords !== message) { message = kyroOwnWords; options = { ...options, alreadyTranslated: true }; }
   const realtimeOwnsAudibleResponse = Boolean(
     typeof realtimeVoiceActive === "function"
     && realtimeVoiceActive()
@@ -48781,6 +48889,9 @@ function setVoiceResponse(message, speak = false, options = {}) {
     command: options.command || agentPerformanceState.lastCommand || conversationModeState.lastQuestion || ""
   });
   updateNexusBehaviorLayer(speak ? "speaking" : "ready", responseMessage);
+  // In another language an English line is not shown first and swapped a moment later: a "…" stands in until it has been translated (and the English stays only if that fails).
+  const waiting = languageCode() !== "en" && !options.alreadyTranslated && typeof kyroLineLooksEnglish === "function" && kyroLineLooksEnglish(responseMessage);
+  const shownMessage = waiting ? "…" : responseMessage;
   if (!options.skipPresenceUpdate) {
     const inferredPresence = inferNexusPresenceStateFromMessage(responseMessage, options);
     setNexusPresenceState(inferredPresence, {
@@ -48792,7 +48903,7 @@ function setVoiceResponse(message, speak = false, options = {}) {
   }
   syncNexusPresenceSurfaces(nexusOsVoiceRuntimeState.mode || "standby", {
     source: "voice-response-caption",
-    captionText: responseMessage,
+    captionText: shownMessage,
     assistantSpeaking: nexusOsVoiceRuntimeState.assistantSpeaking === true
   });
   lastVoiceResponse = responseMessage;
@@ -48809,23 +48920,28 @@ function setVoiceResponse(message, speak = false, options = {}) {
   rememberConversationTurn(agentPerformanceState.lastCommand || conversationModeState.lastQuestion || "", responseMessage);
   recordNexusOsConversationTurn("assistant", responseMessage, { source: options.source || "set-voice-response", state: nexusCoreRuntimeState.current });
   const transcript = $("#voiceTranscript");
-  if (transcript) transcript.textContent = responseMessage;
+  if (transcript) transcript.textContent = shownMessage;
   const summary = $("#jarvisSummary");
-  if (summary) summary.textContent = responseMessage;
+  if (summary) summary.textContent = shownMessage;
   const globalStatus = $("#globalAssistantStatus");
-  if (globalStatus) globalStatus.textContent = responseMessage;
-  updateUserCaptionPanel(responseMessage);
-  announce(responseMessage);
-  if (experienceMode !== "user" || responseMessage.length < 90) toast(responseMessage);
+  if (globalStatus) globalStatus.textContent = shownMessage;
+  updateUserCaptionPanel(shownMessage);
+  if (!waiting) announce(responseMessage);
+  if (!waiting && (experienceMode !== "user" || responseMessage.length < 90)) toast(responseMessage);
   if (languageCode() !== "en" && !options.alreadyTranslated) {
     request("/api/translate", {
       method: "POST",
       body: { text: responseMessage, sourceLanguage: "en", targetLanguage: languageCode(), context: "voice-response", captionOnly: true } /* (only the translation back, nothing saved: see the /api/translate route) */
     }).then(result => {
-      if (token !== voiceTranslationToken || interruptToken !== voiceInterruptToken || (options.turnToken && !isCurrentNexusVoiceTurn(options.turnToken))) return;
+      const stale = token !== voiceTranslationToken || interruptToken !== voiceInterruptToken || Boolean(options.turnToken && !isCurrentNexusVoiceTurn(options.turnToken));
       // (the "[AM] ..." stand-in a translation that did not happen gives back is the English with a tag on it: the caption keeps the words as they were)
       const offered = String(result.translationResult?.translatedText || "");
-      const translated = offered && !/^[[A-Z]{2}]s/.test(offered) ? offered : responseMessage;
+      const translated = offered && !/^\[[A-Z]{2}\]\s/.test(offered) ? offered : responseMessage;
+      // (overtaken or interrupted: whatever still reads "…" is given its words, and nothing else is touched or said)
+      if (stale) {
+        if (waiting) [transcript, summary, globalStatus, $("#userCaptionText")].forEach(line => { if (line && line.textContent === "…") line.textContent = translated; });
+        return;
+      }
       lastVoiceResponse = translated;
       if (transcript) transcript.textContent = translated;
       if (summary) summary.textContent = translated;
@@ -48839,6 +48955,8 @@ function setVoiceResponse(message, speak = false, options = {}) {
       announce(translated);
       if (interruptToken === voiceInterruptToken && !duplicateSpeech && (speak || (voiceFirstMode && allowVoiceFirst))) scheduleNexusSpeech(translated, options);
     }).catch(() => {
+      if (waiting && token === voiceTranslationToken) { if (transcript) transcript.textContent = responseMessage; if (summary) summary.textContent = responseMessage; if (globalStatus) globalStatus.textContent = responseMessage; updateUserCaptionPanel(responseMessage); announce(responseMessage); }
+      else if (waiting) [transcript, summary, globalStatus, $("#userCaptionText")].forEach(line => { if (line && line.textContent === "…") line.textContent = responseMessage; });
       if (interruptToken === voiceInterruptToken && !duplicateSpeech && (!options.turnToken || isCurrentNexusVoiceTurn(options.turnToken)) && (speak || (voiceFirstMode && allowVoiceFirst))) scheduleNexusSpeech(responseMessage, options);
     });
     return;
@@ -52580,6 +52698,37 @@ function kyroPageJustOpened(command) {
     return Boolean(key) && kyroLastSpokenOpen.key === key && Date.now() - kyroLastSpokenOpen.at < 8000;
   } catch { return false; }
 }
+// The voice model words its tool call in its own way and can drop a name the person said ("Start a business called Mama Grace Studio" became "Start or set up a business workspace", and the question that came back named no business: live voice run,
+// 8 December 2026). When the words just heard hold a name after "called" or "named" that the tool call lacks, the call carries the words heard, the same words as if they were typed.
+function kyroKeepSpokenNames(command) {
+  try {
+    if (!command || typeof kyroHeard === "undefined" || !kyroHeard.text || Date.now() - kyroHeard.at > 15000) return command;
+    const heard = String(kyroHeard.text).trim();
+    const named = /\b(?:called|named)\s+([A-Z][\w'’-]*(?:\s+[A-Z][\w'’-]*){0,4})/.exec(heard);
+    if (!named || heard.length > 300 || String(command).toLowerCase().includes(named[1].toLowerCase())) return command;
+    const long = text => new Set(String(text).toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(word => word.length >= 4));
+    const theirs = long(command);
+    return [...long(heard)].some(word => theirs.has(word)) ? heard : command;
+  } catch { return command; }
+}
+// The voice session's tool calls come through here: a call whose words dropped a name the person said carries the words heard.
+function kyroToolCallWithNames(toolName, args) {
+  try {
+    if (Date.now() - kyroStartBusinessSentAt < 8000 && kyroStartBusinessSaid && (() => { const long = text => new Set(String(text).toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(word => word.length >= 5)); const theirs = long(args && (args.command || args.query) || ""); return [...long(kyroStartBusinessSaid)].some(word => theirs.has(word)); })()) return Promise.resolve({ ok: true, status: "completed", response: "Kyro is already doing it and said so. Say nothing more.", executionVerified: false, blockedReason: null });
+    // The voice model words its command in English ("Write my business plan") for a request it heard in another language. That is not the person speaking English: the form it starts stays in the
+    // language they chose (the Igbo plan form opened in English: live voice run, 14 Dec 2026).
+    const worded = String(args?.command || args?.query || "").trim();
+    if (worded && typeof languageCode === "function" && languageCode() !== "en" && typeof kyroStarterRequest === "function" && kyroStarterRequest(worded)) kyroAskedInEnglishAt = Date.now();
+    // "Teach me letters" / "teach me maths" / "give me a practice interview": the learning tool teaches these from the words as they were said. Reworded by the model ("Create an alphabet lesson plan") it saved a lesson-plan file instead
+    // (live voice run, 8 December 2026), so the words heard go to it.
+    if (toolName === "nexus_workforce_learning" && typeof kyroHeard !== "undefined" && kyroHeard.text && Date.now() - kyroHeard.at < 10000 && KYRO_PRACTICE_WORDS.test(String(kyroHeard.text).trim())) {
+      return callNexusOpenAiRealtimeTool(toolName, { ...args, command: String(kyroHeard.text).trim() });
+    }
+    const named = args && typeof args === "object" ? kyroKeepSpokenNames(String(args.command || args.query || "").trim()) : "";
+    if (named && named !== String(args.command || args.query || "").trim()) return callNexusOpenAiRealtimeTool(toolName, { ...args, command: named });
+  } catch { /* the call goes on as the model made it */ }
+  return callNexusOpenAiRealtimeTool(toolName, args);
+}
 async function callNexusOpenAiRealtimeTool(toolName, args = {}) {
   const command = String(args.command || args.query || "").trim();
   // The page answers many sentences itself when it hears them (a walkthrough's "next", "I want to upload a Word document", "open the offline notes", "give me directions to...", a lesson's answer, "I want to type"). The voice model's own tool call
@@ -52609,6 +52758,16 @@ async function callNexusOpenAiRealtimeTool(toolName, args = {}) {
   // The page has just opened this map itself (a place, a country, or the plain map): the model's own map tool, which asks for a start and a destination, is not asked as well.
   if (toolName === "nexus_maps_route" && kyroPageJustOpened(command) && (kyroOpenMapRequest(kyroWithoutPoliteTail(command)) || kyroMapPlace(command))) {
     return { ok: true, status: "completed", response: "Kyro already opened the map and said so. Say nothing more.", executionVerified: false, blockedReason: null };
+  }
+  // One place asked for through the model's map tool ("show me Memphis", "let me see Fresno"), in any country: the map opens there, found by the place search. The map tool wants a start and a destination, and it left the map on the whole
+  // world (Africa and Asia), saying nothing was calculated (the owner's test of 7 December 2026). A place that is not found is said plainly, as for the other map requests.
+  if (toolName === "nexus_maps_route") {
+    const single = kyroPlaceForMapTool(command);
+    if (single) {
+      try { kyroLastSpokenOpen = { key: kyroWithoutPoliteTail(command).toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim(), at: Date.now() }; } catch { /* the words only guard against a second open */ }
+      void kyroOpenMapAtPlace(single, command, (typeof kyroModuleLanguage === "function" ? kyroModuleLanguage() : "en"));
+      return { ok: true, status: "completed", response: "Kyro opened the map at that place and said so. Say nothing more.", executionVerified: false, blockedReason: null };
+    }
   }
   // "Give me directions to the clinic", "take me to the airport": the phone's GPS guidance owns these (see kyroSpokenNavigation) whichever the page hears first, the words or the voice model's own tool call. When the tool call came first
   // (and for ANY tool the model chose) the words used to go on to the map tool (a map with no list of steps) or the governed route (a job for a worker called "Me" and "add a me section": the owner's test of 4 November 2026), and the page's own
@@ -52687,6 +52846,10 @@ async function callNexusOpenAiRealtimeTool(toolName, args = {}) {
   }
   // The governed route a typed request takes (see kyroAnswerLikeTyped); a question waiting for a yes or a no is always answered there.
   // (a readings summary for a provider is answered by the voice tool's own reader: the planner's answer to the same words varies, sometimes a question, sometimes a card of rows)
+  if (typeof kyroStarterRequest === "function" && typeof languageCode === "function" && languageCode() !== "en" && !kyroActiveVoiceIntake && kyroStarterRequest(command)) {
+    const done = await kyroAnswerLikeTyped(command);
+    if (done) return done;
+  }
   if ((KYRO_GOVERNED_VOICE_TOOLS.has(String(toolName || "")) && !(typeof KYRO_VOICE_TOOL_ANSWERS !== "undefined" && KYRO_VOICE_TOOL_ANSWERS.test(command))) || nexusPendingBehaviorConfirmation) {
     const governed = await kyroAnswerLikeTyped(command);
     if (governed) return governed;
@@ -52909,7 +53072,8 @@ function handleOpenAiAgentsRealtimeEvent(eventName, payload = {}) {
       const content = Array.isArray(payload.item?.content) ? payload.item.content : [];
       const transcript = String(payload.acceptanceText || payload.transcript || payload.text || content.map(part => part.transcript || part.text || "").join(" ") || "").trim();
       const kyroUtteranceId = payload.item_id || payload.item?.id || payload.transcript_id || "";
-      if (!routeKyroVoiceIntakeTranscript({ transcript, utteranceId: kyroUtteranceId, source: "realtime-transport" })) {
+      const echoed = typeof kyroIsHintEcho === "function" && kyroIsHintEcho(transcript);
+      if (!echoed && !routeKyroVoiceIntakeTranscript({ transcript, utteranceId: kyroUtteranceId, source: "realtime-transport" })) {
       if (eventType === "conversation.item.input_audio_transcription.completed") { try { kyroAnswerFromTranscript(transcript, kyroUtteranceId); } catch { /* the model's own answer stands */ } }
       try { kyroRecoverRefusal(); } catch { /* recovery never breaks the session */ }
       const controllerResult = window.NexusBrowserActionController?.handleFinalUserTranscript({ transcript, transcriptId: payload.transcript_id || payload.item_id || payload.item?.id || "", sessionId: nexusRealtimeConversationIdentity || realtimeVoiceSession?.sessionId || "", role: payload.role || payload.item?.role || "user", isFinal: payload.is_final !== false }, genesisWorkspaceActionFromFinalTranscript);
@@ -52934,7 +53098,8 @@ function handleOpenAiAgentsRealtimeEvent(eventName, payload = {}) {
   if (eventName === "final_user_transcript") {
     const transcript = String(payload.transcript || "").trim();
     const kyroUtteranceId = payload.item_id || payload.transcript_id || "";
-    if (!routeKyroVoiceIntakeTranscript({ transcript, utteranceId: kyroUtteranceId, source: "realtime-history" })) {
+    const echoed = typeof kyroIsHintEcho === "function" && kyroIsHintEcho(transcript);
+    if (!echoed && !routeKyroVoiceIntakeTranscript({ transcript, utteranceId: kyroUtteranceId, source: "realtime-history" })) {
     try { kyroRecoverRefusal(); } catch { /* recovery never breaks the session */ }
     const controllerResult = window.NexusBrowserActionController?.handleFinalUserTranscript({
       transcript,
@@ -53066,7 +53231,35 @@ function sendKyroRealtimeEvent(event) {
 // What the intake panel and the intake's own app-side lines say, in the language the person is speaking (the engine tells us: decision.language). Kiswahili is a
 // first draft that a fluent speaker must review. Anything missing falls back to English.
 const KYRO_INTAKE_TEXT = {
-  en: {
+  es: {
+    guided: "Preguntas paso a paso", question: "Pregunta {n} de {total}", review: "Revise sus respuestas", typePlaceholder: "O escriba su respuesta aquí", useAnswer: "Usar esta respuesta",
+    repeat: "Repetir", skip: "Saltar", back: "Atrás", confirm: "Sí, hágalo", stop: "Parar",
+    cancelled: "Está bien, me detuve. No se guardó nada.", signIn: "Primero inicie sesión, y después puedo guardar su currículum.",
+    nameNeeded: "Todavía necesito su nombre para hacer el currículum. ¿Cuál es su nombre completo?",
+    failedRetry: "Eso no funcionó. Diga sí para intentarlo otra vez.", offline: "No pude comunicarme con el servidor de Kyro. Sus respuestas están guardadas. Diga sí para intentarlo otra vez.",
+    ready: "Su currículum está listo. Ya está en la pantalla. Presione el botón Descargar para guardarlo."
+  }, fr: {
+    guided: "Formulaire guidé", question: "Question {n} sur {total}", review: "Vérifiez vos réponses", typePlaceholder: "Ou écrivez votre réponse ici", useAnswer: "Garder cette réponse",
+    repeat: "Répéter", skip: "Passer", back: "Retour", confirm: "Oui, faites-le", stop: "Arrêter",
+    cancelled: "D'accord, j'ai arrêté. Rien n'a été enregistré.", signIn: "Veuillez d'abord vous connecter, puis je pourrai enregistrer votre CV.",
+    nameNeeded: "J'ai encore besoin de votre nom pour faire le CV. Quel est votre nom complet ?",
+    failedRetry: "Cela n'a pas marché. Dites oui pour réessayer.", offline: "Je n'ai pas pu joindre le serveur de Kyro. Vos réponses sont gardées. Dites oui pour réessayer.",
+    ready: "Votre CV est prêt. Il est maintenant à l'écran. Appuyez sur le bouton Télécharger pour le garder."
+  }, pt: {
+    guided: "Perguntas passo a passo", question: "Pergunta {n} de {total}", review: "Confira suas respostas", typePlaceholder: "Ou escreva sua resposta aqui", useAnswer: "Usar esta resposta",
+    repeat: "Repetir", skip: "Pular", back: "Voltar", confirm: "Sim, pode fazer", stop: "Parar",
+    cancelled: "Está bem, eu parei. Nada foi salvo.", signIn: "Primeiro entre na sua conta, e depois eu posso salvar seu currículo.",
+    nameNeeded: "Ainda preciso do seu nome para fazer o currículo. Qual é o seu nome completo?",
+    failedRetry: "Isso não deu certo. Diga sim para tentar de novo.", offline: "Não consegui falar com o servidor do Kyro. Suas respostas estão guardadas. Diga sim para tentar de novo.",
+    ready: "Seu currículo está pronto. Ele já está na tela. Aperte o botão Baixar para guardar."
+  }, ar: {
+    guided: "أسئلة خطوة بخطوة", question: "السؤال {n} من {total}", review: "راجع إجاباتك", typePlaceholder: "أو اكتب إجابتك هنا", useAnswer: "استخدم هذه الإجابة",
+    repeat: "أعد", skip: "تخطي", back: "ارجع", confirm: "نعم، أنشئها", stop: "توقف",
+    cancelled: "حسنًا، توقفت. لم يتم حفظ أي شيء.", signIn: "من فضلك سجّل الدخول أولًا، ثم أستطيع حفظ سيرتك الذاتية.",
+    nameNeeded: "ما زلت أحتاج إلى اسمك لكتابة السيرة الذاتية. ما اسمك الكامل؟",
+    failedRetry: "لم ينجح ذلك. قل نعم للمحاولة مرة أخرى.", offline: "لم أستطع الوصول إلى خادم Kyro. إجاباتك محفوظة. قل نعم للمحاولة مرة أخرى.",
+    ready: "سيرتك الذاتية جاهزة. هي الآن على الشاشة. اضغط زر التنزيل لتحتفظ بها."
+  }, en: {
     guided: "Guided form", question: "Question {n} of {total}", review: "Review your answers", typePlaceholder: "Or type your answer here", useAnswer: "Use this answer",
     repeat: "Repeat", skip: "Skip", back: "Go back", confirm: "Yes, make it", stop: "Stop",
     cancelled: "Okay, I stopped. Nothing was saved.", signIn: "Please sign in first, then I can save your résumé.",
@@ -53115,6 +53308,13 @@ const KYRO_INTAKE_TEXT = {
       ready: "Akwụkwọ akụkọ ọrụ gị adịla njikere. Ọ nọ na ihuenyo ugbu a. Pịa bọtịnụ Budata iji debe ya."
     }
 };
+// The same labels for the forms that are asked in Spanish, French, Portuguese and Arabic (a first draft: a native speaker should read each).
+Object.assign(KYRO_INTAKE_TEXT, {
+  es: {"guided":"Preguntas guiadas","question":"Pregunta {n} de {total}","review":"Revise sus respuestas","typePlaceholder":"O escriba su respuesta aquí","useAnswer":"Usar esta respuesta","repeat":"Repetir","skip":"Saltar","back":"Atrás","confirm":"Sí, hazlo","stop":"Parar","cancelled":"Bien, paré. No se guardó nada.","signIn":"Inicie sesión primero y podré guardarlo.","nameNeeded":"Todavía necesito su nombre. ¿Cuál es su nombre completo?","failedRetry":"No funcionó. Diga sí para probar otra vez.","offline":"No pude conectar con el servidor de Kyro. Sus respuestas están guardadas. Diga sí para probar otra vez.","ready":"Listo. Está en la pantalla."},
+  fr: {"guided":"Questions guidées","question":"Question {n} sur {total}","review":"Vérifiez vos réponses","typePlaceholder":"Ou tapez votre réponse ici","useAnswer":"Utiliser cette réponse","repeat":"Répéter","skip":"Passer","back":"Retour","confirm":"Oui, faites-le","stop":"Arrêter","cancelled":"D'accord, j'ai arrêté. Rien n'a été enregistré.","signIn":"Connectez-vous d'abord, puis je pourrai l'enregistrer.","nameNeeded":"J'ai encore besoin de votre nom. Quel est votre nom complet ?","failedRetry":"Ça n'a pas marché. Dites oui pour réessayer.","offline":"Je n'ai pas pu joindre le serveur de Kyro. Vos réponses sont gardées. Dites oui pour réessayer.","ready":"C'est prêt. C'est à l'écran."},
+  pt: {"guided":"Perguntas guiadas","question":"Pergunta {n} de {total}","review":"Revise suas respostas","typePlaceholder":"Ou digite sua resposta aqui","useAnswer":"Usar esta resposta","repeat":"Repetir","skip":"Pular","back":"Voltar","confirm":"Sim, pode fazer","stop":"Parar","cancelled":"Certo, parei. Nada foi salvo.","signIn":"Entre na sua conta primeiro, depois eu posso salvar.","nameNeeded":"Ainda preciso do seu nome. Qual é o seu nome completo?","failedRetry":"Não funcionou. Diga sim para tentar de novo.","offline":"Não consegui falar com o servidor do Kyro. Suas respostas estão salvas. Diga sim para tentar de novo.","ready":"Pronto. Está na tela."},
+  ar: {"guided":"أسئلة موجهة","question":"السؤال {n} من {total}","review":"راجع إجاباتك","typePlaceholder":"أو اكتب إجابتك هنا","useAnswer":"استخدم هذه الإجابة","repeat":"أعد","skip":"تخط","back":"ارجع","confirm":"نعم، أنجزها","stop":"توقف","cancelled":"حسناً، توقفت. لم يتم حفظ شيء.","signIn":"سجّل الدخول أولاً ثم أستطيع حفظها.","nameNeeded":"ما زلت أحتاج إلى اسمك. ما اسمك الكامل؟","failedRetry":"لم ينجح ذلك. قل نعم للمحاولة مرة أخرى.","offline":"لم أستطع الوصول إلى خادم كيرو. إجاباتك محفوظة. قل نعم للمحاولة مرة أخرى.","ready":"جاهز. إنه على الشاشة الآن."}
+});
 function kyroIntakeText(key, language, params) {
   const table = KYRO_INTAKE_TEXT[String(language || "").trim().toLowerCase().split(/[-_]/)[0]] || KYRO_INTAKE_TEXT.en;
   const template = table[key] !== undefined ? table[key] : KYRO_INTAKE_TEXT.en[key];
@@ -53289,6 +53489,20 @@ try {
   }, 15000);
 } catch { /* no timer: the session ends the usual way */ }
 let kyroHeard = { key: "", text: "", at: 0, recovered: false };
+let kyroHeardPrev = { key: "", text: "", at: 0, recovered: false }; // the sentence heard before the last one
+// A request said in two halves with a pause between ("Make me a flyer for my bake sale on Saturday at ten at the church hall" ... "with an illustration of fresh bread"): the speech-to-text ends the first turn at the pause, so the
+// halves arrive as two sentences, and the voice model's tool call puts them back together. True when this command holds the words of BOTH of the last two things heard, close together: it is that one request, and the screen the first half
+// opened is not taken down for it (it was, and the second answer was "already handled" with nothing on the screen: live voice run, 8 Dec 2026).
+function kyroSplitMerge(command) {
+  try {
+    if (!kyroHeardPrev.text || !kyroHeard.text || Date.now() - kyroHeard.at > 20000 || kyroHeard.at - kyroHeardPrev.at > 8000) return false;
+    const little = new Set("a an the my me i to of for and or on in at with it is that this please make create write give get can you do some".split(" "));
+    const words = text => new Set(String(text || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(word => word && !little.has(word)));
+    const wanted = words(command);
+    const holds = text => { const list = [...words(text)]; return list.length >= 2 && list.filter(word => wanted.has(word)).length / list.length >= 0.7; };
+    return holds(kyroHeardPrev.text) && holds(kyroHeard.text);
+  } catch { return false; }
+}
 // The conversation on the screen as it happens (public/kyro-live-transcript.js): what the person is saying and what Kyro is saying, word by word.
 let kyroLiveTranscriptStrip = null;
 function kyroLiveTranscriptNote(type, payload) {
@@ -53659,7 +53873,10 @@ function startKyroVoiceIntake(definition, options = {}) {
   if (realtimeVoiceActive()) {
     try { realtimeVoiceSession?.sdkController?.interrupt?.(); } catch {}
   }
-  const engine = KyroVoiceIntake.create(definition, { seedUtterance: options.seedUtterance, language: languageCode(), initialValues: options.initialValues });
+  try { if (typeof kyroTutorEnd === "function") kyroTutorEnd(); } catch { /* the lesson closes on the server at the next turn */ }
+  const engine = KyroVoiceIntake.create(definition, { seedUtterance: options.seedUtterance, language: languageCode(), initialValues: options.initialValues,
+    // (the sentence that started this may be Kyro's own English rendering of what was asked: the questions stay in the chosen language)
+    keepLanguage: options.source === "voice-tool" || options.source === "tool-call" || options.source === "app-screen" || options.source === "tap" || (typeof kyroAskedInEnglishAt === "number" && Date.now() - kyroAskedInEnglishAt < 8000) });
   kyroActiveVoiceIntake = { engine, definition, onComplete: options.onComplete, onCancel: options.onCancel, source: options.source || "voice" };
   if (realtimeVoiceActive()) setKyroRealtimeAutoResponse(false);
   kyroArmIntakeSafetyNet();
@@ -53669,13 +53886,61 @@ function startKyroVoiceIntake(definition, options = {}) {
 
 function kyroVoiceIntakeOwnsTurn(command) {
   if (kyroActiveVoiceIntake && kyroActiveVoiceIntake.engine.phase !== "paused") return true;
-  return Boolean(window.KyroIntakeForms?.isBusinessPlanRequest?.(command) || window.KyroPrTopics?.isPrBriefRequest?.(command) || window.KyroIntakeForms?.isSponsorshipProposalRequest?.(command) || window.KyroIntakeForms?.isTeamPacketRequest?.(command) || window.KyroIntakeForms?.isMoneyPlanRequest?.(command) || window.KyroIntakeForms?.isProgramKitRequest?.(command) || window.KyroIntakeForms?.isDoctorVisitRequest?.(command) || window.KyroIntakeForms?.isResumeBuildRequest?.(command) || window.KyroIntakeForms?.isSaleRequest?.(command) || window.KyroIntakeForms?.isTelehealthRequest?.(command) || window.KyroCapture?.isLookRequest?.(command) || kyroSpokenOpenOwns(command));
+  return Boolean(window.KyroIntakeForms?.isBusinessPlanRequest?.(command) || window.KyroPrTopics?.isPrBriefRequest?.(command) || window.KyroIntakeForms?.isSponsorshipProposalRequest?.(command) || window.KyroIntakeForms?.isTeamPacketRequest?.(command) || window.KyroIntakeForms?.isMoneyPlanRequest?.(command) || window.KyroIntakeForms?.isProgramKitRequest?.(command) || window.KyroIntakeForms?.isDoctorVisitRequest?.(command) || window.KyroIntakeForms?.isResumeBuildRequest?.(command) || window.KyroIntakeForms?.isSaleRequest?.(command) || window.KyroIntakeForms?.isTelehealthRequest?.(command) || window.KyroIntakeForms?.isFrontDeskSetupRequest?.(command) || window.KyroCapture?.isLookRequest?.(command) || kyroSpokenOpenOwns(command));
 }
 
 // Returns true when the transcript was consumed by a Kyro voice intake (caller must skip its own
 // legacy routing for this utterance). Order matters: an active intake's own crisis check runs
 // BEFORE anything else, preserving the same safety guarantee executeGenesisWorkspaceFromFinalTranscript
 // already gives every other transcript (see handleNexusMentalHealthBehavioralWellnessCommand below).
+// "Start a business called Mama Grace Studio": the page starts it from the words heard, the way it does when the words are typed (the voice model, left to itself, sometimes looked the question up on the web and read out
+// someone's guide, or dropped the name from its tool call: live voice run, 8 December 2026). The model's own tool call for the same words is then not a second turn (kyroToolCallWithNames).
+const KYRO_PRACTICE_WORDS = /^(?:please\s+)?(?:teach me\s+(?:letters|the alphabet|maths?|numbers|to read|to count)|help me (?:learn|practi[sc]e)\s+(?:letters|the alphabet|maths?|numbers|reading|counting)|(?:give me|start|begin)\s+(?:a\s+)?practice interview)\b/i;
+let kyroStartBusinessSentAt = 0;
+let kyroStartBusinessSaid = ""; // the words the page sent (what the model's own call for them is compared with)
+// "Add French to my business phone" and its undo (nexus/business/front-desk-setup.js): asked of the page as typed, like the pages questions above
+const KYRO_PHONE_LANGUAGE = /^(?:please\s+|can you\s+|could you\s+)?(?:(?:add|turn on|switch on|enable|offer|remove|turn off|switch off|disable|take)\s+(?:spanish|french|portuguese|arabic|swahili|kiswahili|hausa|amharic|yoruba|igbo)\b[^?]{0,20}\b(?:my|our|the)\s+(?:business\s+)?(?:phone|front desk)|(?:answer|make)\s+(?:my|our|the)\s+(?:business\s+)?(?:phone|front desk)\b[^?]{0,30}\bin\s+(?:spanish|french|portuguese|arabic|swahili|kiswahili|hausa|amharic|yoruba|igbo)|stop\s+(?:answering|offering)\b[^?]{0,40}\b(?:spanish|french|portuguese|arabic|swahili|kiswahili|hausa|amharic|yoruba|igbo))\b/i;
+// "Save my sales and expenses as a spreadsheet" (nexus/documents/spreadsheet-export.js): a file needs the screen's document card, so it is asked of the page as typed
+const KYRO_SPREADSHEET = /^(?:please\s+|can you\s+|could you\s+)?(?:(?:save|export|download|put|turn|get|give me|make|create|send me|i need|i want)\b[^?]{0,90}\b(?:my|our|the)\b[^?]{0,60}\b(?:spread\s?sheet|excel|csv)\b|(?:make|create|give me|get me|send me|i need|i want)\s+(?:me\s+)?(?:a|an)\s+(?:spread\s?sheet|excel|csv)\b[^?]{0,20}\b(?:my|our|the)\b[^?]{0,40}\b(?:sales|expenses|income|books|money|transactions|records|customers|clients|leads|contacts)\b|(?:export|download)\s+(?:all\s+)?(?:of\s+)?(?:my|our)\s+(?:sales|expenses|books|transactions|customers|customer list|contacts)\b)/i;
+// "When someone asks about parking, tell them there is free parking behind the shop": a chat answer for the business's web chat. The voice model saved it as a plain note, in its own words (live voice run, 9 December 2026).
+const KYRO_CHAT_ANSWER = /^(?:please\s+)?(?:when|if)\s+(?:someone|anyone|a customer|customers|people|a visitor|visitors)\s+(?:asks?|wonders?)\s+(?:about|for|if|whether)\b[\s\S]*\b(?:tell|say|answer|reply)\b/i;
+// "Create a contact form called Reach Us with the fields name, phone and message", "create a chat page called Ask Us": a page of the business's own, named. Said aloud the model sometimes reworded it (with the workspace's name added, the
+// name in quotes) and the question that came back was the plain "I have that ready, should I go ahead?" (live voice run, 9 December 2026).
+const KYRO_CREATE_PAGE = /^(?:please\s+)?(?:create|make|build|set up|add)\s+(?:a|an|the|my)\s+(?:[a-z-]+\s+){0,3}(?:page|form|survey|questionnaire|chatbot)\s+(?:called|named|titled)\s+[A-Za-z0-9]/i;
+// Also "put a meeting on my calendar" (the model reworded two events into "Create two calendar entries: 1) 2)", which the calendar could not read, so Kyro asked a guest for a time zone and saved nothing; 9 December 2026).
+// "Show my pages", "what are my chat answers", "what did the Reach Us form get", "what is the link to the Reach Us form": asked of the business's own pages. The voice model answered some of these itself ("I can't show your pages
+// directly") or said what it knew with nothing on the screen (live voice run, 9 December 2026), so the page asks for them as typed.
+const KYRO_PAGES_QUERY = /^(?:please\s+)?(?:(?:show|list|open|read|give)\s+(?:me\s+)?(?:all\s+)?(?:of\s+)?my\s+(?:pages|chat answers|forms|surveys)|what\s+(?:are|is)\s+my\s+(?:pages|chat answers)|(?:put|add|schedule|book|set\s+up)\s[^?]{3,200}?\b(?:on|to|in)\s+my\s+calendar\b|(?:turn|switch)\s+(?:on|off)\s+the\s+[\w' -]{1,40}?\s+(?:page|form|survey)|(?:turn|switch)\s+the\s+[\w' -]{1,40}?\s+(?:page|form|survey)\s+(?:on|off)|(?:delete|remove)\s+the\s+[\w' -]{1,40}?\s+(?:landing page|page|form|survey)|(?:remove|delete)\s+(?:the|my)\s+chat\s+answer\s+about\s+[\w' -]{1,40}|what\s+did\s+the\s+[\w' -]{1,40}?\s+(?:form|survey|page)\s+get|what(?:'s| is)\s+the\s+link\s+to\s+the\s+[\w' -]{1,40}?\s+(?:form|survey|page))\b/i;
+const KYRO_START_BUSINESS = /^(?:please\s+|can you\s+|could you\s+)?(?:start|create|set up|register|open|make)\s+(?:a|an|my)\s+(?:new\s+)?(?:small\s+)?(?:business|company|nonprofit|non-profit|shop|store)\s+(?:called|named)\s+[A-Za-z0-9]/i;
+function kyroHearStartBusiness(text, heardAgain) {
+  const said = kyroWithoutPoliteTail(String(text || "").trim());
+  if (!said || !(KYRO_START_BUSINESS.test(said) || KYRO_CHAT_ANSWER.test(said) || KYRO_CREATE_PAGE.test(said) || KYRO_PAGES_QUERY.test(said) || (typeof KYRO_PHONE_LANGUAGE !== "undefined" && KYRO_PHONE_LANGUAGE.test(said)) || (typeof KYRO_SPREADSHEET !== "undefined" && KYRO_SPREADSHEET.test(said)))) return false;
+  if (!heardAgain && Date.now() - kyroStartBusinessSentAt > 8000) {
+    try { kyroTakeOverTurn(); } catch { /* nothing to cut off */ }
+    kyroPageSpeaksUntil = Date.now() + 60000;
+    kyroStartBusinessSentAt = Date.now();
+    kyroStartBusinessSaid = said;
+    void handleNexusUnifiedBrainRuntimeCommand(said, { source: "typed", kyroDirect: true });
+  }
+  return true;
+}
+let kyroDraftedAskedAt = 0;
+// Emoji, two hashtags, or a [bracketed placeholder] ("[Insert Date]", "[Your Business Name]"): written text, not speech.
+function kyroDraftedTranscript(text) {
+  const said = String(text || "");
+  try { return /\p{Extended_Pictographic}/u.test(said) || (said.match(/(?:^|\s)#[\p{L}\p{N}_]{2,}/gu) || []).length >= 2 || /\[(?:insert|your|name|date|time|address|business|company|salon|phone|website|link)[^\]]{0,40}\]/i.test(said); } catch { return false; }
+}
+// The speech-to-text sometimes WRITES what it was asked to write ("Write a Facebook post for my salon opening" came back as the post itself, with emoji, hashtags and [Insert Date]) instead of the words said. Nothing a person
+// says aloud has those in it, so such a transcript is not taken as a request, and the voice model's own draft is not left to talk over it: the person is asked to say it again (live voice run, 8 Dec 2026). True when it is one.
+function kyroHearDraftedTranscript(trimmed) {
+  if (!kyroDraftedTranscript(trimmed)) return false;
+  if (Date.now() - kyroDraftedAskedAt > 15000) {
+    kyroDraftedAskedAt = Date.now();
+    try { kyroTakeOverTurn(); } catch { /* nothing to cut off */ }
+    try { kyroPageSpeaksUntil = Date.now() + 15000; setVoiceResponse("Sorry, I did not catch that. Please say it again.", true, { allowHandoff: false, source: "kyro-draft-transcript" }); } catch { /* the person says it again anyway */ }
+  }
+  return true;
+}
 function routeKyroVoiceIntakeTranscript({ transcript, utteranceId, source }) {
   const trimmed = String(transcript || "").trim();
   // The sign-in has ended: whatever was asked, the answer is that one plain sentence (the page would otherwise start the request and the voice would say nothing).
@@ -53687,16 +53952,26 @@ function routeKyroVoiceIntakeTranscript({ transcript, utteranceId, source }) {
     // This very turn was heard while the model was told not to answer, so it would never have been answered: have it watched like any other turn.
     kyroAnswerHeardTurn("intake-expired");
   }
+  if (trimmed && source !== "tool-call" && !kyroActiveVoiceIntake && kyroHearDraftedTranscript(trimmed)) return true;
   if (!kyroActiveVoiceIntake) {
     // (the same words arrive up to three times: a repeat of what the page has just taken over must not end the window in which the page says its answer. After a spoken "yes" the answer was
     // never said, and the question stayed on the screen, because the repeat of "yes" put this back to zero before the answer came.)
-    const heardAgain = (() => { try { const again = trimmed.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim(); return Boolean(again && source !== "tool-call" && again === kyroHeard.key && Date.now() - kyroHeard.at <= 6000 && Date.now() < kyroPageSpeaksUntil); } catch { return false; } })();
+    const heardAgain = (() => { try { const again = trimmed.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim(); return Boolean(again && source !== "tool-call" && again === kyroHeard.key && Date.now() - kyroHeard.at <= 6000 && Date.now() < kyroPageSpeaksUntil); } catch { return false; } })();
     if (!heardAgain) kyroPageSpeaksUntil = 0;
     if (trimmed && source !== "tool-call") {
       try {
-        const heardKey = trimmed.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
-        if (heardKey && (heardKey !== kyroHeard.key || Date.now() - kyroHeard.at > 6000)) { kyroHeard = { key: heardKey, text: trimmed, at: Date.now(), recovered: false }; if (typeof kyroNoteVoice === "function") kyroNoteVoice("requests"); }
+        const heardKey = trimmed.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim();
+        if (heardKey && (heardKey !== kyroHeard.key || Date.now() - kyroHeard.at > 6000)) { kyroHeardPrev = kyroHeard; kyroHeard = { key: heardKey, text: trimmed, at: Date.now(), recovered: false }; if (typeof kyroNoteVoice === "function") kyroNoteVoice("requests"); }
       } catch { /* noting what was heard never stops it being handled */ }
+    }
+    const restOfSwitch = trimmed && source !== "tool-call" && typeof kyroRestOfSwitch === "function" ? kyroRestOfSwitch(trimmed) : "";
+    if (restOfSwitch) {
+      if (!heardAgain) {
+        try { kyroTakeOverTurn(); } catch { /* nothing to cut off */ }
+        kyroPageSpeaksUntil = Date.now() + 15000;
+        void kyroSwitchLanguageBySpeech(restOfSwitch);
+      }
+      return true;
     }
     // "Switch to Hausa", "Change the language to Igbo", "Speak Yoruba": typed, the page always changed the language; said aloud in the live voice nothing did, and the voice answered on its own
     // ("I can't switch to Hausa from this setup": live voice run, 25 Nov 2026). The page changes the language and starts the voice again in it. ("Translate ... into Hausa" is a translation, not this.)
@@ -53714,6 +53989,7 @@ function routeKyroVoiceIntakeTranscript({ transcript, utteranceId, source }) {
       if (handleKyroDismissCommand(trimmed, { source: "voice-transcript" })) return true;
     }
     if (trimmed && typeof kyroHearBuildBusiness === "function" && kyroHearBuildBusiness(trimmed, heardAgain)) return true;
+    if (trimmed && typeof kyroHearStartBusiness === "function" && kyroHearStartBusiness(trimmed, heardAgain)) return true;
     // "I'm 70 years old", "I'm a veteran": the voice model sometimes answered these on its own ("I'll keep it in mind") instead of asking Kyro, so the older person or the veteran was never told what Kyro can do for them
     // (daily check-ins, medicine reminders, a trusted circle). The same words go to Kyro the way they are typed.
     if (trimmed && typeof kyroSelfIntroducedAudience === "function" && kyroSelfIntroducedAudience(trimmed)) {
@@ -53731,6 +54007,14 @@ function routeKyroVoiceIntakeTranscript({ transcript, utteranceId, source }) {
         try { kyroTakeOverTurn(); } catch { /* nothing to cut off */ }
         kyroPageSpeaksUntil = Date.now() + 40000;
         void handleNexusUnifiedBrainRuntimeCommand(trimmed, { source: "typed", kyroDirect: true, kyroGuidedReply: true });
+      }
+      return true;
+    }
+    if (trimmed && typeof kyroOwnOpenCard === "function" && kyroOwnOpenCard(trimmed)) {
+      if (!heardAgain) {
+        try { kyroTakeOverTurn(); } catch { /* nothing to cut off */ }
+        kyroPageSpeaksUntil = Date.now() + 20000;
+        void handleNexusUnifiedBrainRuntimeCommand(trimmed, { source: "typed", kyroDirect: true });
       }
       return true;
     }
@@ -53762,6 +54046,11 @@ function routeKyroVoiceIntakeTranscript({ transcript, utteranceId, source }) {
       startKyroAthleteDocIntake("programKit", { seedUtterance: { id: utteranceId, text: trimmed }, source });
       return true;
     }
+    // "Set up my front desk": eight short questions for a small business's chat and phone front desk (public/kyro-intake-forms.js "frontDeskSetup"; saved after a yes by nexus/business/front-desk-setup.js)
+    if (trimmed && window.KyroIntakeForms?.isFrontDeskSetupRequest?.(trimmed)) {
+      startKyroFrontDeskSetupIntake({ seedUtterance: { id: utteranceId, text: trimmed }, source });
+      return true;
+    }
     // A memory said in two parts: "Add to my memory book." and then, as the next sentence, the memory itself (speech recognition splits what is said at a pause, found on the live site). The next sentence is joined to the request,
     // so the server sees one complete "add to my memory book: ..." (it keeps no wait of its own).
     if (trimmed && typeof kyroMemoryBookFollowUp === "function") {
@@ -53781,6 +54070,15 @@ function routeKyroVoiceIntakeTranscript({ transcript, utteranceId, source }) {
     // "What is type 2 diabetes?", "how do I keep track of my blood sugar?", "how can I lower my blood pressure?": the checked diabetes and high blood pressure guide, with its sources (a person's own reading, symptoms or a medicine are never taken).
     // "Find me a course on farming", "Nataka kozi za kilimo", "Show me Hausa courses about small business": Koach Learn's real courses from the catalogue, in the language asked for (see kyroKoachLearnQuestion).
     if (trimmed && ((typeof kyroKoachLearnStudyQuestion === "function" && kyroKoachLearnStudyQuestion(trimmed)) || (typeof kyroKoachLearnQuestion === "function" && kyroKoachLearnQuestion(trimmed)) || (typeof kyroGuidedCourseRequest === "function" && kyroGuidedCourseRequest(trimmed)) ||(typeof kyroWomensHealthQuestion === "function" && kyroWomensHealthQuestion(trimmed)) || (typeof kyroChronicQuestion === "function" && kyroChronicQuestion(trimmed)) || (typeof kyroParentsQuestion === "function" && kyroParentsQuestion(trimmed)) || (typeof kyroChildHelpQuestion === "function" && kyroChildHelpQuestion(trimmed)) || (typeof kyroMemoryBookRequest === "function" && kyroMemoryBookRequest(trimmed)) || (typeof kyroPrQuestion === "function" && kyroPrQuestion(trimmed)) || (typeof kyroChurchQuestion === "function" && kyroChurchQuestion(trimmed)) || (typeof kyroAthleteQuestion === "function" && kyroAthleteQuestion(trimmed)) || (typeof kyroMoneyQuestion === "function" && kyroMoneyQuestion(trimmed)) || (typeof kyroHowtoQuestion === "function" && kyroHowtoQuestion(trimmed)) || (typeof kyroTechWalkQuestion === "function" && kyroTechWalkQuestion(trimmed)) || (typeof kyroSafetyQuestion === "function" && kyroSafetyQuestion(trimmed)) || (typeof kyroSpecialEdQuestion === "function" && kyroSpecialEdQuestion(trimmed)) || (typeof kyroReentryQuestion === "function" && kyroReentryQuestion(trimmed)))) {
+      if (!heardAgain) {
+        try { kyroTakeOverTurn(); } catch { /* nothing to cut off */ }
+        kyroPageSpeaksUntil = Date.now() + 40000;
+        void handleNexusUnifiedBrainRuntimeCommand(trimmed, { source: "typed", kyroDirect: true });
+      }
+      return true;
+    }
+    // "2" or "more" said to a short screen (see kyroShortReply)
+    if (trimmed && typeof kyroShortReply === "function" && kyroShortReply(trimmed)) {
       if (!heardAgain) {
         try { kyroTakeOverTurn(); } catch { /* nothing to cut off */ }
         kyroPageSpeaksUntil = Date.now() + 40000;
@@ -54152,12 +54450,50 @@ async function submitKyroAthleteDocIntake(kind, values, context = {}) {
   }
 }
 
+// "Set up my front desk" (9 Dec 2026): eight short questions, then the answers go to the server as one business step (nexus/intake/structured-intakes.js "front-desk-setup"). The server reads every answer back and
+// asks "Should I go ahead?"; that question is the page's usual pending yes, so the owner's "yes" saves the chat answers, the opening hours and the Ask Us chat page (nexus/business/front-desk-setup.js), and a "no" saves nothing.
+function startKyroFrontDeskSetupIntake(options = {}) {
+  if (!window.KyroIntakeForms?.frontDeskSetup) return;
+  startKyroVoiceIntake(window.KyroIntakeForms.frontDeskSetup, { ...options, onComplete: submitKyroFrontDeskSetupIntake });
+}
+
+async function submitKyroFrontDeskSetupIntake(values, context = {}) {
+  const language = context.language || languageCode();
+  const request = window.KyroIntakeForms?.frontDeskSetup?.toRequest?.(values) || {};
+  try {
+    const response = await kyroFetchWithTimeout("/api/nexus/runtime/behavior/intake", {
+      method: "POST", credentials: "same-origin", cache: "no-store",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ intakeId: "front-desk-setup", values: request, channel: "voice", locale: languageCode(), conversationId: typeof nexusAuthoritativeConversationId === "function" ? nexusAuthoritativeConversationId() : undefined, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone })
+    }, 30000);
+    const result = await response.json().catch(() => ({}));
+    if (response.status === 401) return { ok: false, say: kyroIntakeText("signIn", language) };
+    if (!response.ok) {
+      if (result.code === "front_desk_setup_incomplete") return { ok: false, fieldKey: "what", say: "I need to know what your business does." };
+      return { ok: false, say: result.error || kyroIntakeText("failedRetry", language) };
+    }
+    const asked = String(result.response || "").trim();
+    if (result.state === "confirmation_required" && String(result.taskId || "").startsWith("tsk_") && result.outcome?.pendingStepId) {
+      try { localStorage.setItem(NEXUS_AUTHORITATIVE_TASK_KEY, result.taskId); } catch { /* the yes still carries the task */ }
+      nexusPendingBehaviorConfirmation = { taskId: result.taskId, stepId: result.outcome.pendingStepId };
+      return { ok: true, say: asked || "Should I save your front desk now?",
+        contextNote: "The front desk setup interview finished. Kyro read the owner's answers back and asked whether to save them as the business's chat answers, opening hours and chat page. Nothing is saved until the owner says yes; the page takes that yes itself. Say nothing now." };
+    }
+    // anything else (no business yet, nothing saved) is said as the server said it
+    return { ok: true, say: asked || kyroIntakeText("failedRetry", language), contextNote: `The front desk setup interview finished: ${asked || "nothing was saved"}` };
+  } catch (error) {
+    nexusGenesisVoiceDebugLog("kyro-voice-intake-submit-network-error", { message: error?.message || "unknown" });
+    return { ok: false, say: kyroIntakeText("offline", language) };
+  }
+}
+
 // Selling by voice: what the first sentence said (the product, the amount, the price) is kept, only what is missing is asked, it is read back, and after a yes it is posted to the community board the same way
 // "post for sale: 50 bags of maize at 3000 per bag" posts it (the voice tool route, so the answer is the same and is shown on the screen). Nothing is bought, paid or delivered from here.
 function startKyroSaleIntake(options = {}) {
   const forms = window.KyroIntakeForms;
   if (!forms?.sale) return;
-  const initialValues = forms.parseSale?.(options.seedUtterance?.text || "") || {};
+  // (a sentence that was put into English to be understood does not fill in the item: it is asked, and said in the person's own words)
+  const initialValues = typeof kyroAskedInEnglishAt === "number" && Date.now() - kyroAskedInEnglishAt < 8000 ? {} : forms.parseSale?.(options.seedUtterance?.text || "") || {};
   startKyroVoiceIntake(forms.sale, { ...options, initialValues, onComplete: submitKyroSaleIntake });
 }
 
@@ -54235,6 +54571,7 @@ function kyroIntakeBusyLine(command) {
   if (id === "team-packet" || (!kyroActiveVoiceIntake && window.KyroIntakeForms?.isTeamPacketRequest?.(command))) return "Kyro is already asking the coach the questions for a team and club packet, one at a time. Say nothing now.";
   if (id === "money-plan" || (!kyroActiveVoiceIntake && window.KyroIntakeForms?.isMoneyPlanRequest?.(command))) return "Kyro is already asking the person the questions for a 90-day money plan, one at a time. Say nothing now, and do not ask for account numbers or passwords.";
   if (id === "doctor-visit" || (!kyroActiveVoiceIntake && window.KyroIntakeForms?.isDoctorVisitRequest?.(command))) return "Kyro is already asking the person the questions to get ready for a doctor, dentist or clinic appointment, one at a time. Say nothing now, do not give medical advice, and do not ask for ID numbers or passwords.";
+  if (id === "front-desk-setup" || (!kyroActiveVoiceIntake && window.KyroIntakeForms?.isFrontDeskSetupRequest?.(command))) return "Kyro is already asking the business owner the questions to set up their front desk, one at a time. Say nothing now, and do not save chat answers yourself.";
   if (id === "program-kit" || (!kyroActiveVoiceIntake && window.KyroIntakeForms?.isProgramKitRequest?.(command))) return "Kyro is already asking the organizer the questions for a financial education program plan, one at a time. Say nothing now.";
   if (id === "pr-brief" || (!kyroActiveVoiceIntake && window.KyroPrTopics?.isPrBriefRequest?.(command))) return "Kyro is already asking the person the questions for a brief to give a PR or event firm, one at a time. Say nothing now.";
   if (id === "sale" || (!kyroActiveVoiceIntake && forms?.isSaleRequest?.(command))) return "Kyro is already asking the person about what they want to sell, one question at a time. Say nothing now.";
@@ -54341,7 +54678,7 @@ async function kyroAskAboutPicture(blob, command, filename) {
     const response = await kyroFetchWithTimeout("/api/voice/realtime/tool", {
       method: "POST", credentials: "same-origin", cache: "no-store",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ name: "nexus_file_document_analysis", correlationId: `look-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, arguments: { command, fileId: uploaded.fileId || uploaded.id || undefined, language: lang }, language: lang })
+      body: JSON.stringify({ name: "nexus_file_document_analysis", correlationId: `look-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, arguments: { command, fileId: uploaded.fileId || uploaded.id || undefined, language: (typeof languageCode === "function" ? languageCode() : lang) }, language: lang })
     }, 60000);
     const result = await response.json().catch(() => ({}));
     // (the server's own first sentence about how it was made is for its receipts, not for the person: the description, or the words in the file, are what they asked for)
@@ -54432,6 +54769,15 @@ const KYRO_OPEN_LEAD = "^(?:please\\s+)?(?:(?:hey\\s+)?(?:kyro|nexus)[,.]?\\s+)?
 const KYRO_OPEN_DOCS = new RegExp(`${KYRO_OPEN_LEAD}${KYRO_OPEN_VERB}\\s+(?:(?:my|the|all|some)\\s+)?(?:saved\\s+)?(?:documents?|docs?|files?|papers|business plans?|letters|reports)[.?!]*$`, "i");
 const KYRO_OPEN_MEDIA = new RegExp(`${KYRO_OPEN_LEAD}${KYRO_OPEN_VERB}\\s+(?:(?:my|the|some|any)\\s+)?(images?|pictures?|photos?|videos?|clips?)[.?!]*$`, "i");
 const KYRO_DOCUMENT_REQUEST = new RegExp(`${KYRO_OPEN_LEAD}(?:(?:i )?(?:want|need|would like|'d like) (?:you )?to\\s+)?(?:create|make|write|draft|prepare|generate|build|put together|compose|type up)\\s+(?:me\\s+)?(?:a|an|my|the|some)?\\s*(?:[a-z'-]+\\s+){0,3}?(?:document|letter|report|proposal|contract|agreement|roadmap|invoice|business plan|marketing plan|farm plan|financial plan|funding plan|action plan|agenda|e-?mail|(?:thank[- ]?you |thank-you |apology )note|bio|biography|speech|toast|meal plan|menu|schedule|timetable|table|outline|announcement|notice|statement|job description|lesson plan|workout plan|study plan|flyer|newsletter|poster|brochure|handout|invitation|social(?: media)? (?:posts?|captions?)|(?:facebook|instagram|linkedin|twitter|tiktok|whatsapp) (?:posts?|captions?)|advertisements?|adverts?|ads?|web ?page|web ?site (?:copy|content|page|text)|landing page)\\b`, "i");
+// The same requests heard in Spanish, French, Portuguese, Kiswahili or Arabic (public/kyro-business-asks.js): the server puts them into English and decides. In Hausa, Amharic, Yoruba and Igbo the
+// live voice hears them better than the written words do, and calls the tools with English itself (server.js, openAiRealtimeLanguageInstruction).
+function kyroOtherLanguageAsk(said) {
+  try { return ["es", "fr", "pt", "sw", "ar"].includes(languageCode()) && Boolean(window.KyroBusinessAsks?.looksLikeBusinessAsk(said)); } catch { return false; }
+}
+// "Write a procedure for opening my bakery", "make a budget for my food truck": business documents too (nexus/documents/business-writing.js writes them, and claims the same sentences).
+const KYRO_BUSINESS_WRITING = new RegExp(`${KYRO_OPEN_LEAD}(?:(?:i )?(?:want|need|would like|'d like) (?:you )?to\\s+)?(?:help me\\s+(?:to\\s+)?)?(?:(?:create|make|write|draft|prepare|generate|build|put together|compose|type up)\\s+(?:me\\s+)?|(?:i )?(?:need|want)\\s+)(?:(?:a|an|my|our|the|some)\\s+)?(?:(?!(?:appointment|booking|time|date|for|about|of|to|call|reminder|note|list|checklist)\\b)[a-z'-]+\\s+){0,3}?(?:standard operating procedures?|operating procedures?|operations? manual|procedures?|sop\\b|budget\\b(?=[^.?!]*\\b(?:business|company|shop|store|farm|truck|bakery|salon|barbershop|restaurant|cafe|café|stall|kiosk|church|ministry|nonprofit|non-profit|organi[sz]ation|team|club|daycare|program(?:me)?|project|event|school|association|cooperative|co-op|start-?up|clinic)\\b))`, "i");
+// Invoices, quotes, receipts, price lists, late-payment letters and replies to customers (same file): said aloud, each is the page's own turn too
+const KYRO_PAPERWORK = /^(?![^]*\b(?:template|example|sample|inspirational|motivational|bible|famous|of the day)\b)(?![^]*\b(?:send|e-?mail|text) (?:it|this|them|him|her)\b)(?![^]*\band (?:send|e-?mail)\b)(?:please\s+)?(?:(?:hey\s+)?(?:kyro|nexus)[,.]?\s+)?(?:(?:can|could|would|will) you\s+(?:please\s+)?)?(?:(?:i )?(?:want|need|would like|'d like) (?:you )?to\s+)?(?:help me\s+(?:to\s+)?)?(?:(?:write|create|make|draft|prepare|put together|type up|build|generate|compose|give|get|do)\s+(?:me\s+)?|(?:i )?(?:need|want)\s+)(?:(?:a|an|my|our|the|some)\s+)?(?:(?:(?!(?:appointment|booking|time|date|for|about|of|to|call|reminder|note|list|checklist)\b)[a-z'-]+\s+){0,3}?(?:invoice\b|receipt\b|price (?:list|sheet)\b|rate (?:card|sheet)\b|list of (?:my |our )?prices\b|(?:quote|quotation|estimate)\b(?=[^?]*(?:\bfor\b|\$|\d|\bdollars?\b|\blabou?r\b))(?!\s+(?:about|from|on the))|(?:late[- ]payment|overdue(?: payment| invoice)?|past[- ]due|collections?)\s+(?:letter|notice|reminder|message)|payment reminder (?:letter|notice|message)|(?:letter|message|notice) to [^.?!]{1,60}?\b(?:who (?:still )?(?:owes?|has not paid|hasn't paid)|about (?:the |their |his |her )?(?:late|overdue|unpaid) payment))|(?:(?:polite|professional|short|kind|friendly|nice)\s+){0,2}(?:reply|response|answer|apology(?: letter| message)?)\s+(?:back )?to\s+(?:a|an|my|the|this|our)\s+(?:(?:unhappy|angry|upset|bad|negative)\s+)?(?:customer|client|complaint|review|guest)\b)/i;
 // "Check my contract", "Review this lease", "Is my agreement okay?", "What does my contract say?": the contract is read and checked (nexus/documents/contract-check.js); it is the page's own turn, like a document request
 const KYRO_CONTRACT_CHECK = /^\s*(?:please\s+)?(?:(?:hey\s+)?(?:kyro|nexus)[,.]?\s+)?(?:(?:can|could|would|will) you\s+)?(?:check|review|read|look (?:over|at|through)|go (?:over|through)|scan|analy[sz]e|explain|summari[sz]e)\s+(?:over\s+)?(?:my|the|this|that|our|a|an)?\s*(?:[a-z'-]+\s+){0,3}?(?:contracts?|agreements?|leases?|nda|mou|terms)\b|^\s*(?:please\s+)?(?:(?:hey\s+)?(?:kyro|nexus)[,.]?\s+)?is\s+(?:my|this|the|that)\s+(?:[a-z'-]+\s+){0,2}?(?:contract|agreement|lease)\s+(?:ok(?:ay)?|fair|safe|good|risky)\b|^\s*(?:please\s+)?(?:(?:hey\s+)?(?:kyro|nexus)[,.]?\s+)?what does\s+(?:my|this|the)\s+(?:[a-z'-]+\s+){0,2}?(?:contract|agreement|lease)\s+say\b/i;
 // "Add a picture of fresh bread to the flyer", "put my logo on it", "add the photo I uploaded": the pictures go into the latest designed document (flyer, poster, newsletter, brochure, invitation, promotional email), said aloud or typed (nexus/documents/pictures.js is the other half).
@@ -54463,7 +54809,15 @@ const KYRO_TYPE_REQUEST = new RegExp(KYRO_OPEN_LEAD + String.raw`(?:(?:i\s+)?(?:
 const KYRO_VOICE_BACK = new RegExp(KYRO_OPEN_LEAD + String.raw`(?:(?:use|go\s+back\s+to|switch\s+to|back\s+to)\s+(?:my\s+)?voice(?:\s+mode)?\b|(?:(?:i\s+)?(?:want|would\s+like|'d\s+like)\s+to\s+(?:talk|speak)|let\s+me\s+(?:talk|speak))(?:\s+(?:now|again|instead))?\s*[.?!]*$|(?:talk|speak)\s+instead\b|voice\s+mode\b|tumia\s+sauti\b|nataka\s+kuongea\s*[.?!]*$)`, "i");
 let nexusTypedModeRequested = (() => { try { return window.localStorage.getItem("kyroTypedMode") === "1"; } catch { return false; } })();
 const KYRO_TYPE_TEXT = Object.freeze({
-  en: { label: "Type your request", hint: "Type your request below. Say \"use voice\" or tap the button to talk again.", useVoice: "Use voice", button: "Type", buttonLabel: "Type instead of talking",
+  es: { label: "Escriba lo que necesita", hint: "Escriba abajo lo que necesita. Diga \"usar voz\" o toque el botón para volver a hablar.", useVoice: "Usar voz", button: "Escribir", buttonLabel: "Escribir en vez de hablar",
+    on: "Está bien. Escriba en el cuadro. Diga \"usar voz\" cuando quiera volver a hablar.", off: "Está bien, le escucho.",
+    offlineHint: "No hay señal. Escriba una nota sencilla, como \"vendí 5 sacos de maíz por 4000\". La guardaré en este teléfono y la pondré en sus registros cuando vuelva la señal." }, fr: { label: "Écrivez votre demande", hint: "Écrivez votre demande ci-dessous. Dites « utiliser la voix » ou touchez le bouton pour parler à nouveau.", useVoice: "Utiliser la voix", button: "Écrire", buttonLabel: "Écrire au lieu de parler",
+    on: "D'accord. Écrivez dans la case. Dites « utiliser la voix » à tout moment pour parler à nouveau.", off: "D'accord, je vous écoute.",
+    offlineHint: "Il n'y a pas de réseau. Écrivez une note simple, par exemple « vendu 5 sacs de maïs pour 4000 ». Je la garderai sur ce téléphone et je l'ajouterai à vos comptes quand le réseau reviendra." }, pt: { label: "Escreva o que você precisa", hint: "Escreva abaixo o que você precisa. Diga \"usar voz\" ou toque no botão para voltar a falar.", useVoice: "Usar voz", button: "Escrever", buttonLabel: "Escrever em vez de falar",
+    on: "Está bem. Escreva na caixa. Diga \"usar voz\" quando quiser voltar a falar.", off: "Está bem, estou ouvindo.",
+    offlineHint: "Não há sinal. Escreva uma nota simples, como \"vendi 5 sacos de milho por 4000\". Vou guardar neste telefone e colocar nos seus registros quando o sinal voltar." }, ar: { label: "اكتب طلبك", hint: "اكتب طلبك في الأسفل. قل «استخدم الصوت» أو اضغط الزر لتتكلم من جديد.", useVoice: "استخدم الصوت", button: "اكتب", buttonLabel: "الكتابة بدل الكلام",
+    on: "حسنًا. اكتب في المربع. قل «استخدم الصوت» في أي وقت لتتكلم من جديد.", off: "حسنًا، أنا أسمعك.",
+    offlineHint: "لا توجد شبكة. اكتب ملاحظة بسيطة مثل «بعت 5 أكياس ذرة بمبلغ 4000». سأحفظها في هذا الهاتف وأضيفها إلى سجلاتك عندما تعود الشبكة." }, en: { label: "Type your request", hint: "Type your request below. Say \"use voice\" or tap the button to talk again.", useVoice: "Use voice", button: "Type", buttonLabel: "Type instead of talking",
     on: "Okay. Type in the box. Say \"use voice\" any time to talk again.", off: "Okay, I am listening.",
     offlineHint: "There is no signal. Type a plain note such as \"sold 5 bags of maize for 4000\". I will keep it on this phone and add it to your records when the signal comes back." },
   sw: { label: "Andika ombi lako", hint: "Andika ombi lako hapa chini. Sema \"tumia sauti\" au bonyeza kitufe kuongea tena.", useVoice: "Tumia sauti", button: "Andika", buttonLabel: "Andika badala ya kuongea",
@@ -54484,7 +54838,7 @@ const KYRO_TYPE_TEXT = Object.freeze({
 });
 function kyroTypeText(key) {
   let lang = (typeof kyroModuleLanguage === "function" ? kyroModuleLanguage() : "en");
-  return KYRO_TYPE_TEXT[lang][key];
+  return (KYRO_TYPE_TEXT[lang] || KYRO_TYPE_TEXT.en)[key];
 }
 // The small Type button, bottom left, for a person who cannot or will not speak (and so cannot say "I want to type"). It is shown while the typed box is not, and the result cards cover it.
 function kyroUpdateTypeButton(show = true) {
@@ -54664,6 +55018,9 @@ function kyroTutorOwns(text) {
   const said = String(text || "").trim();
   if (!said) return false;
   if (typeof kyroBuildBusinessClaim === "function" && kyroBuildBusinessClaim(said)) return true;
+  // Asking to open a section or to write the business plan is a request of its own, in every language: the lesson does not take it for an answer. (live voice check, 13 December 2026)
+  if (typeof window !== "undefined" && window.KyroIntakeForms?.isBusinessPlanRequest?.(said)) return false;
+  if (typeof kyroOwnOpenCard === "function" && kyroOwnOpenCard(said)) return false;
   const requestsLesson = KYRO_TUTOR_REQUEST.test(said);
   if (requestsLesson && !KYRO_TUTOR_NOT.test(said)) return true;
   if (!kyroTutorOpen() || requestsLesson) return false;
@@ -54689,17 +55046,32 @@ function kyroOpenMapRequest(text) {
 // "Show me the city of Stockton on the map", "show me California on the map", "open a map of Stockton", "open the Stockton map": the PLACE asked for, or "" when none is named. The map used to open only for a country or one of four
 // Kenyan cities, and by voice it was left to the map tool, which wants a start and a destination: "Stockton" and "California" got nothing (found by the owner's own voice test).
 // (found on 9 November 2026: a comma in the place, which speech writes in ("Cairo, Egypt", or a list of three cities), left the sentence unmatched, so it went to the map tool, which wants a start and a destination; "where is" and "find" a place on the map are the same request)
-const KYRO_MAP_PLACE_ON = new RegExp(`${KYRO_OPEN_LEAD}(?:${KYRO_OPEN_VERB}|where(?:'s| is)|find|locate|put)\\s+(?:me\\s+)?(?:the\\s+)?(?:(?:city|town|state|county|region|village|province|district) of\\s+)?([a-z][a-z.,' -]{1,50}?)\\s+(?:on|in)\\s+(?:the\\s+|a\\s+)?(?:street\\s+|live\\s+|full\\s+|big\\s+|world\\s+)?maps?[.?!]*$`, "i");
-const KYRO_MAP_PLACE_OF = new RegExp(`${KYRO_OPEN_LEAD}${KYRO_OPEN_VERB}\\s+(?:me\\s+)?(?:(?:the|a|an|my)\\s+)?(?:(?:street|live|full|big|world|interactive)\\s+)?maps?\\s+(?:of|for|in|around)\\s+(?:the\\s+)?(?:(?:city|town|state|county|region|village|province|district) of\\s+)?([a-z][a-z.,' -]{1,40}?)[.?!]*$`, "i");
-const KYRO_MAP_PLACE_NAMED = new RegExp(`${KYRO_OPEN_LEAD}${KYRO_OPEN_VERB}\\s+(?:me\\s+)?(?:the\\s+)?([a-z][a-z.,' -]{1,40}?)\\s+maps?[.?!]*$`, "i");
+// (found by the owner on 7 December 2026: after a route, "a map of California" and "display a map of California" were not taken by the page, the voice model went looking for map pictures, and the map stayed on the whole world, Africa and Asia.
+// So: the words that join a request to the one before it ("now", "okay", "and"), the verbs "give me", "get me", "display", "draw", "i need", "i want", and the bare "a map of ...")
+const KYRO_MAP_LEAD = "^(?:please\\s+)?(?:(?:hey\\s+)?(?:kyro|nexus)[,.]?\\s+)?(?:(?:and\\s+)?(?:now|then|next|also|okay|ok|alright|so|and)[,.]?\\s+)*(?:(?:can|could|would|will) you\\s+)?";
+const KYRO_MAP_VERB = `(?:${KYRO_OPEN_VERB}|give me|get me|display|draw|put up|i need|i want)`;
+const KYRO_MAP_PLACE_ON = new RegExp(`${KYRO_MAP_LEAD}(?:${KYRO_MAP_VERB}|where(?:'s| is)|find|locate|put)\\s+(?:me\\s+)?(?:the\\s+)?(?:(?:city|town|state|county|region|village|province|district) of\\s+)?([a-z][a-z.,' -]{1,50}?)\\s+(?:on|in)\\s+(?:the\\s+|a\\s+)?(?:street\\s+|live\\s+|full\\s+|big\\s+|world\\s+)?maps?[.?!]*$`, "i");
+const KYRO_MAP_PLACE_OF = new RegExp(`${KYRO_MAP_LEAD}${KYRO_MAP_VERB}\\s+(?:me\\s+)?(?:(?:the|a|an|my)\\s+)?(?:(?:street|live|full|big|world|interactive)\\s+)?maps?\\s+(?:of|for|in|around)\\s+(?:the\\s+)?(?:(?:city|town|state|county|region|village|province|district) of\\s+)?([a-z][a-z.,' -]{1,40}?)[.?!]*$`, "i");
+const KYRO_MAP_PLACE_NAMED = new RegExp(`${KYRO_MAP_LEAD}${KYRO_MAP_VERB}\\s+(?:me\\s+)?(?:the\\s+)?([a-z][a-z.,' -]{1,40}?)\\s+maps?[.?!]*$`, "i");
+const KYRO_MAP_PLACE_BARE = new RegExp(`${KYRO_MAP_LEAD}(?:(?:the|a|an)\\s+)?(?:(?:street|live|full|big|world|interactive)\\s+)?maps?\\s+(?:of|for|around)\\s+(?:the\\s+)?(?:(?:city|town|state|county|region|village|province|district) of\\s+)?([a-z][a-z.,' -]{1,40}?)[.?!]*$`, "i");
 // (words that are not a place: the map itself, kinds of map, and the person's own things, which are not found on a map by name)
 const KYRO_MAP_NOT_A_PLACE = /^(?:the|a|an|my|me|this|that|it|here|there|full|big|world|street|live|interactive|map|maps|current location|clients?|customers?|farms?|fields?|crops?|animals?|jobs?|shipments?|deliveries|orders|donors|volunteers|friends|family|home|work|everything|all)$/i;
 function kyroMapPlace(text) {
   const said = kyroWithoutPoliteTail(String(text || "").trim());
   if (!said || KYRO_OPEN_MAP_NOT.test(said)) return "";
-  const match = KYRO_MAP_PLACE_ON.exec(said) || KYRO_MAP_PLACE_OF.exec(said) || KYRO_MAP_PLACE_NAMED.exec(said);
+  const match = KYRO_MAP_PLACE_ON.exec(said) || KYRO_MAP_PLACE_OF.exec(said) || KYRO_MAP_PLACE_NAMED.exec(said) || KYRO_MAP_PLACE_BARE.exec(said);
   const place = String(match?.[1] || "").replace(/\s+/g, " ").replace(/^(?:the )/i, "").trim();
   if (!place || place.split(" ").length > 4 || KYRO_MAP_NOT_A_PLACE.test(place) || /^(?:my|our|your|their|his|her) /i.test(place)) return "";
+  return place;
+}
+// The one place a sentence given to the model's map tool names ("Show me Memphis", "Where is Nairobi", "Let me see Fresno on the map"), or "" when it is a route, something nearby, the person's own things or not a place.
+const KYRO_MAP_TOOL_NOT = /\b(?:route|routes|directions?|from|to|between|via|through|navigate|navigation|distance|how far|how long|near|nearby|nearest|closest|around me|clinics?|pharmacy|pharmacies|hospitals?|markets?|restaurants?|traffic|gps|my location|miles|kilometers?)\b/i;
+const KYRO_MAP_TOOL_PLACE = /^(?:please\s+)?(?:(?:show|display|pull up|bring up|open|find|locate|look at|see|check|let me see|take a look at|zoom (?:in )?(?:on|to))\s+(?:me\s+)?|where(?:'s| is)\s+)?(?:the\s+)?(?:(?:city|town|state|county|region|village|province|district) of\s+)?([a-z][a-z.,' -]{1,50}?)(?:\s+(?:on|in)\s+(?:the\s+|a\s+)?(?:street\s+|live\s+|full\s+|big\s+|world\s+)?maps?)?[.?!]*$/i;
+function kyroPlaceForMapTool(text) {
+  const said = kyroWithoutPoliteTail(String(text || "").trim());
+  if (!said || KYRO_MAP_TOOL_NOT.test(said) || KYRO_OPEN_MAP_NOT.test(said)) return "";
+  const place = String(KYRO_MAP_TOOL_PLACE.exec(said)?.[1] || "").replace(/\s+/g, " ").replace(/^(?:the )/i, "").trim();
+  if (!place || place.split(" ").length > 4 || KYRO_MAP_NOT_A_PLACE.test(place) || /^(?:my|our|your|their|his|her) /i.test(place) || /\b(?:map|maps|pictures?|photos?|videos?|weather|news|list|notes?|reminders?)\b/i.test(place)) return "";
   return place;
 }
 const KYRO_US_STATES = new Set(["alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut", "delaware", "florida", "georgia", "hawaii", "idaho", "illinois", "indiana", "iowa", "kansas", "kentucky", "louisiana", "maine", "maryland", "massachusetts", "michigan", "minnesota", "mississippi", "missouri", "montana", "nebraska", "nevada", "new hampshire", "new jersey", "new mexico", "new york", "north carolina", "north dakota", "ohio", "oklahoma", "oregon", "pennsylvania", "rhode island", "south carolina", "south dakota", "tennessee", "texas", "utah", "vermont", "virginia", "washington", "west virginia", "wisconsin", "wyoming"]);
@@ -54708,6 +55080,7 @@ async function kyroOpenMapAtPlace(place, said, lang) {
   let name = String(place).replace(/\b[a-z]/g, letter => letter.toUpperCase());
   const say = line => { try { setVoiceResponse(line, true, { allowHandoff: false, command: said, source: "kyro-open" }); } catch { /* the map is on the screen */ } };
   let found = null;
+  let listRest = "";
   let lookupFailed = false; // the search itself failed (a busy server or place service), as opposed to finding nothing by that name
   const findPlace = async query => {
     try {
@@ -54715,11 +55088,17 @@ async function kyroOpenMapAtPlace(place, said, lang) {
       return (Array.isArray(out?.places) ? out.places : []).find(item => Number.isFinite(Number(item?.lat)) && Number.isFinite(Number(item?.lng))) || null;
     } catch { lookupFailed = true; return null; }
   };
-  found = await findPlace(place);
+  // Said as a list with an "or", two commas or two "and"s ("Stockton, Cairo or Mombasa"), it is no one place, however the place search might fuzzily match the whole (the live check of 8 December 2026 showed a map named "Stockton, Cairo, Or Mombasa"): the first is looked up
+  // and the rest are asked for next. ("Mombasa, Kenya" and "Trinidad and Tobago" are one place and are searched whole.)
+  const sayList = /\bor\b/i.test(String(place)) || (String(place).match(/,/g) || []).length >= 2 || (String(place).match(/\band\b/gi) || []).length >= 2;
+  if (sayList) {
+    const parts = String(place).split(/\s*(?:,|\band\b|\bor\b)\s*/i).map(part => part.trim()).filter(Boolean);
+    if (parts.length > 1) { found = await findPlace(parts[0]); if (found) { place = parts[0]; name = String(place).replace(/\b[a-z]/g, letter => letter.toUpperCase()); listRest = parts.slice(1).join(", "); } }
+  }
+  if (!found) found = await findPlace(place);
   // Found with the owner on 9 November 2026, when the server was struggling: every place failed at once ("could not find California"). A failed search is tried once more after a short wait before it is given up on.
   if (!found && lookupFailed) { await new Promise(resolve => setTimeout(resolve, 1500)); lookupFailed = false; found = await findPlace(place); }
   // Said as a list ("Stockton, Cairo or Mombasa"), the whole is no place: the first is shown and the rest are asked for next, one at a time (found on 9 November 2026, when a list was answered "I need a start and an end")
-  let listRest = "";
   if (!found && /\s*(?:,|\band\b|\bor\b)\s*/i.test(String(place))) {
     const parts = String(place).split(/\s*(?:,|\band\b|\bor\b)\s*/i).map(part => part.trim()).filter(Boolean);
     if (parts.length > 1) { found = await findPlace(parts[0]); if (found) { listRest = parts.slice(1).join(", "); place = parts[0]; name = String(place).replace(/\b[a-z]/g, letter => letter.toUpperCase()); } }
@@ -54852,7 +55231,7 @@ async function kyroOpenNamedDocument(name) {
 function kyroSpokenOpenOwns(text) {
   const said = kyroWithoutPoliteTail(text);
   if (!said) return false;
-  return KYRO_CONTRACT_CHECK.test(said) || KYRO_OPEN_RESUMES.test(said) || KYRO_OPEN_OFFLINE.test(said) || KYRO_OPEN_BIZ.test(said) || KYRO_OPEN_UPLOAD.test(said) || (typeof kyroFileReadingMore === "function" && kyroFileReadingMore(said)) || KYRO_CROP_HELP.test(said) || KYRO_OPEN_ACTIVITY.test(said) || window.KyroAutomationCommands?.isOpen?.(said) || KYRO_ASK_MEMORY.test(said) || KYRO_OPEN_DOCS.test(said) || kyroNamedDocument(said) || KYRO_OPEN_MEDIA.test(said) || KYRO_OPEN_PLAYER.test(said) || KYRO_LIST_BARE.test(said) || KYRO_LIST_OF.test(said) || KYRO_OPEN_APP.test(said) || (KYRO_DOCUMENT_REQUEST.test(said) && !KYRO_DOCUMENT_NOT.test(said));
+  return KYRO_CONTRACT_CHECK.test(said) || KYRO_OPEN_RESUMES.test(said) || KYRO_OPEN_OFFLINE.test(said) || KYRO_OPEN_BIZ.test(said) || KYRO_OPEN_UPLOAD.test(said) || (typeof kyroFileReadingMore === "function" && kyroFileReadingMore(said)) || KYRO_CROP_HELP.test(said) || KYRO_OPEN_ACTIVITY.test(said) || window.KyroAutomationCommands?.isOpen?.(said) || KYRO_ASK_MEMORY.test(said) || KYRO_OPEN_DOCS.test(said) || kyroNamedDocument(said) || KYRO_OPEN_MEDIA.test(said) || KYRO_OPEN_PLAYER.test(said) || KYRO_LIST_BARE.test(said) || KYRO_LIST_OF.test(said) || KYRO_OPEN_APP.test(said) || (KYRO_DOCUMENT_REQUEST.test(said) && !KYRO_DOCUMENT_NOT.test(said)) || (((typeof KYRO_BUSINESS_WRITING !== "undefined" && KYRO_BUSINESS_WRITING.test(said)) || (typeof KYRO_PAPERWORK !== "undefined" && KYRO_PAPERWORK.test(said)) || (typeof kyroOtherLanguageAsk === "function" && kyroOtherLanguageAsk(said))));
 }
 // A card or interview left open by an earlier request (the AgriTrade card a "sell" opened, a telehealth card) stays in front of everything after it: the quiet-spell return never closes work the person is "in". A new
 // request closes it first; if the new request opens a workspace of its own, that opens after this.
@@ -54861,6 +55240,8 @@ function kyroSpokenOpenOwns(text) {
 const KYRO_NEW_REQUEST = /^(?:show|open|find|play|search|watch|what|what's|who|how|where|when|why|tell|make|create|write|build|remind|call|send|add|start|take|route|give|list|go|close|stop|pause|set|save|note)\b/i;
 const KYRO_MAP_RELATED = /\b(?:maps?|route|routes|directions?|navigate|navigation|gps|pharmacy|pharmacies|clinics?|hospitals?|markets?|distance|traffic|road|roads|where\s+(?:is|are)|location|ramani|karibu)\b/i;
 function kyroDismissStaleWorkspace(command = "") {
+  // (a request said in two halves, put back together by the voice model's tool call: the screen the first half opened stays)
+  if (typeof kyroSplitMerge === "function" && kyroSplitMerge(command)) return;
   try { if (document.querySelector("#nexus-workspace")) closeNexusFunctionWindow({ command: "" }); } catch { /* the new request carries on */ }
   try { document.querySelectorAll("[data-kyro-keep]").forEach(node => node.remove()); } catch { /* the new request carries on */ }
   try {
@@ -54967,7 +55348,8 @@ function kyroPageVoiceEvent(eventType, payloadIn) {
     const held = voice.held; voice.held = null;
     if (voice.heldTimer) { clearTimeout(voice.heldTimer); voice.heldTimer = null; }
     // with no words written there is nothing to answer instead: the held answer is said
-    if (held && !String(payload.transcript || payload.acceptanceText || "").trim()) kyroPageSay(held);
+    const written = String(payload.transcript || payload.acceptanceText || "").trim();
+    if (held && (!written || (typeof kyroIsHintEcho === "function" && kyroIsHintEcho(written)))) kyroPageSay(held);
     return;
   }
   if (eventType === "response.created") {
@@ -54997,6 +55379,14 @@ function kyroPageVoiceEvent(eventType, payloadIn) {
   kyroPageSay(text);
 }
 // True when the page answered the sentence itself. options.typed: it was typed, so a document request already goes the typed way and is left to the usual route.
+let kyroVideoPlayedAt = 0; // when the page last started a video from a spoken "play a video about ...", so the voice model's own "show me videos about ..." for the same words does not open a gallery over it
+// A spoken "play (a) video(s) about X" / "watch a video of X": the words the player starts a video from (the plural "show me / find me videos" stays a gallery to choose from).
+function kyroSpokenVideoPlay(said) {
+  try {
+    const parsed = window.KyroMediaCommands?.parse?.(String(said || "").trim());
+    return Boolean(parsed && parsed.type === "play" && parsed.kind === "video" && parsed.query && /^(?:please\s+|can you\s+|could you\s+)?(?:play|watch|put on)\b/i.test(String(said || "").trim()));
+  } catch { return false; }
+}
 function kyroHandleSpokenOpen(text, options = {}) {
   const said = kyroWithoutPoliteTail(text);
   if (!said) return false;
@@ -55107,12 +55497,16 @@ function kyroHandleSpokenOpenOnce(text, options = {}) {
     void handleNexusUnifiedBrainRuntimeCommand(said, { source: "typed", kyroDirect: true });
     return true;
   }
+  // The voice model words a spoken "play a video about X" as "show me videos about X" in its tool call: the video the page has just started is the answer, not a gallery over it.
+  if (!options.typed && Date.now() - kyroVideoPlayedAt < 6000 && typeof kyroVisualRequestKind === "function" && kyroVisualRequestKind(said) === "videos") return true;
   // "The next part", "part 3", "read on": the next part of the Word or Excel file just read out
   const filePart = typeof kyroFileReadingMore === "function" ? kyroFileReadingMore(said) : 0;
   if (filePart) { kyroTakeOverTurn(); void kyroContinueFileReading(filePart, lang); return true; }
   if (typeof kyroWalkthroughCommand === "function" && kyroWalkthroughCommand(said, options)) return true;
   if (typeof kyroOfferCommand === "function" && kyroOfferCommand(said, options)) return true;
   if (typeof kyroOpenSourcePage === "function" && kyroOpenSourcePage(said, lang, options)) return true;
+  // "Play a video about drip irrigation", said aloud: the player starts it. The voice model's own tool call words it "show me videos about ...", which is a gallery to choose from, so the page takes the words as heard.
+  if (!options.typed && typeof kyroSpokenVideoPlay === "function" && kyroSpokenVideoPlay(said)) { kyroTakeOverTurn(); kyroVideoPlayedAt = Date.now(); void kyroMediaCommand(said); return true; }
   // the short answer to "what would you like to see?"
   if (kyroPendingMedia) {
     const pending = kyroPendingMedia; kyroPendingMedia = null;
@@ -55182,6 +55576,14 @@ function kyroHandleSpokenOpenOnce(text, options = {}) {
     return true;
   }
   if (!options.typed && kyroTutorOwns(said)) {
+    kyroTakeOverTurn();
+    kyroTutorSentAt = Date.now();
+    void handleNexusUnifiedBrainRuntimeCommand(said, { source: "typed", kyroDirect: true });
+    return true;
+  }
+  // "Stop." in a practice lesson (letters, counting) or a practice interview: said aloud it ends the lesson on the server, the same as when typed. The voice model sometimes answered "Okay." and passed nothing on,
+  // and the lesson stayed open and took the next request (found by the live voice run of 8 Dec 2026).
+  if (!options.typed && typeof kyroTypedLessonOpen !== "undefined" && kyroTypedLessonOpen && typeof KYRO_PRACTICE_STOP !== "undefined" && !kyroTutorOpen() && KYRO_PRACTICE_STOP.test(said)) {
     kyroTakeOverTurn();
     kyroTutorSentAt = Date.now();
     void handleNexusUnifiedBrainRuntimeCommand(said, { source: "typed", kyroDirect: true });
@@ -55311,6 +55713,11 @@ function kyroHandleSpokenOpenOnce(text, options = {}) {
     void handleNexusUnifiedBrainRuntimeCommand(said, { source: "typed", kyroDirect: true });
     return true;
   }
+  if (!options.typed && ((typeof KYRO_BUSINESS_WRITING !== "undefined" && KYRO_BUSINESS_WRITING.test(said)) || (typeof KYRO_PAPERWORK !== "undefined" && KYRO_PAPERWORK.test(said)) || (typeof kyroOtherLanguageAsk === "function" && kyroOtherLanguageAsk(said)))) {
+    kyroTakeOverTurn();
+    void handleNexusUnifiedBrainRuntimeCommand(said, { source: "typed", kyroDirect: true });
+    return true;
+  }
   if (!options.typed && KYRO_DOCUMENT_REQUEST.test(said) && !KYRO_DOCUMENT_NOT.test(said)) {
     kyroTakeOverTurn();
     void handleNexusUnifiedBrainRuntimeCommand(said, { source: "typed", kyroDirect: true });
@@ -55413,7 +55820,27 @@ async function kyroSilentTurn(text) {
   return result;
 }
 const KYRO_COMPOSER_TEXT = Object.freeze({
-  en: { saving: "Saving...", saved: "Saved.", failed: "That did not save. Please try again.", missing: "Write something first.",
+  es: { saving: "Guardando...", saved: "Guardado.", failed: "No se guardó. Inténtelo otra vez.", missing: "Primero escriba algo.",
+    noteLabel: "Escriba una nota", noteButton: "Guardar nota", whatLabel: "¿Qué quiere que le recuerde?", dayLabel: "Día", timeLabel: "Hora", reminderButton: "Poner recordatorio",
+    titleLabel: "Título", bodyLabel: "Lo que dice", documentButton: "Guardar documento", checklistName: "Nombre de la lista nueva", checklistItems: "Cosas de la lista, separadas por comas", checklistButton: "Crear lista",
+    addItem: "Agregar algo", add: "Agregar", remove: "Quitar", checklists: "Sus listas", today: "Hoy", tomorrow: "Mañana", close: "Cerrar",
+    deleteList: "Borrar lista", confirmDelete: "¿Borrar toda esta lista?", yesDelete: "Sí, borrar", no: "No", deleted: "Borrado.", hideOlder: "Ocultar las listas viejas", deleteOlder: "Borrar las listas viejas",
+    showOlder: n => `Ver ${n} ${n === 1 ? "lista vieja" : "listas viejas"}`, confirmDeleteOlder: n => `¿Borrar ${n} ${n === 1 ? "lista vieja" : "listas viejas"}? Sus cinco listas más nuevas se quedan.` }, fr: { saving: "Enregistrement...", saved: "Enregistré.", failed: "L'enregistrement n'a pas marché. Veuillez réessayer.", missing: "Écrivez d'abord quelque chose.",
+    noteLabel: "Écrire une note", noteButton: "Enregistrer la note", whatLabel: "De quoi dois-je vous faire penser ?", dayLabel: "Jour", timeLabel: "Heure", reminderButton: "Créer le rappel",
+    titleLabel: "Titre", bodyLabel: "Le texte", documentButton: "Enregistrer le document", checklistName: "Nom de la nouvelle liste", checklistItems: "Les choses à faire, séparées par des virgules", checklistButton: "Créer la liste",
+    addItem: "Ajouter une chose", add: "Ajouter", remove: "Enlever", checklists: "Vos listes", today: "Aujourd'hui", tomorrow: "Demain", close: "Fermer",
+    deleteList: "Supprimer la liste", confirmDelete: "Supprimer toute cette liste ?", yesDelete: "Oui, supprimer", no: "Non", deleted: "Supprimé.", hideOlder: "Cacher les anciennes listes", deleteOlder: "Supprimer les anciennes listes",
+    showOlder: n => `Voir ${n} ${n === 1 ? "ancienne liste" : "anciennes listes"}`, confirmDeleteOlder: n => `Supprimer ${n === 1 ? "l'ancienne liste" : `les ${n} anciennes listes`} ? Vos cinq listes les plus récentes restent.` }, pt: { saving: "Salvando...", saved: "Salvo.", failed: "Não foi salvo. Tente de novo.", missing: "Primeiro escreva alguma coisa.",
+    noteLabel: "Escreva uma nota", noteButton: "Salvar nota", whatLabel: "O que você quer que eu lembre?", dayLabel: "Dia", timeLabel: "Hora", reminderButton: "Criar lembrete",
+    titleLabel: "Título", bodyLabel: "O que está escrito", documentButton: "Salvar documento", checklistName: "Nome da nova lista", checklistItems: "Itens da lista, separados por vírgulas", checklistButton: "Criar lista",
+    addItem: "Adicionar um item", add: "Adicionar", remove: "Tirar", checklists: "Suas listas", today: "Hoje", tomorrow: "Amanhã", close: "Fechar",
+    deleteList: "Apagar lista", confirmDelete: "Apagar esta lista inteira?", yesDelete: "Sim, apagar", no: "Não", deleted: "Apagado.", hideOlder: "Esconder as listas antigas", deleteOlder: "Apagar as listas antigas",
+    showOlder: n => `Ver ${n} ${n === 1 ? "lista antiga" : "listas antigas"}`, confirmDeleteOlder: n => `Apagar ${n} ${n === 1 ? "lista antiga" : "listas antigas"}? Suas cinco listas mais novas ficam.` }, ar: { saving: "جارٍ الحفظ...", saved: "تم الحفظ.", failed: "لم يتم الحفظ. من فضلك حاول مرة أخرى.", missing: "اكتب شيئًا أولًا.",
+    noteLabel: "اكتب ملاحظة", noteButton: "احفظ الملاحظة", whatLabel: "بماذا أذكّرك؟", dayLabel: "اليوم", timeLabel: "الساعة", reminderButton: "اضبط التذكير",
+    titleLabel: "العنوان", bodyLabel: "النص", documentButton: "احفظ المستند", checklistName: "اسم القائمة الجديدة", checklistItems: "الأشياء، وبينها فواصل", checklistButton: "أنشئ القائمة",
+    addItem: "أضف شيئًا", add: "أضف", remove: "احذف", checklists: "قوائمك", today: "اليوم", tomorrow: "غدًا", close: "إغلاق",
+    deleteList: "احذف القائمة", confirmDelete: "هل تريد حذف هذه القائمة كلها؟", yesDelete: "نعم، احذف", no: "لا", deleted: "تم الحذف.", hideOlder: "أخفِ القوائم القديمة", deleteOlder: "احذف القوائم القديمة",
+    showOlder: n => `اعرض القوائم الأقدم (${n})`, confirmDeleteOlder: n => `هل تريد حذف القوائم الأقدم (${n})؟ ستبقى أحدث خمس قوائم.` }, en: { saving: "Saving...", saved: "Saved.", failed: "That did not save. Please try again.", missing: "Write something first.",
     noteLabel: "Write a note", noteButton: "Save note", whatLabel: "What should I remind you about?", dayLabel: "Day", timeLabel: "Time", reminderButton: "Set reminder",
     titleLabel: "Title", bodyLabel: "What it says", documentButton: "Save document", checklistName: "New checklist name", checklistItems: "Items, separated by commas", checklistButton: "Create checklist",
     addItem: "Add an item", add: "Add", remove: "Remove", checklists: "Your checklists", today: "Today", tomorrow: "Tomorrow", close: "Close",
@@ -55457,8 +55884,9 @@ const KYRO_FIELD_STYLE = "width:100%;box-sizing:border-box;padding:12px 14px;bor
 const KYRO_BUTTON_STYLE = "padding:12px 22px;border:0;border-radius:12px;background:#06a77d;color:#fff;font:inherit;font-size:1.05rem;font-weight:600;cursor:pointer;white-space:nowrap;flex:none";
 function kyroMake(tag, attrs, text) {
   const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(attrs || {})) node.setAttribute(key, value);
-  if (text) node.textContent = text;
+  const mine = value => (typeof kyroCardLine === "function" ? kyroCardLine(value) : value);
+  for (const [key, value] of Object.entries(attrs || {})) node.setAttribute(key, key === "aria-label" || key === "placeholder" ? mine(value) : value);
+  if (text) node.textContent = mine(text);
   return node;
 }
 function kyroTwelveHour(time) {
@@ -55752,7 +56180,11 @@ const KYRO_APP_SW = Object.freeze({
 });
 function kyroT(text) {
   try { if (languageCode() === "sw") return KYRO_APP_SW[text] || text; } catch { /* English */ }
-  return text;
+  return typeof kyroCardLine === "function" ? kyroCardLine(text) : text;
+}
+// The service cards and short lines in the other eight languages (public/kyro-card-words.js); anything it does not hold is left as it is.
+function kyroCardLine(text) {
+  try { return globalThis.KyroCardWords?.translate?.(languageCode(), text) || text; } catch { return text; }
 }
 // The offline notes: what is kept on this phone while there is no signal, and a button to send it now. (Found by the Standard User test: "open the offline queue" asked for a confirmation to read a server count that
 // no account can use. What a person has is the notes kept on the phone, so that is what opens.)
@@ -55896,6 +56328,16 @@ function kyroCommunityQuestion(text) {
 // toolkit that is not a guide or a guardrail answer) so that "done", "skip", "no" and "next" are taken as replies to it for ten minutes.
 let kyroGuidedOpenAt = 0;
 const KYRO_GUIDED_REPLY = /^(?:please\s+)?(?:done|finished|finish|next|skip|skip it|skip this|cancel|yes|no|yeah|yep|nope|ok|okay|not sure|i don'?t know|continue|did it|all done|complete|completed|got it)[.!?]*$/i;
+// "2", "more", "zaidi" said to a short screen: taken the typed way, so the server answers from what was just shown and the voice model never does from memory.
+let kyroShortScreenAt = 0;
+function kyroShortReply(text) {
+  try { return Boolean((kyroShortScreenAt && Date.now() - kyroShortScreenAt < 600000 && window.KyroKoachLearnCourses?.listReply?.(text)) || kyroChooseAnswer(text)); } catch { return false; }
+}
+// "I don't know what course to take", "help me choose a course": Kyro asks three short questions (nexus/knowledge/course-choice.js). While its question is on the screen, a short reply (a number, or "farming") is the answer.
+let kyroChooseAt = 0;
+function kyroChooseAnswer(text) {
+  return Boolean(kyroChooseAt && Date.now() - kyroChooseAt < 600000 && String(text || "").trim().split(/\s+/).length <= 6);
+}
 function kyroGuidedReply(text) {
   return Boolean(kyroGuidedOpenAt && Date.now() - kyroGuidedOpenAt < 600000 && KYRO_GUIDED_REPLY.test(String(text || "").trim()));
 }
@@ -56128,7 +56570,10 @@ function kyroParentsAbuseQuestion(text) {
 // A request to find a Koach Learn course, in any of its 10 languages ("find me a course on farming", "Ina son kwas game da noma", "ስለ ግብርና ኮርስ እፈልጋለሁ"; public/kyro-koachlearn-courses.js, shared with the server): the page takes it
 // itself so the voice model never names a course from memory. The planner answers from the Koach Learn catalogue with each course's own page. The person's own learning (continue, progress, a quiz) is never taken by it.
 function kyroKoachLearnQuestion(text) {
-  try { return Boolean(window.KyroKoachLearnCourses && typeof window.KyroKoachLearnCourses.courseRequest === "function" && window.KyroKoachLearnCourses.courseRequest(text)); } catch { return false; }
+  // ("help me choose a course" is taken with the finder: see kyroChooseAnswer for the answers to its questions)
+  // ("I lost my job and need new skills", "show my skills", "find work with my skills": skills for work, nexus/knowledge/career-path.js; taken here too so the voice model never answers them from memory)
+  const klc = window.KyroKoachLearnCourses;
+  try { return Boolean(klc && typeof klc.courseRequest === "function" && (klc.courseRequest(text) || (typeof klc.chooseRequest === "function" && klc.chooseRequest(text)) || (typeof klc.careerRequest === "function" && klc.careerRequest(text)) || (typeof klc.skillsProofRequest === "function" && klc.skillsProofRequest(text)) || (typeof klc.skillsWorkRequest === "function" && klc.skillsWorkRequest(text)))); } catch { return false; }
 }
 // "Help me study number 2", "teach me the farm records course", "continue my course", "next lesson", "nifundishe kozi ya kilimo": Kyro tutors from the Koach Learn course itself (public/kyro-koachlearn-study.js,
 // nexus/knowledge/koachlearn-study.js). Taken the typed way, like a course search, so it is taught from the course and never from the voice model's memory.
@@ -56168,6 +56613,25 @@ const KYRO_STUDY_LINK_KEY = "kyroStudyLink";
     }
   } catch { /* no link, or no storage: nothing to open */ }
 })();
+// The "Talk with Kyro" links on koachlearn.com open Kyro with ?guest=1 (or ?guest=sw, the visitor's language), and "Not sure which course? Let Kyro help you choose" with ?choose=sw. A person who is only browsing the courses is
+// not sent to the login screen: Kyro opens as a guest with no name to type and, for ?choose, asks its three questions straight away (kyroRunPendingStudyLink). Lessons and the final test still need an account.
+const KYRO_CHOOSE_LINK_KEY = "kyroChooseLink";
+const KYRO_GUEST_LINK_KEY = "kyroGuestLink";
+(function kyroCaptureChooseLink() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const choose = params.get("choose");
+    const career = params.get("career"); // ("Skills for work" on koachlearn.com: the career path, see nexus/knowledge/career-path.js)
+    const guest = params.get("guest");
+    if (choose === null && career === null && guest === null) return;
+    if (choose !== null) sessionStorage.setItem(KYRO_CHOOSE_LINK_KEY, "1");
+    if (career !== null) sessionStorage.setItem(KYRO_CHOOSE_LINK_KEY, "career");
+    sessionStorage.setItem(KYRO_GUEST_LINK_KEY, "1");
+    const asked = choose !== null ? choose : career !== null ? career : guest;
+    if (["en", "es", "fr", "ar", "sw", "ha", "am", "yo", "ig", "pt"].includes(asked)) localStorage.setItem("agrinexusLoginLanguage", asked);
+    window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+  } catch { /* no link, or no storage: nothing to open */ }
+})();
 // Back from paying for courses: Stripe returns ?koachlearn_paid=stripe&ref=<checkout id>, Paystack ?koachlearn_paid=paystack&reference=<ref>. Kept until the person is signed in;
 // then the server asks the provider whether it is paid (nothing is granted on this page's word), and Kyro says what was bought.
 const KYRO_PAID_KEY = "kyroCoursePaid";
@@ -56191,6 +56655,16 @@ async function kyroConfirmPendingPayment() {
 }
 function kyroRunPendingStudyLink() {
   try { if (typeof kyroConfirmPendingPayment === "function" && sessionStorage.getItem(KYRO_PAID_KEY)) { void kyroConfirmPendingPayment(); return true; } } catch { /* carry on */ }
+  try {
+    sessionStorage.removeItem(KYRO_GUEST_LINK_KEY);
+    const chooseLink = sessionStorage.getItem(KYRO_CHOOSE_LINK_KEY);
+    if (chooseLink) {
+      sessionStorage.removeItem(KYRO_CHOOSE_LINK_KEY);
+      const opening = chooseLink === "career" ? "I lost my job and need new skills" : "Help me choose a course";
+      setTimeout(() => { try { void handleNexusUnifiedBrainRuntimeCommand(opening, { source: "typed", kyroDirect: true }); } catch { /* the person can still ask */ } }, 1200);
+      return true;
+    }
+  } catch { /* carry on */ }
   let asked = "";
   try { asked = sessionStorage.getItem(KYRO_STUDY_LINK_KEY) || ""; if (asked) sessionStorage.removeItem(KYRO_STUDY_LINK_KEY); } catch { return false; }
   const [lang, slug] = asked.split(":");
@@ -56760,6 +57234,8 @@ function kyroNoteSessionEnded(path) {
 }
 function kyroShowResultScreen(toolName, command, result) {
   try {
+    // a practice lesson or interview answered (by the voice tool as well as typed): the page knows it is open, so a spoken "stop" ends it even when the voice model does not pass it on
+    if (result && typeof result.intent === "string" && /^conversation\.practice_(?:lesson|interview)$/.test(result.intent)) kyroTypedLessonOpen = !KYRO_PRACTICE_ENDED.test(String(result.response || ""));
     if (!kyroResultScreenEligible(toolName, result)) return false;
     // a plain "open health" is the help screen, and the telehealth intake, selling, a résumé and an application are real forms (when the server is opening one for it): none of those is an answer.
     // A note that mentions buying seeds is not a form: it has nothing to open, so its answer is shown.
@@ -56771,6 +57247,8 @@ function kyroShowResultScreen(toolName, command, result) {
     if (result && typeof result.response === "string") result = { ...result, response: kyroPlainText(result.response) };
     const model = window.KyroResultScreen.buildModel(result, { command, lang });
     if (!model) return false;
+    // (any other answer on the screen ends the short one: "2" is then no longer a reply to it)
+    if (!result.screen && typeof kyroShortScreenAt !== "undefined") kyroShortScreenAt = 0;
     window.KyroResultScreen.show(document, model, { onClose: () => { void kyroReturnToOrb({ reason: "done", source: "result-screen" }); }, onOffer: offer => kyroRunOffer(offer, { typed: true }) }, lang);
     kyroSourceLinks = Array.isArray(model.links) ? model.links : [];
     kyroPendingOffers = Array.isArray(model.offers) ? model.offers : [];
@@ -56831,8 +57309,13 @@ function kyroSpokenLineTranslated(line) {
 function kyroTranslateScreenAfter(toolName, command, result) {
   const language = typeof languageCode === "function" ? languageCode() : "en";
   const text = result && typeof result.response === "string" ? result.response : "";
+  // (a short screen comes already in the person's language)
+  if (result && result.screen) return false;
   if (language === "en" || !text || text.length > 1800 || !kyroLineLooksEnglish(text)) return false;
   const token = kyroScreenTranslationToken;
+  const hidden = typeof document !== "undefined" ? document.querySelector("[data-kyro-result]") : null;
+  const show = () => { if (hidden?.style) hidden.style.visibility = ""; };
+  if (hidden?.style) { hidden.style.visibility = "hidden"; setTimeout(show, 8000); }
   void request("/api/translate", { method: "POST", body: { text, sourceLanguage: "en", targetLanguage: language, context: "result-screen", captionOnly: true } })
     .then(reply => {
       const translated = String(reply?.translationResult?.translatedText || "").trim();
@@ -56848,7 +57331,8 @@ function kyroTranslateScreenAfter(toolName, command, result) {
       try { if (hadButtons && typeof kyroAddConfirmButtons === "function") kyroAddConfirmButtons(); } catch { /* saying yes or no still works */ }
       try { if (composerKind && typeof kyroAddComposer === "function") kyroAddComposer(composerKind); } catch { /* the list is still shown */ }
     })
-    .catch(() => { /* the English answer stays */ });
+    .catch(() => { /* the English answer stays */ })
+    .finally(show);
   return true;
 }
 // The flows that really are forms (the telehealth intake, selling or buying, a résumé, an application) are not replaced by an answer; everything else a tool answers is.
@@ -56865,10 +57349,70 @@ function kyroAnswerReplacesWorkspace(workspace, text) {
 
 // The workspace a typed sentence plainly asks to open, or "": only the whole sentence "open health", "open the farm", "show my learning", "start work" ... counts, so anything longer or more specific
 // ("open health and record my blood pressure", "open telehealth") is left to the usual routes.
+// "Open learning" in the person's own language: a short sentence made of an asking word, the section's name, and nothing but small words. Anything more is left to the usual routes.
+// The speech-to-text is given a short hint (server.js), and with only noise to hear it can write the hint itself back, command words and all. Four words or more
+// running exactly as the hint has them, commas and full stops included, are that echo, never something said to Kyro. The punctuation counts: without it the Amharic request for a business plan was
+// thrown away, because the hint names "business plan" and "help me write" one after the other with a comma between (live voice run, 14 Dec 2026).
+let kyroTranscriptionHint = "";
+function kyroIsHintEcho(text, hint = kyroTranscriptionHint) {
+  const plain = value => String(value || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[.,:;!?…،؛؟።፣፤፥]+/g, " | ").replace(/[^\p{L}\p{N}|]+/gu, " ").replace(/^[ |]+|[ |]+$/g, "");
+  const said = plain(text);
+  const words = said.split(" ").filter(word => word !== "|").length;
+  if (words < 4) return false;
+  const whole = ` ${plain(hint)} `;
+  // (an echo can leave a sentence of the hint out: a long run of three or more pieces that are each the hint's own is one too, and no request sounds like that)
+  const pieces = said.split("|").map(piece => piece.trim()).filter(Boolean);
+  return whole.includes(` ${said}`) || (words >= 8 && pieces.length >= 3 && pieces.every(piece => whole.includes(` ${piece} `)));
+}
+
+function kyroOwnOpenCard(said) {
+  const language = typeof languageCode === "function" ? languageCode() : "en";
+  const plain = text => String(text || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/['’.,!?¿¡\u061f\u060c\u1362\u1363-]+/g, " ").replace(/\s+/g, " ").trim();
+  const words = {
+    es: { verb: "abre abra abrir abreme muestra muestre muestrame muestreme mostrar", small: "por favor me la el las los seccion de del pagina parte mi mis kyro", health: "salud", agriculture: "agricultura granja", workforce: "trabajo empleo", learning: "aprendizaje aprender lecciones clases", trade: "mercado" },
+    fr: { verb: "ouvre ouvrez ouvrir montre montrez affiche affichez", small: "s il te vous plait moi la le les l section de d page partie mon ma mes kyro", health: "sante", agriculture: "agriculture ferme", workforce: "travail emploi", learning: "apprentissage lecons", trade: "marche" },
+    pt: { verb: "abra abre abrir mostre mostra mostrar", small: "por favor me a o as os secao de da do pagina parte minha meu kyro", health: "saude", agriculture: "agricultura fazenda", workforce: "trabalho emprego", learning: "aprendizagem aprender aulas licoes", trade: "mercado" },
+    ar: { verb: "افتح افتحي اعرض أظهر اظهر", small: "من فضلك لي قسم صفحة يا kyro", health: "الصحة", agriculture: "الزراعة المزرعة", workforce: "العمل الوظائف", learning: "التعلم التعليم الدروس", trade: "السوق" },
+    sw: { verb: "fungua nifungulie onyesha nionyeshe", small: "tafadhali sehemu ya za wa ukurasa yangu kyro naomba", health: "afya", agriculture: "kilimo shamba", workforce: "kazi ajira", learning: "kujifunza mafunzo masomo", trade: "soko" },
+    ha: { verb: "buɗe bude nuna", small: "don allah ka ki mini min sashen shafin na kyro", health: "lafiya", agriculture: "noma gona", workforce: "aiki ayyuka", learning: "koyo koyar koyarwa darussa darasi", trade: "kasuwa" },
+    am: { verb: "ክፈት ክፈትልኝ ክፈቺ አሳይ አሳየኝ", small: "እባክህ እባክሽ እባክዎ የ ክፍል ክፍሉን ገጽ ገጹን ኪሮ", health: "ጤና ጤናን", agriculture: "ግብርና ግብርናን እርሻ እርሻን", workforce: "ሥራ ሥራን ስራ", learning: "ትምህርት ትምህርትን መማሪያ", trade: "ገበያ ገበያን" },
+    yo: { verb: "ṣí ṣi fi", small: "jọwọ fun mi han apa oju ewe ti kyro", health: "ilera", agriculture: "oko ogbin ise_agbe", workforce: "ise", learning: "eko ikeko", trade: "oja" },
+    ig: { verb: "mepee meghee gosi gosiputa", small: "biko m nye ngalaba nke ibe peeji kyro", health: "ahuike", agriculture: "ugbo oru_ugbo", workforce: "oru", learning: "mmuta ihe_omumu", trade: "ahia" }
+  }[language];
+  if (!words) return "";
+  let left = plain(said).split(" ").filter(Boolean);
+  if (!left.length || left.length > 9) return "";
+  const verbs = new Set(plain(words.verb).split(" "));
+  if (!left.some(word => verbs.has(word))) return "";
+  const small = new Set(plain(words.small).split(" "));
+  left = left.filter(word => !verbs.has(word) && !small.has(word));
+  const rest = left.join(" ");
+  if (!rest) return "";
+  const cards = ["agriculture", "health", "workforce", "learning", "trade"];
+  // (a name of two words is written with "_" and matched whole: its halves are other words, "ise" alone is work in Yoruba)
+  const namesOf = card => words[card].split(" ").map(name => plain(name.replace(/_/g, " ")));
+  const exact = cards.find(card => namesOf(card).includes(rest));
+  if (exact) return exact;
+  // Swahili only: a long name heard a little wrong still opens it ("Fungua kojifonsa" for "kujifunza": live voice check, 14 December 2026). Seven letters or more, the same first letter, only a few letters out
+  // (elsewhere ordinary words are too near: "las canciones" is three letters from "lecciones").
+  if (language !== "sw" || /\b(?:kujifungua|kujitunza|matunzo)\b/.test(rest)) return "";
+  const heard = rest.replace(/ /g, "");
+  const distance = (a, b) => {
+    let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i += 1) {
+      const next = [i];
+      for (let j = 1; j <= b.length; j += 1) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      row = next;
+    }
+    return row[b.length];
+  };
+  return cards.find(card => namesOf(card).some(name => name.length >= 7 && name[0] === heard[0] && Math.abs(name.length - heard.length) <= 1 && distance(heard, name) <= Math.floor(name.length / 3))) || "";
+}
+
 function kyroExplicitOpenCard(text) {
   const t = String(text || "").trim().toLowerCase().replace(/[.!?]+$/g, "");
   const m = /^(?:please\s+)?(?:(?:hey\s+)?(?:kyro|nexus)[,.]?\s+)?(?:open|show|start|launch|go to)\s+(?:the\s+|my\s+)?(?:(workforce|work|jobs?)|(learning|lessons?)|(health)|(agriculture|farm)(?:\s+(?:help|support))?|(marketplace|agritrade|trade))$/.exec(t);
-  if (!m) return "";
+  if (!m) return typeof kyroOwnOpenCard === "function" ? kyroOwnOpenCard(t) : "";
   return m[1] ? "workforce" : m[2] ? "learning" : m[3] ? "health" : m[4] ? "agriculture" : "trade";
 }
 
@@ -56958,6 +57502,9 @@ async function kyroRunToolAnswer(command, source, tool, options = {}) {
 }
 // True from a typed lesson or practice interview starting until the person leaves it (see kyroTypedLessonReply).
 let kyroTypedLessonOpen = false;
+// What a practice lesson or interview says when it ends ("Okay, we have stopped", "tumesimama", the finished lesson, the stopped interview), and the words that end one when said aloud.
+const KYRO_PRACTICE_ENDED = /\b(?:we have stopped|have stopped|tumesimama|stopped (?:the )?practice|well done|you finished|umemaliza|good work finishing)\b/i;
+const KYRO_PRACTICE_STOP = /^(?:(?:ok(?:ay)?|please|now)[,.]?\s+)?(?:stop(?:\s+(?:the|this|my))?(?:\s+(?:lesson|practice|tutoring|teaching|interview|it|now|please))?|quit|exit|i'?m done|that'?s enough|no more|acha(?:\s+somo)?|maliza|simama)[.!?]*$/i;
 // While a typed lesson or interview is under way, "next", "again", "stop" or a one- or two-word answer (a letter, a number) is for the lesson, as it is when said.
 function kyroTypedLessonReply(text) {
   const t = String(text || "").trim().replace(/[.!?]+$/g, "");
@@ -57119,6 +57666,9 @@ function kyroShowTypedResult(result, text, message) {
       if (drawn.presentation?.kind !== "location-list" || !cards.length || KYRO_FORM_FLOW.test(String(text || ""))) return false;
       const pharmacy = cards.some(card => /pharmac/i.test(String(card?.category || ""))) || result.application === "pharmacy";
       answer = { response: message, [pharmacy ? "pharmacyLocations" : "mobileClinics"]: cards, locationNote: drawn.data?.locationNote };
+    } else if (result.plan?.screen && result.state === "completed") {
+      // a short screen: three courses, or one step, with "More" (nexus/knowledge/short-screens.js)
+      answer = { response: message, screen: result.plan.screen, guideSources: result.plan.sources, offers: result.plan.offers };
     } else if (tutor && result.state === "completed" && String(message || "").trim().length >= 12) {
       // a tutoring turn is on the screen and stays there until the learner answers or closes it, with a box under it to type the answer in
       answer = { response: message, requiresConfirmation: tutor.active === true, tutor: { active: tutor.active === true, subject: String(tutor.subject || "") } };
@@ -57624,6 +58174,7 @@ async function startOpenAiAgentsRealtimeVoiceSession(status = {}, options = {}) 
       voice: sessionPayload.voice || "",
       noPermanentKeyInBrowser: true
     });
+    kyroTranscriptionHint = String(sessionPayload.clientConfig?.audio?.input?.transcription?.prompt || "");
     controller = await withRealtimeStartTimeout(module.startNexusOpenAiRealtimeGenesisSession({
       clientSecret: sessionPayload.clientSecret,
       model: sessionPayload.model || status.model || "gpt-realtime-2.1",
@@ -57634,7 +58185,7 @@ async function startOpenAiAgentsRealtimeVoiceSession(status = {}, options = {}) 
       preverifiedMicrophoneStream: kyroCloneMicrophoneForSdk(options.preverifiedMicrophoneStream || null),
       language: () => languageCode(),
       lastUserCommand: () => nexusOsVoiceRuntimeState.lastFinal || "",
-      callNexusTool: callNexusOpenAiRealtimeTool,
+      callNexusTool: kyroToolCallWithNames,
       onToolResult: (toolName, result) => {
         updateRealtimeControllerState("responding", "openai-agents-tool-result-returned", {
           toolName,
@@ -58480,6 +59031,8 @@ function setNexusPermanentMicrophoneState(state = "ready", message = "Tap the mi
     else if (state === "unavailable") button.textContent = "Kyro can't hear you. Tap to reconnect";
     else if (state === "requesting") button.textContent = "Connecting…";
     else button.textContent = "Tap to talk to Kyro";
+    if (typeof translateText === "function") button.textContent = translateText(button.textContent);
+    button.dataset.kyroMicMessage = message;
   }
   if (status) {
     status.hidden = false;
@@ -58994,6 +59547,21 @@ function nexusHasOpenWorkflowPrompt() {
   return Boolean((pendingWorkflow && inline) || (modal && !modal.classList.contains("hidden")));
 }
 
+// "Yes", "no" and "read it" in the person's own language: the screen tells them to say these, so they must be understood.
+function kyroOwnReply(said) {
+  const language = typeof languageCode === "function" ? languageCode() : "en";
+  const plain = text => String(text || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/’/g, "'").replace(/[.!?\u061f\u1362]+$/, "");
+  const words = {
+    ha: { yes: ["eh", "ee", "tabbatar"], no: ["a'a", "aa", "soke"], read: ["karanta"] },
+    am: { yes: ["አዎ", "አዎን", "እሺ", "አረጋግጥ"], no: ["አይ", "አይደለም", "ሰርዝ", "የለም"], read: ["አንብብ"] },
+    yo: { yes: ["bẹ́ẹ̀ni", "hẹn", "jẹ́rìí"], no: ["rárá", "bẹ́ẹ̀kọ́", "fagilé"], read: ["kà á"] },
+    ig: { yes: ["ee", "eye", "kwado"], no: ["mba", "kagbuo"], read: ["gụọ"] },
+    es: { read: ["leer", "lee"] }, fr: { read: ["lire", "lis"] }, pt: { read: ["ler", "leia"] }, sw: { read: ["soma"] }, ar: { read: ["اقرأ", "اقرا"] }
+  }[language] || {};
+  const value = plain(said);
+  return ["yes", "no", "read"].find(kind => (words[kind] || []).some(word => plain(word) === value)) || "";
+}
+
 function isNexusCommandConfirmation(lower) {
   const value = String(lower || "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   return /^(yes|yes nexus|yes please|confirm|confirmed|approve|approved|do it|do this|do this now|go ahead|run it|start it|execute|execute it|that is right|correct)$/i.test(value)
@@ -59002,7 +59570,8 @@ function isNexusCommandConfirmation(lower) {
     || /^(oui|oui nexus|confirmer|confirme|vas y|d accord|daccord)$/i.test(value)
     || /^(ndiyo|ndio|sawa|thibitisha|endelea|fanya|fanya sasa)$/i.test(value)
     || /^(?:\u0646\u0639\u0645|\u0627\u0643\u062f|\u062a\u0627\u0643\u064a\u062f|\u0648\u0627\u0641\u0642|\u0627\u0641\u0639\u0644|\u0627\u0646\u0641\u0630)$/i.test(value)
-    || /\b(yes do it|yes go ahead|confirm that|run that|execute that|start that|please do it|si hazlo|oui vas y|ndiyo fanya)\b/i.test(value);
+    || /\b(yes do it|yes go ahead|confirm that|run that|execute that|start that|please do it|si hazlo|oui vas y|ndiyo fanya)\b/i.test(value)
+    || (typeof kyroOwnReply === "function" && kyroOwnReply(lower) === "yes");
 }
 
 function isNexusCommandRejection(lower) {
@@ -59013,7 +59582,8 @@ function isNexusCommandRejection(lower) {
     || /^(non|annuler|annule|arrete|pas ca|autre option)$/i.test(value)
     || /^(hapana|simama|ghairi|si hivyo|chagua nyingine)$/i.test(value)
     || /^(?:\u0644\u0627|\u0627\u0644\u063a\u0627\u0621|\u0627\u0644\u063a|\u062a\u0648\u0642\u0641|\u0644\u064a\u0633 \u0647\u0630\u0627)$/i.test(value)
-    || /\b(cancel that|wrong command|not what i said|do not do that|don't do that|forget it|choose another|otra opcion|pas ca|si hivyo)\b/i.test(value);
+    || /\b(cancel that|wrong command|not what i said|do not do that|don't do that|forget it|choose another|otra opcion|pas ca|si hivyo)\b/i.test(value)
+    || (typeof kyroOwnReply === "function" && kyroOwnReply(lower) === "no");
 }
 
 function visibleWorkflowAnswerOpen() {
@@ -63605,7 +64175,8 @@ async function downloadNexusAuthoritativeDocument(documentId, statusEl) {
     if (!response.ok || !body.contentBase64) throw new Error(body.error || `Download failed (${response.status})`);
     const bytes = Uint8Array.from(atob(body.contentBase64), char => char.charCodeAt(0));
     const blob = new Blob([bytes], { type: body.contentType || "application/octet-stream" });
-    const extension = { pdf: "pdf", docx: "docx", html: "html", markdown: "md", md: "md" }[String(body.document?.documentType || "").toLowerCase()] || "txt";
+    const kind = String(body.document?.documentType || "").toLowerCase();
+    const extension = kind === "csv" ? "csv" : ({ pdf: "pdf", docx: "docx", html: "html", markdown: "md", md: "md" }[kind] || "txt");
     const filename = `${(body.document?.title || "document").replace(/[^a-z0-9 _-]/gi, "").trim() || "document"}.${extension}`;
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -64454,6 +65025,10 @@ async function processNexusAuthoritativeBehaviorResult(result, text, options = {
   if (answerOnScreen && result.plan?.offerLine && !result.plan?.walkthrough) message = `${message} ${result.plan.offerLine}`;
   // (a guided checklist, lesson or course question is open when the answer is a long one that is neither a guide nor a guardrail answer: the short replies that follow are for it)
   kyroGuidedOpenAt = result.plan?.longForm && !result.plan?.knowledge && !result.plan?.guardrail ? Date.now() : 0;
+  // (after a short screen, "2" and "more" are replies to it: see kyroShortReply)
+  kyroShortScreenAt = result.plan?.screen ? Date.now() : 0;
+  // (and while one of the course questions is on the screen, what is said next is its answer)
+  kyroChooseAt = result.plan?.knowledge === "koachlearn-choose:question" ? Date.now() : 0;
   // (and the reminders list is read out as the list, not as the status line the server sends with it)
   if (result.render?.presentation?.kind === "reminder") message = kyroReminderListLine(result.render.data) || message;
   try {
@@ -64704,6 +65279,37 @@ const kyroRouteView = {
   stopped() { try { kyroRouteYouMarker?.remove?.(); } catch { /* already gone */ } kyroRouteYouMarker = null; }
 };
 
+// ASKING IN ANY LANGUAGE (13 December 2026). The page's own features (the guided question sets, directions, the player, the camera, the cards) are recognised from English
+// words. Someone using another language is understood by rendering the sentence into English once, and only when that English sentence is one of these starters; every
+// other sentence goes on exactly as it was said.
+let kyroAskedInEnglishAt = 0;
+function kyroStarterRequest(text) {
+  const forms = window.KyroIntakeForms || {};
+  const checks = ["isResumeBuildRequest", "isSaleRequest", "isTelehealthRequest", "isBusinessPlanRequest", "isSponsorshipProposalRequest", "isTeamPacketRequest", "isMoneyPlanRequest", "isDoctorVisitRequest", "isProgramKitRequest", "isFrontDeskSetupRequest"];
+  try {
+    return checks.some(name => forms[name]?.(text))
+      || Boolean(window.KyroPrTopics?.isPrBriefRequest?.(text))
+      || Boolean(window.KyroNavigation?.parseCommand?.(text))
+      || Boolean(window.KyroMediaCommands?.parse?.(text))
+      || Boolean(window.KyroCapture?.isLookRequest?.(text))
+      || Boolean(kyroExplicitOpenCard(text))
+      // a fall or a call for help, "close", "large text", "use voice": these are read from English words as well
+      || (typeof KYRO_EMERGENCY_SAID !== "undefined" && KYRO_EMERGENCY_SAID.test(text))
+      || (typeof KYRO_VOICE_BACK !== "undefined" && KYRO_VOICE_BACK.test(text))
+      || Boolean(window.KyroDismissCommands?.parse?.(text))
+      || Boolean(window.KyroAccessibilityCommands?.parse?.(text));
+  } catch { return false; }
+}
+async function kyroAskedInEnglish(text) {
+  const language = typeof languageCode === "function" ? languageCode() : "en";
+  const said = String(text || "").trim();
+  if (language === "en" || !said || said.length > 200 || kyroStarterRequest(said)) return "";
+  const asked = request("/api/translate", { method: "POST", body: { text: said, sourceLanguage: language, targetLanguage: "en", context: "spoken-request", captionOnly: true } })
+    .then(reply => String(reply?.translationResult?.translatedText || "").trim()).catch(() => "");
+  const english = await Promise.race([asked, new Promise(resolve => setTimeout(() => resolve(""), 4000))]);
+  return english && !/^\[[A-Z]{2}\]/.test(english) && english !== said && kyroStarterRequest(english) ? english : "";
+}
+
 async function handleNexusUnifiedBrainRuntimeCommand(command = "", options = {}) {
   const text = String(command || "").trim();
   if (!text) return false;
@@ -64731,6 +65337,10 @@ async function handleNexusUnifiedBrainRuntimeCommand(command = "", options = {})
     // An unrelated new command supersedes an unresolved pending confirmation
     // rather than silently blocking it forever.
     nexusPendingBehaviorConfirmation = null;
+  }
+  if (!options.kyroEnglish && !kyroLessonOwnsTurn && typeof kyroAskedInEnglish === "function" && !kyroActiveVoiceIntake) {
+    const english = await kyroAskedInEnglish(text);
+    if (english) { kyroAskedInEnglishAt = Date.now(); return handleNexusUnifiedBrainRuntimeCommand(english, { ...options, kyroEnglish: true }); }
   }
   // Local support and visit preparation cannot authorize or execute provider actions.
   // These explicit requests remain available even when the durable runtime is unavailable.
@@ -64774,6 +65384,10 @@ async function handleNexusUnifiedBrainRuntimeCommand(command = "", options = {})
   }
   if (!kyroActiveVoiceIntake && window.KyroIntakeForms?.isProgramKitRequest?.(text)) {
     startKyroAthleteDocIntake("programKit", { seedUtterance: { id: "", text }, source: options.source || "typed" });
+    return true;
+  }
+  if (!kyroActiveVoiceIntake && window.KyroIntakeForms?.isFrontDeskSetupRequest?.(text)) {
+    startKyroFrontDeskSetupIntake({ seedUtterance: { id: "", text }, source: options.source || "typed" });
     return true;
   }
   // "Write me a PR brief", typed: the same interview as by voice
@@ -66006,6 +66620,8 @@ async function handleVoiceCommandCore(rawCommand, options = {}) {
     return openWorkflowByVoice("learning", "start", "I can help you learn. I opened Learning and prepared the course start workflow.");
   }
 
+  const kyroReply = typeof languageCode === "function" && languageCode() !== "en" && typeof kyroOwnReply === "function"
+    ? kyroOwnReply(command) || (isNexusCommandConfirmation(command) ? "yes" : isNexusCommandRejection(command) ? "no" : "") : "";
   if (pendingWorkflow && visibleInlineWorkflow) {
     if (isNewServiceRequestOverWorkflow(command)) {
       clearOpenWorkflowForNewVoiceRequest(command);
@@ -66013,15 +66629,15 @@ async function handleVoiceCommandCore(rawCommand, options = {}) {
       return;
     }
     if (fillWorkflowFieldByVoice(command)) return;
-    if (lower === "read" || lower.includes("read this") || lower.includes("read workflow") || lower.includes("repeat")) {
+    if (lower === "read" || lower.includes("read this") || lower.includes("read workflow") || lower.includes("repeat") || kyroReply === "read") {
       readWorkflowModal();
       return;
     }
-    if (lower === "yes" || lower.includes("confirm") || lower.includes("approve") || lower.includes("yes do it") || lower.includes("do it") || lower.includes("do this now") || lower.includes("submit")) {
+    if (lower === "yes" || lower.includes("confirm") || lower.includes("approve") || lower.includes("yes do it") || lower.includes("do it") || lower.includes("do this now") || lower.includes("submit") || kyroReply === "yes") {
       await confirmPendingWorkflow();
       return;
     }
-    if (lower === "no" || lower.includes("cancel") || lower.includes("choose another") || lower.includes("close") || lower.includes("stop")) {
+    if (lower === "no" || lower.includes("cancel") || lower.includes("choose another") || lower.includes("close") || lower.includes("stop") || kyroReply === "no") {
       closeWorkflowModal();
       visibleInlineWorkflow.classList.add("hidden");
       pendingWorkflow = null;
@@ -66033,16 +66649,16 @@ async function handleVoiceCommandCore(rawCommand, options = {}) {
 
   if (!$("#workflowModal").classList.contains("hidden")) {
     if (fillWorkflowFieldByVoice(command)) return;
-    if (lower === "read" || lower.includes("read this") || lower.includes("read workflow") || lower.includes("repeat")) {
+    if (lower === "read" || lower.includes("read this") || lower.includes("read workflow") || lower.includes("repeat") || kyroReply === "read") {
       readWorkflowModal();
       return;
     }
-    if (lower === "yes" || lower.includes("confirm") || lower.includes("approve") || lower.includes("yes do it") || lower.includes("do it") || lower.includes("submit")) {
+    if (lower === "yes" || lower.includes("confirm") || lower.includes("approve") || lower.includes("yes do it") || lower.includes("do it") || lower.includes("submit") || kyroReply === "yes") {
       await confirmPendingWorkflow();
       setVoiceResponse("Confirmed. I completed the staged workflow.", true);
       return;
     }
-    if (lower === "no" || lower.includes("cancel") || lower.includes("close") || lower.includes("stop")) {
+    if (lower === "no" || lower.includes("cancel") || lower.includes("close") || lower.includes("stop") || kyroReply === "no") {
       closeWorkflowModal();
       setVoiceResponse("Canceled the staged workflow.");
       return;
@@ -67103,8 +67719,10 @@ function renderLoginProfiles() {
   captureOriginalText(target);
 }
 
-async function startGuestUserSession() {
-  const guestName = String($("#guestName")?.value || "").replace(/\s+/g, " ").trim();
+async function startGuestUserSession(options) {
+  // (from a "which course?" link there is no name to type: the name saved on this device, or "Friend")
+  const automatic = options && options.automatic === true;
+  const guestName = automatic ? String(localStorage.getItem("agrinexusGuestDisplayName") || "Friend").slice(0, 80) : String($("#guestName")?.value || "").replace(/\s+/g, " ").trim();
   const loginLanguage = localStorage.getItem("agrinexusLoginLanguage") || "en";
   if (!guestName) {
     $("#loginMessage").textContent = translateText("Please type your name so Nexus can greet you.");
@@ -70674,6 +71292,8 @@ async function boot() {
     $("#appView").classList.add("hidden");
     $("#loginView").classList.remove("hidden");
     $("#password")?.focus();
+    // (a visitor who came from "which course should I take?" is not stopped at the login screen)
+    try { if (sessionStorage.getItem(KYRO_GUEST_LINK_KEY)) void startGuestUserSession({ automatic: true }); } catch { /* the login screen is there */ }
   }
 }
 

@@ -7,7 +7,8 @@
 //
 //   createKoachLearnCatalog({ fetchImpl, now, ttlMs, base }) -> { courses(lang), meta() }     (the last good copy is kept when a refresh fails)
 //   findKoachLearnCourses(catalog, request, { defaultLang }) -> result                         (request: public/kyro-koachlearn-courses.js courseRequest(); never throws)
-//   koachLearnAnswer(result) -> { text, sources: [{ name, publisher, title, url }] }            (said in the language of the words, the courses in the language asked for)
+//   koachLearnAnswer(result, { offset }) -> { text, sources, chunks?, screen?, page?, more? }   (in the language of the words; one short screen at a time)
+//   koachLearnPick(result, offset, number, { studyOffer, finished }) -> the same for one course of that screen
 //
 // Kyro's own sentences here are machine-drafted in each language, like the courses themselves.
 
@@ -15,9 +16,11 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 const { fold, LANGS } = require("../../public/kyro-koachlearn-courses.js");
+const short = require("./short-screens.js");
 
 const CATALOG = "https://tateron004-oss.github.io/koachlearn-catalog";
-const SHOWN = 5;
+const SHOWN = 3; // courses on one screen: the rest come with "more"
+const KEPT = 30;
 
 // The topic names in the 10 languages, from the catalogue page's own file (so a topic is called the same thing on the page and by Kyro).
 const TOPIC_NAMES = (() => {
@@ -108,9 +111,10 @@ async function findKoachLearnCourses(catalog, request, { defaultLang = "en" } = 
   // A Hausa, Amharic, Yoruba or Igbo speaker's request reaches here in English: the voice model writes the tools' request in English ("find Koach Learn courses about farming in Hausa"),
   // since a word of theirs can mean something else in English ("noma", farming, came back as a disease and a restaurant: live voice run, 25 Nov 2026). The answer is then in the person's
   // own language, which is the language of the courses asked for, and without the English topic word in the middle of it (the course names are in their language).
-  const englishForTheirs = request?.wordsLang === "en" && fallback !== "en" && request?.courseLang === fallback;
+  // (no language named for the courses counts the same: "Koach Learn." alone gave a Hausa speaker the English courses, computer voice, 14 Dec 2026)
+  const englishForTheirs = request?.wordsLang === "en" && fallback !== "en" && (!request?.courseLang || request.courseLang === fallback);
   const replyLang = englishForTheirs ? fallback : (request?.wordsLang || fallback);
-  const courseLang = request?.courseLang || request?.wordsLang || fallback;
+  const courseLang = request?.courseLang || (englishForTheirs ? fallback : request?.wordsLang) || fallback;
   const terms = Array.isArray(request?.terms) ? request.terms : [];
   const base = { replyLang, courseLang, terms, topic: String(request?.topic || terms.join(" ")), ...(englishForTheirs ? { topicInEnglish: true } : {}) };
   try {
@@ -129,9 +133,11 @@ async function findKoachLearnCourses(catalog, request, { defaultLang = "en" } = 
       found = search(list, terms).map(toTarget).filter(Boolean);
       if (found.length) break;
     }
+    // (only for those English requests: "farming; start by showing the recommended starting point" found no farming course, live voice run, 14 Dec 2026)
+    if (!found.length && englishForTheirs && terms.length > 1) found = search(await catalog.courses("en").catch(() => []), terms.slice(0, 1)).map(toTarget).filter(Boolean);
     const unique = [...new Map(found.map(course => [course.i, course])).values()];
     if (!unique.length) return { ...base, kind: "none", topicIds: orderTopics(topicIds, meta) };
-    return { ...base, kind: "found", total: unique.length, courses: unique.slice(0, SHOWN) };
+    return { ...base, kind: "found", total: unique.length, courses: unique.slice(0, KEPT) };
   } catch {
     return { ...base, kind: "unavailable" };
   }
@@ -199,13 +205,31 @@ const TEXT = Object.freeze({
     allLink: "Todos os cursos da Koach Learn em {language}", noLanguage: "Ainda não há cursos da Koach Learn em {language}." }
 });
 
+// The same, without the words searched for: the voice model writes a tool's request in English, so those words are not the person's own and are never put in their sentence.
+const NONE_THAT = Object.freeze({
+  "es": "No encontré ningún curso de Koach Learn en {language} sobre eso. Los temas son: {topics}.",
+  "fr": "Je n'ai trouvé aucun cours Koach Learn en {language} sur ce sujet. Les thèmes sont : {topics}.",
+  "ar": "لم أجد أي دورة من Koach Learn باللغة {language} عن هذا الموضوع. المواضيع هي: {topics}.",
+  "sw": "Sikupata kozi ya Koach Learn kwa {language} kuhusu hilo. Mada ni: {topics}.",
+  "ha": "Ban sami kwas na Koach Learn da {language} game da wannan ba. Batutuwan su ne: {topics}.",
+  "am": "ስለዚህ ጉዳይ በ{language} የKoach Learn ኮርስ አላገኘሁም። ርዕሶቹ፦ {topics}።",
+  "yo": "Mi ò rí ẹ̀kọ́ Koach Learn kankan ní èdè {language} nípa èyí. Àwọn àkòrí ni: {topics}.",
+  "ig": "Ahụghị m ọmụmụ ihe Koach Learn ọ bụla n'asụsụ {language} gbasara nke a. Isiokwu ndị ahụ bụ: {topics}.",
+  "pt": "Não encontrei nenhum curso da Koach Learn em {language} sobre isso. Os temas são: {topics}."
+});
+
 const fill = (template, params) => template.replace(/\{(\w+)\}/g, (whole, name) => (params[name] === undefined ? whole : String(params[name])));
 const topicName = (id, lang) => (TOPIC_NAMES[id] && (TOPIC_NAMES[id][lang] || TOPIC_NAMES[id].en)) || "";
-const cut = (text, length) => (text.length <= length ? text : `${text.slice(0, length).replace(/\s+\S*$/, "")}…`);
 const listJoin = (items, lang) => items.join(lang === "ar" ? "، " : lang === "am" ? "፣ " : ", ");
 
-function koachLearnAnswer(result) {
-  const lang = TEXT[result.replyLang] ? result.replyLang : "en";
+const replyLanguage = result => (TEXT[result.replyLang] ? result.replyLang : "en");
+// the first two things a course teaches
+const learns = (course, lang) => course.s.replace(/…$/, "").split(/[,،፣]\s*/).filter(Boolean).slice(0, 2).join(lang === "ar" ? "، " : lang === "am" ? "፣ " : ", ");
+const ended = line => (/[.!?።۔…]$/.test(line) ? line : `${line}.`);
+const coursePage = (result, course) => `${CATALOG}/#lang=${result.courseLang}&c=${course.i}`;
+
+function koachLearnAnswer(result, { offset = 0 } = {}) {
+  const lang = replyLanguage(result);
   const T = TEXT[lang]; const names = LANGUAGE_NAMES[lang];
   const language = names[result.courseLang] || names.en;
   const query = result.topic || (result.terms || []).join(" ");
@@ -214,20 +238,43 @@ function koachLearnAnswer(result) {
   if (result.kind === "unavailable") return { text: T.unavailable, sources: [all] };
   if (result.kind === "no-language") return { text: fill(T.noLanguage, { language }), sources: [{ ...all, url: `${CATALOG}/` }] };
   const topics = listJoin((result.topicIds || []).map(id => topicName(id, lang)).filter(Boolean), lang);
+  // (the sentences are cut before the names go in, so a name with a full stop stays whole)
   if (result.kind === "topics") {
     const example = listJoin([topicName(46, lang), topicName(43, lang)].filter(Boolean).map(name => name.replace(/\s*\(.*\)$/, "").toLowerCase()), lang).replace(/, ([^,]*)$/, lang === "en" ? " or $1" : ", $1");
-    return { text: fill(T.topics, { count: result.count, language, topics, example }), sources: [all] };
+    // the question first; how many courses and every topic only when "more" is asked for
+    const parts = short.sentences(T.topics).map(part => fill(part, { count: result.count, language, topics, example }));
+    const chunks = [parts[parts.length - 1], ...parts.slice(0, -1)];
+    return { text: chunks[0], chunks, sources: [all] };
   }
-  if (result.kind === "none") return { text: fill(T.none, { language, query, topics }), sources: [all] };
-  const courses = result.courses || [];
-  // each course with the first two things it teaches (read aloud, five full lists took a minute)
-  const learns = course => course.s.replace(/…$/, "").split(/[,،፣]\s*/).filter(Boolean).slice(0, 2).join(lang === "ar" ? "، " : lang === "am" ? "፣ " : ", ");
-  const lines = courses.map((course, index) => { const line = `${index + 1}. ${course.n}${course.s ? `: ${learns(course)}` : ""}`; return /[.!?።۔…]$/.test(line) ? line : `${line}.`; });
-  const others = courses.length ? LANGS.filter(code => code !== result.courseLang && courses.every(course => course.o && course.o[code])) : [];
-  const also = others.length === 9 ? fill(T.also, { others: T.allOthers }) : others.length ? fill(T.also, { others: listJoin(others.map(code => names[code]), lang) }) : "";
-  const text = [fill(T.found, { n: courses.length, language, about: query && !(result.topicInEnglish && lang !== "en") ? fill(T.about, { query }) : "" }), ...lines, result.total > courses.length ? fill(T.more, { total: result.total }) : "", also, T.start].filter(Boolean).join(" ");
-  const sources = courses.map(course => ({ name: course.n, publisher: cut(course.n, 38), title: course.n, url: `${CATALOG}/#lang=${result.courseLang}&c=${course.i}` }));
-  return { text, sources: [...sources, all] };
+  if (result.kind === "none") {
+    const chunks = short.sentences((result.topicInEnglish && NONE_THAT[lang]) || T.none).map(part => fill(part, { language, query, topics }));
+    return { text: chunks[0], chunks, sources: [all] };
+  }
+  const found = result.courses || [];
+  const page = found.slice(offset, offset + SHOWN);
+  const more = found.length > offset + page.length;
+  const w = short.words(lang);
+  // (a plan made by the course questions, nexus/knowledge/course-choice.js, brings its own heading and, for a person who would rather listen, a line saying Kyro can teach by voice)
+  const head = result.head || short.heading(lang, { language: result.courseLang === lang ? "" : language, query: query && !(result.topicInEnglish && lang !== "en") ? query : "" });
+  const text = [head, ...page.map((course, index) => ended(`${index + 1}. ${course.n}`)), w.pick, more ? w.moreLine : "", offset === 0 ? result.tail : ""].filter(Boolean).join(" ");
+  const screen = { title: head, items: page.map((course, index) => ({ name: `${index + 1}. ${course.n}`, command: `number ${index + 1}` })), note: [w.pick, offset === 0 ? result.tail : ""].filter(Boolean).join(" ") };
+  return { text, screen, page, more, sources: [] };
 }
 
-module.exports = Object.freeze({ createKoachLearnCatalog, findKoachLearnCourses, koachLearnAnswer, search, stemOf, CATALOG, LANGUAGE_NAMES, TOPIC_NAMES });
+// "2": the second course on the screen, with what it teaches, its own page, and how to study it with Kyro.
+function koachLearnPick(result, offset, number, { studyOffer = "", finished = "" } = {}) {
+  const course = (result.courses || []).slice(offset, offset + SHOWN)[number - 1];
+  if (!course) return null;
+  const lang = replyLanguage(result);
+  const taught = course.s ? ended(learns(course, lang)) : "";
+  const offer = course.g ? String(studyOffer).replace("1", String(number)) : "";
+  const text = [ended(course.n), taught, finished, offer].filter(Boolean).join(" ");
+  return {
+    text, course,
+    screen: { headline: course.n, note: [taught, finished].filter(Boolean).join(" ") },
+    offers: course.g ? [{ id: "kl-study", label: short.words(lang).study, command: `help me study number ${number}` }] : [],
+    sources: [{ name: course.n, publisher: "Koach Learn", title: course.n, url: coursePage(result, course) }]
+  };
+}
+
+module.exports = Object.freeze({ createKoachLearnCatalog, findKoachLearnCourses, koachLearnAnswer, koachLearnPick, search, stemOf, CATALOG, LANGUAGE_NAMES, TOPIC_NAMES });

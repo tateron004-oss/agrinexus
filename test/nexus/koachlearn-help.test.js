@@ -130,12 +130,16 @@ test("the sign-up steps, on a list screen in order with a button to the sign-up 
   const en = await ask("How do I sign up for Koach Learn?");
   assert.equal(en.knowledge, "koachlearn-signup");
   assert.equal(en.sources[0].url, "https://www.dashboard.koachlearn.com/register");
-  const m = R.buildModel({ ok: true, status: "completed", response: en.response }, { command: "x", lang: "en" });
+  const draw = plan => R.buildModel({ ok: true, status: "completed", response: plan.response, screen: plan.screen }, { command: "x", lang: "en" });
+  const m = draw(en);
   assert.equal(m.kind, "list");
   assert.equal(m.title, "Signing up for Koach Learn:");
-  assert.equal(m.items.length, 7);
-  assert.match(m.items[3].name, /at least 8 characters/);
-  assert.match(m.notes.join(" "), /I never see your password/);
+  assert.match(m.notes.join(" "), /I never see your password/, "said on the first screen");
+  // two steps at a time, all seven in order
+  const items = [...m.items]; let plan = en;
+  while (plan.offers.length) { plan = await ask("more"); items.push(...draw(plan).items); assert.ok(draw(plan).items.length <= 2); }
+  assert.equal(items.length, 7);
+  assert.match(items[3].name, /at least 8 characters/);
   const sw = await ask("Nataka kujisajili Koach Learn", { locale: "sw" });
   assert.match(sw.response, /^Kujisajili Koach Learn:/);
 });
@@ -180,9 +184,13 @@ test("\"how do I take a course?\": the five steps, in the learner's language, on
   const { ask } = setup();
   const en = await ask("How do I take a course?");
   assert.equal(en.knowledge, "koachlearn-how-to");
-  assert.equal(en.response, howTo.TEXT.en);
-  const m = R.buildModel({ ok: true, status: "completed", response: en.response }, { command: "x", lang: "en" });
-  assert.equal(m.kind, "list");
-  assert.equal((await ask("Nitasomaje kozi?", { locale: "sw" })).response, howTo.TEXT.sw);
+  // one step a screen; "more" brings the next, until all five have been said
+  const [title, ...steps] = howTo.TEXT.en.split("\n");
+  assert.deepEqual([en.screen.title, en.screen.headline, en.offers.map(o => o.id)], [title, steps[0], ["kl-more"]]);
+  for (const step of steps.slice(1)) assert.equal((await ask("more")).screen.headline, step);
+  const sw = await ask("Nitasomaje kozi?", { locale: "sw" });
+  assert.equal(sw.screen.headline, howTo.TEXT.sw.split("\n")[1]);
+  assert.match(sw.response, /Sema "zaidi" ili kuendelea\.$/);
+  assert.equal((await ask("zaidi", { locale: "sw" })).screen.headline, howTo.TEXT.sw.split("\n")[2]);
   assert.ok(read("public/app.js").includes("window.KyroKoachLearnStudy.howToRequest(text)) return true;"));
 });

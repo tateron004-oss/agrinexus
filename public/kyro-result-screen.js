@@ -19,7 +19,23 @@
   "use strict";
 
   const TEXT = {
-    en: {
+    es: {
+      close: "Cerrar", open: "Abrir", pages: "Páginas de donde salió esta respuesta", say: "Puede decir:", clinics: "Clínicas cerca de usted", mobile: "Clínicas móviles cerca de usted", pharmacies: "Farmacias cerca de usted",
+      sourceNote: source => `Información de ${source}. Puede que el horario no esté al día. Esto no es una referencia médica.`,
+      hours: hours => `Horario: ${hours}`
+    }, fr: {
+      close: "Fermer", open: "Ouvrir", pages: "Les pages derrière cette réponse", say: "Vous pouvez dire :", clinics: "Centres de santé près de vous", mobile: "Cliniques mobiles près de vous", pharmacies: "Pharmacies près de vous",
+      sourceNote: source => `Source : ${source}. Les heures d'ouverture ont peut-être changé. Ce n'est pas une orientation médicale.`,
+      hours: hours => `Ouvert : ${hours}`
+    }, pt: {
+      close: "Fechar", open: "Abrir", pages: "Páginas de onde veio esta resposta", say: "Você pode dizer:", clinics: "Clínicas perto de você", mobile: "Clínicas móveis perto de você", pharmacies: "Farmácias perto de você",
+      sourceNote: source => `Informação de ${source}. O horário de atendimento pode estar desatualizado. Isto não é um encaminhamento médico.`,
+      hours: hours => `Horário: ${hours}`
+    }, ar: {
+      close: "إغلاق", open: "افتح", pages: "الصفحات التي جاء منها هذا الجواب", say: "يمكنك أن تقول:", clinics: "عيادات قريبة منك", mobile: "عيادات متنقلة قريبة منك", pharmacies: "صيدليات قريبة منك",
+      sourceNote: source => `المصدر: ${source}. قد تكون أوقات العمل قديمة. هذه ليست إحالة طبية.`,
+      hours: hours => `أوقات العمل: ${hours}`
+    }, en: {
       close: "Close", open: "Open", pages: "Pages behind this answer", say: "You can say:", clinics: "Clinics near you", mobile: "Mobile clinics near you", pharmacies: "Pharmacies near you",
       sourceNote: source => `From ${source}. Opening hours may be out of date. This is not a medical referral.`,
       hours: hours => `Open ${hours}`
@@ -106,8 +122,36 @@
     return items.every(item => item.length <= 110);
   }
 
+  // (the "." of a number that starts the text or follows a colon is a list number, not the end of a sentence)
   function sentences(text) {
-    return clean(text).split(/(?<=[.!?])\s+(?=[A-Z"'(])/).map(part => part.trim()).filter(Boolean);
+    return clean(text).split(/(?<=[.!?])(?<!(?:^|[:：፦]\s?)\d{1,2}\.)\s+(?=[A-Z"'(])/).map(part => part.trim()).filter(Boolean);
+  }
+
+  // "Here are 3 courses: 1. A. 2. B. 3. C. I found 9 in all." written as one line: { title, items: ["1. A.", "2. B.", "3. C."], rest }, or null. Read before the text is cut into sentences, which cut at each "1."
+  // and left every number at the end of the line before its item (course finder, 18 December 2026). The list starts at a number that opens the text or follows a sentence or a colon; the next is one higher,
+  // or any higher one after a sentence (the steps still to do are not consecutive). One item alone counts only as "1." after a colon.
+  function numberedList(text) {
+    const markers = [...text.matchAll(/(?<!\S)(\d{1,2})\.(?=\s+\S)/g)];
+    const before = marker => text.slice(0, marker.index).trimEnd();
+    const opens = marker => !before(marker) || /[:：፦.!?።۔…؟]$/.test(before(marker));
+    for (let start = 0; start < markers.length; start += 1) {
+      if (!opens(markers[start])) continue;
+      const chain = [markers[start]];
+      for (const marker of markers.slice(start + 1)) {
+        const value = Number(marker[1]); const last = Number(chain[chain.length - 1][1]);
+        if (value === last + 1 || (value > last && opens(marker))) chain.push(marker);
+      }
+      if (chain.length < 2 && !(chain[0][1] === "1" && /[:：፦]$/.test(before(chain[0])))) continue;
+      const items = chain.map((marker, i) => text.slice(marker.index, i + 1 < chain.length ? chain[i + 1].index : text.length).trim());
+      // the last item ends with its first sentence; what follows is about the whole list
+      const last = items[items.length - 1];
+      const from = last.indexOf(".") + 1;
+      const end = /[.!?።۔…؟](?=\s+[^\p{Ll}\s])/u.exec(last.slice(from));
+      const cut = end ? from + end.index + 1 : last.length;
+      items[items.length - 1] = last.slice(0, cut);
+      return { title: before(chain[0]), items, rest: last.slice(cut).trim() };
+    }
+    return null;
   }
 
   // The pages behind an answer, to open: { label, title, url, group }, web addresses only, each address once. A live answer's citations (title, url, publisher or site), and a checked guide's sources (name, url, and the
@@ -151,7 +195,14 @@
 
   function buildBaseModel(result, options = {}) {
     if (!result || typeof result !== "object") return null;
-    const lang = (["sw", "ha", "am", "yo", "ig"].includes(options.lang) ? options.lang : "en");
+    // A short screen (nexus/knowledge/short-screens.js): the server says exactly what is drawn, one small piece; an item with a command is tapped to hear about it
+    if (result.screen && typeof result.screen === "object") {
+      const screen = result.screen;
+      const items = (Array.isArray(screen.items) ? screen.items : []).map(item => ({ name: clean(item && item.name), detail: "", extra: "", command: clean(item && item.command) })).filter(item => item.name);
+      const headline = String(screen.headline == null ? "" : screen.headline).split("\n").map(clean).filter(Boolean).join("\n");
+      return { kind: items.length ? "list" : "text", title: clean(screen.title), headline, items, notes: [clean(screen.note)].filter(Boolean), awaiting: false, tutor: true, long: headline.length > 60 || headline.includes("\n") };
+    }
+    const lang = (["es", "fr", "pt", "ar", "sw", "ha", "am", "yo", "ig"].includes(options.lang) ? options.lang : "en");
     const command = clean(options.command).toLowerCase();
     // which town the lookup used when it could not tell where the person is: from the data when it has it, else the sentence the spoken answer carries
     const locationNote = clean(result.locationNote) || (/I don.t know exactly where you are[^.]*\./.exec(clean(result.response)) || [""])[0];
@@ -194,6 +245,9 @@
     // (a lesson or a practice interview that has just asked its question is waiting for the answer, so it stays up like a yes/no question; one that has ended clears as usual)
     const practice = /^conversation\.practice_(?:lesson|interview)$/.test(String(result.intent || "")) && (/\?\s*$/.test(response) || /say '?next/i.test(response));
     const awaiting = isAwaiting(result) || practice;
+    // numbered items written in one line (the course finder, the steps still to do): one item to a line, each with its own number
+    const numbered = numberedList(response);
+    if (numbered) return { kind: "list", title: numbered.title, headline: "", items: numbered.items.map(name => ({ name, detail: "", extra: "" })), notes: sentences(numbered.rest).slice(0, 30), awaiting };
     // "Your listings: a; b; c." or "I found 8 clinic option(s): a; b; c.": a heading and a list
     const list = /^([^:]{3,120}):\s+(.+;.+)$/.exec(response);
     if (list) {
@@ -230,6 +284,8 @@
 [data-kyro-result] .kyro-result-lead { margin: 0; color: #94a3b8; font-size: clamp(.95rem, 3.2vw, 1.1rem); }
 [data-kyro-result] ol, [data-kyro-result] ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 14px; max-width: 34em; }
 [data-kyro-result] li { padding: 14px 18px; border-radius: 16px; background: rgba(255,255,255,.07); }
+[data-kyro-result] li.kyro-result-pickable { padding: 0; }
+[data-kyro-result] .kyro-result-pick { display: block; width: 100%; padding: 14px 18px; border: 0; border-radius: 16px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 [data-kyro-result] .kyro-result-name { display: block; font-size: clamp(1.2rem, 4.4vw, 1.6rem); font-weight: 600; }
 [data-kyro-result] .kyro-result-detail { display: block; margin-top: 2px; font-size: clamp(.95rem, 3.2vw, 1.1rem); color: #cbd5e1; }
 [data-kyro-result] .kyro-result-extra { display: block; margin-top: 2px; font-size: clamp(.9rem, 3vw, 1rem); color: #94a3b8; }
@@ -280,9 +336,17 @@
       const list = element(doc, model.kind === "places" ? "ol" : "ul", "");
       for (const item of model.items) {
         const li = doc.createElement("li");
-        li.appendChild(element(doc, "span", "kyro-result-name", item.name));
-        if (item.detail) li.appendChild(element(doc, "span", "kyro-result-detail", item.detail));
-        if (item.extra) li.appendChild(element(doc, "span", "kyro-result-extra", item.extra));
+        let box = li;
+        if (item.command) {
+          box = element(doc, "button", "kyro-result-pick");
+          box.type = "button"; box.setAttribute("data-kyro-pick", item.command);
+          box.addEventListener("click", () => { if (handlers && typeof handlers.onOffer === "function") handlers.onOffer({ id: "kl-pick", label: item.name, command: item.command }); });
+          li.className = "kyro-result-pickable"; li.appendChild(box);
+          screen.setAttribute("data-kyro-keep", "true"); // (something to tap: the screen stays until it is closed)
+        }
+        box.appendChild(element(doc, "span", "kyro-result-name", item.name));
+        if (item.detail) box.appendChild(element(doc, "span", "kyro-result-detail", item.detail));
+        if (item.extra) box.appendChild(element(doc, "span", "kyro-result-extra", item.extra));
         list.appendChild(li);
       }
       screen.appendChild(list);

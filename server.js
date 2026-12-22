@@ -46,6 +46,7 @@ const nexusUnifiedBrainRuntime = require("./public/nexus-unified-brain-runtime.j
 const nexusMentalHealthBehavioralWellness = require("./public/nexus-mental-health-behavioral-wellness.js");
 const { CRISIS_RULE } = require("./nexus/brain/crisis-rule.js");
 const { DELIVERY_STYLE } = require("./nexus/brain/delivery-style.js");
+const replyPager = require("./nexus/brain/reply-pager.js");
 const kyroCrisisPhrases = require("./public/kyro-crisis-phrases.js");
 const { t: nexusText } = require("./nexus/i18n/index.js");
 const nexusEnterpriseHealthEvidenceTrust = require("./public/nexus-enterprise-health-evidence-trust.js");
@@ -1296,6 +1297,15 @@ const DEFAULT_USERS = [
   { id: "u_standard", name: "Standard User", email: "user@agrinexus.org", password: "User2026!", role: "Standard User", country: "Nigeria", language: "en" },
   { id: "u_investor", name: "Investor Viewer", email: "investor@agrinexus.org", password: "Investor2026!", role: "Investor", country: "Egypt", language: "ar" }
 ];
+
+// The built-in accounts above have their passwords printed in this public repository. On a live site the owner turns them off with
+// NEXUS_LOCK_DEMO_ACCOUNTS=true: no sign-in as them, and any session one already holds stops working at once. Off by default, so a
+// local copy, the tests and a site whose owner still signs in with one of them keep working until the owner chooses.
+function demoAccountLocked(email, env = process.env) {
+  if (String(env.NEXUS_LOCK_DEMO_ACCOUNTS || "").trim().toLowerCase() !== "true") return false;
+  const address = String(email || "").trim().toLowerCase();
+  return Boolean(address) && DEFAULT_USERS.some(account => account.email === address);
+}
 const PROVIDER_CONFIG = {
   "learning-courses": { modeEnv: "LEARNING_COURSE_PROVIDER", credentialEnvs: ["LEARNING_COURSE_WEBHOOK_URL", "LEARNING_PROVIDER_API_KEY"] },
   "learning-certificates": { modeEnv: "LEARNING_CERTIFICATE_PROVIDER", credentialEnvs: ["LEARNING_CERTIFICATE_WEBHOOK_URL", "LEARNING_PROVIDER_API_KEY"] },
@@ -3141,6 +3151,8 @@ function currentUser(req, db) {
   if (resolvedUser?.status === "deleted") return null;
   // A team member switched off by their business manager (or an Admin) stops working at once, whatever session they already hold.
   if (resolvedUser?.status === "disabled") return null;
+  // A built-in account the owner has locked stops working at once too, whatever session it already holds.
+  if (resolvedUser && !resolvedUser.guest && demoAccountLocked(resolvedUser.email)) return null;
   return resolvedUser;
 }
 
@@ -19902,6 +19914,103 @@ function phoneRealtimeClassicFallbackUrl(env = process.env) {
 // reaches an authenticated identity, real account data, or any tool --
 // this is a pure TwiML dial/record flow with no model or tool-call
 // involvement, so it cannot reopen the access hole PR #570 closed.
+// KYRO FOR BUSINESS, THE PHONE FRONT DESK (owner, 6 Dec 2026: "start the phone front desk"). A caller who is not one of a business's own people, calling that business's own
+// number (a number linked to a business space, never the platform's own line), reaches the front desk instead of the decline: it says it is an automatic helper, answers only
+// from what the owner wrote down (nexus/business/phone-front-desk.js), and takes a name and message for the owner. Off unless PHONE_FRONT_DESK_ENABLED is "true". Like screening,
+// the caller never reaches an account, a tool or anything but the business's own written facts; the step and what they said are kept server-side for this call only, never in a URL.
+function phoneFrontDeskEnabled(env = process.env) {
+  return String(env.PHONE_FRONT_DESK_ENABLED || "").trim().toLowerCase() === "true";
+}
+const PHONE_FRONT_DESK_MAX_TURNS = Math.max(4, Math.min(30, Number(process.env.PHONE_FRONT_DESK_MAX_TURNS) || 12));
+function phoneFrontDeskLanguage(env = process.env) {
+  return /^[a-z]{2}-[A-Z]{2}$/.test(String(env.PHONE_FRONT_DESK_LANGUAGE || "")) ? env.PHONE_FRONT_DESK_LANGUAGE : "en-US";
+}
+// What a caller said, from the recording Twilio made of it: fetched from Twilio only, written down, and deleted there. "" when it cannot be (the front desk then asks them to say it again).
+async function phoneRecordedSpeech(body, language = "", env = process.env) {
+  const url = String(body.RecordingUrl || "");
+  if (!/^https:\/\/api\.twilio\.com\//.test(url)) return "";
+  const sender = senderOverride.resolve(env);
+  const authorization = `Basic ${Buffer.from(`${sender.TWILIO_ACCOUNT_SID}:${sender.TWILIO_AUTH_TOKEN}`).toString("base64")}`;
+  try {
+    // (Twilio can call back a moment before the file is ready: tried three times)
+    let response = null;
+    for (let attempt = 0; attempt < 3 && !response?.ok; attempt += 1) {
+      if (attempt) await new Promise(resolve => setTimeout(resolve, 700));
+      response = await fetch(`${url}.wav`, { headers: { Authorization: authorization }, signal: AbortSignal.timeout(5000) });
+    }
+    if (!response.ok) return "";
+    const audioBase64 = Buffer.from(await response.arrayBuffer()).toString("base64");
+    // (the transcriber takes no language code for Hausa, Amharic, Yoruba and Igbo; a hint written in the language is what made it hear them, as for the live voice)
+    const hint = OPENAI_NATIVE_TRANSCRIPTION_HINTS[language];
+    const heard = await openAiTranscribeAudio({ audioBase64, mimeType: "audio/wav", filename: "caller.wav", language: language === "sw" ? "sw" : undefined, prompt: hint, model: "gpt-4o-transcribe" });
+    return String(heard?.transcript || "");
+  } catch {
+    return "";
+  } finally {
+    if (/^RE[0-9a-f]{32}$/i.test(String(body.RecordingSid || ""))) {
+      fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sender.TWILIO_ACCOUNT_SID || "")}/Recordings/${body.RecordingSid}.json`, { method: "DELETE", headers: { Authorization: authorization } }).catch(() => {});
+    }
+  }
+}
+async function phoneFrontDeskStep(db, body, startStep = "") {
+  const language = phoneFrontDeskLanguage(process.env);
+  const session = getPhoneVoiceSession(db, `front-desk:${phoneSessionKey(body)}`);
+  const turns = Number(session.turnCount || 0) + 1;
+  const goodbye = async (text, spokenIn = language) => `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  ${await phoneVoicePrompt(text, spokenIn)}
+  <Hangup/>
+</Response>`;
+  if (turns > PHONE_FRONT_DESK_MAX_TURNS) {
+    updatePhoneVoiceSession(db, session, { turnCount: turns, frontDeskStep: "end", frontDeskMemo: {} });
+    await writeDb(db);
+    return goodbye("This call has reached its maximum length. Please call again if you need anything else. Goodbye.");
+  }
+  let turn = null;
+  try {
+    turn = await authoritativeNexusRuntime.phoneFrontDeskTurn({ tenantId: currentTenantId(), step: startStep || session.frontDeskStep || "start", speech: sanitizePilotText(body.SpeechResult || body.speechResult || (body.RecordingUrl ? await phoneRecordedSpeech(body, session.frontDeskMemo?.lang) : ""), 400),
+      digits: String(body.Digits || "").slice(0, 4), callerNumber: phoneExternalPartyNumber(body), memo: session.frontDeskMemo || {},
+      // the phone time since the last turn, counted against the business's monthly minutes (front-desk-plans.js)
+      seconds: startStep ? 0 : Math.max(0, Math.min(600, (Date.now() - (Date.parse(session.frontDeskLastAt || "") || Date.now())) / 1000)) });
+  } catch (error) {
+    logIntegration(db, { providerId: "phone-voice", module: "AI", action: "phone.front_desk_failed", status: "error", detail: "The phone front desk could not answer a turn.", metadata: { callSid: body.CallSid || body.callSid || null, code: error?.code || null } });
+    turn = null;
+  }
+  if (!turn) {
+    if (startStep) return null;
+    await writeDb(db);
+    return goodbye("I'm sorry, I can't help with this call right now. Please try again later. Goodbye.");
+  }
+  updatePhoneVoiceSession(db, session, { turnCount: turns, frontDeskStep: turn.next, frontDeskMemo: turn.hangup ? {} : turn.memo || {}, frontDeskLastAt: new Date().toISOString() });
+  if (startStep || turn.next === "end") logIntegration(db, { providerId: "phone-voice", module: "AI", action: startStep ? "phone.front_desk_started" : "phone.front_desk_ended", detail: startStep ? "A customer reached the business's phone front desk." : "A phone front desk call ended.", metadata: { from: redactPhoneNumber(phoneExternalPartyNumber(body)), callSid: body.CallSid || body.callSid || null } });
+  await writeDb(db);
+  // a Spanish call (the caller chose it on a business that offers it) is spoken and heard in Spanish
+  const spoken = turn.language || language;
+  if (turn.hangup) return goodbye(turn.say, spoken);
+  const action = `${process.env.PUBLIC_BASE_URL || ""}/api/voice/phone/front-desk`;
+  // the other languages this business offers, each said in itself after the greeting ("Para español, oprima 2.")
+  let offers = "";
+  for (const offer of turn.offers || []) offers += await phoneVoicePrompt(offer.say, offer.language);
+  // a language the phone service's speech recognition does not hear is recorded instead, written down by the transcriber (phoneRecordedSpeech below) and the recording deleted
+  if (turn.hears === "record") {
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  ${await phoneVoicePrompt(turn.say, spoken)}
+  <Record action="${xmlEscape(action)}" method="POST" maxLength="20" timeout="3" playBeep="false" trim="trim-silence"/>
+  ${await phoneVoicePrompt(turn.silence, spoken)}
+  <Hangup/>
+</Response>`;
+  }
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Gather input="${turn.offers ? "speech dtmf" : "speech"}"${turn.offers ? ' numDigits="1"' : ""} action="${xmlEscape(action)}" method="POST" language="${xmlEscape(spoken)}" speechTimeout="auto" actionOnEmptyResult="true">
+    ${await phoneVoicePrompt(turn.say, spoken)}${offers}
+  </Gather>
+  ${turn.language ? await phoneVoicePrompt(turn.silence, spoken) : twilioSay("I did not hear anything. Goodbye.", spoken)}
+  <Hangup/>
+</Response>`;
+}
+
 function phoneScreeningEnabled(env = process.env) {
   env = senderOverride.resolve(env);
   return env.PHONE_SCREENING_ENABLED === "true";
@@ -20047,13 +20156,14 @@ function phoneCommandPrompt(name = "", label = "English") {
   return `${greeting} I will use ${label}.`;
 }
 
-async function openAiTranscribeAudio({ audioBase64, mimeType = "audio/webm", filename = "agrinexus-voice.webm", language }) {
+async function openAiTranscribeAudio({ audioBase64, mimeType = "audio/webm", filename = "agrinexus-voice.webm", language, prompt, model }) {
   if (!process.env.OPENAI_API_KEY || !audioBase64) return null;
   const bytes = Buffer.from(String(audioBase64).replace(/^data:[^,]+,/, ""), "base64");
   const form = new FormData();
   form.append("file", new Blob([bytes], { type: mimeType }), filename);
-  form.append("model", process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe");
+  form.append("model", model || process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe");
   if (language) form.append("language", language);
+  if (prompt) form.append("prompt", prompt);
   const response = await fetch("https://api.openai.com/v1/audio/transcriptions", {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
@@ -20876,14 +20986,18 @@ function openAiRealtimeLanguageInstruction(language = "en") {
   const code = canonicalVoiceLanguage(language);
   const name = VOICE_LANGUAGE_NAMES[code] || "English";
   if (code === "en") return "The person chose English. If they speak another language, reply in the language they speak.";
-  const base = `The person chose ${name}. Always speak and reply in ${name}, from your first word, even when a tool result or a screen text is in English (say it in ${name}). Keep names such as Kyro, Koach Learn and place names as they are. If the person speaks another language, reply in the language they speak. Never say ${name} is not supported: always do your best in ${name}.`;
+  // (13 Dec 2026: business paperwork must work in every language: the tools make and save the file, and their rules read English)
+  const paperwork = ` For a proposal, procedure, budget, invoice, quote, receipt, price list, late payment letter, reply to a customer, a spreadsheet of their sales or customers, a language on their business phone, setting up their front desk, or looking at a photo or letter with the camera: always call a tool, with command in plain English naming the language for any document (for example "Write an invoice for Grace for 50 dollars in ${name}", "Add ${name} to my business phone", "Set up my front desk"). Never make the document up in speech.`;
+  const base = `The person chose ${name}. Always speak and reply in ${name}, from your first word, even when a tool result or a screen text is in English (say it in ${name}). Every sentence you say must be wholly in ${name}: never mix English words or phrases into it, not even "okay", "so", "sorry" or a filler. The plain English you write in a tool's command is never said aloud. Use ${name} words for things like voice, screen, file or app. If the words you heard make no sense, do not guess what was meant: say in one short sentence that you did not catch it and ask the person to say it again. Keep names such as Kyro, Koach Learn and place names as they are. If the person speaks another language, reply in the language they speak. If they ask to change to another language, never say that you will not or cannot: the app changes it, so agree in a few ${name} words. Never say ${name} is not supported: always do your best in ${name}.`;
   // Found on the live voice run, 25 Nov 2026: "Ina so in koyi game da noma" (Hausa: I want to learn about farming) went to the tools word for word, they read English, and "noma" came back
   // as a disease and a restaurant; the Hausa answer was about those. Kyro's tools understand English and the six first languages, not these four.
-  if (!OPENAI_NATIVE_TOOL_ENGLISH_LANGUAGES.has(code)) return base;
+  // (13 Dec 2026: every feature of Kyro, not only paperwork: the page and the tools recognise a feature from English words)
+  const features = ` To use any other part of Kyro (a résumé, business plan, sponsorship proposal, team packet, money plan, program plan, PR brief, doctor appointment sheet, telehealth request, selling something, directions, music or video, the camera, opening a screen), call a tool with command in plain English (for example "Write my business plan", "Take me to the nearest pharmacy", "Play some music"), keeping names, places and the person's own message exactly as they said them. Help with writing a business plan or a résumé is not a course: call a tool with command exactly "Write my business plan" or "Build my resume".`;
+  if (!OPENAI_NATIVE_TOOL_ENGLISH_LANGUAGES.has(code)) return `${base}${paperwork}${features}`;
   // Found on the live sweep, 26 Nov 2026: Igbo "Ike gwụrụ m" (I am tired) was written down word for word, but the model read it word by word ("ike", strength or power;
   // "gwụ", run out) and talked about a battery running out. Everyday sayings are meant by what a speaker means by them; one example per language shows that.
   const readAloud = typeof OPENAI_PAGE_SPOKEN_LANGUAGES !== "undefined" && OPENAI_PAGE_SPOKEN_LANGUAGES.has(code) ? ` Your answers are written down and then read aloud to the person: write them exactly as you would say them, short and warm, with no lists, symbols or markdown.` : "";
-  return `${base}${readAloud} ${OPENAI_NATIVE_MEANING_NOTES[code] || ""} Kyro's tools read English, not ${name}: whenever you call a tool, write command and query in English with the person's meaning (for example "I want to learn about farming", "show tomorrow's weather in Kano"), never their ${name} words as they are, because a ${name} word can mean something quite different in English. Keep it short and plain. When they want to learn about something or want courses or lessons, ask for Koach Learn's courses in ${name}: "find Koach Learn courses about farming in ${name}". Then answer the person in ${name}.`;
+  return `${base}${readAloud} ${OPENAI_NATIVE_MEANING_NOTES[code] || ""} Kyro's tools read English, not ${name}: whenever you call a tool, write command and query in English with the person's meaning (for example "I want to learn about farming", "show tomorrow's weather in Kano"), never their ${name} words as they are, because a ${name} word can mean something quite different in English. Keep it short and plain. When they want to learn about something or want courses or lessons, ask for Koach Learn's courses in ${name}: "find Koach Learn courses about farming in ${name}". Then answer the person in ${name}.${paperwork}${features}`;
 }
 
 function openAiRealtimeInstructions(user, language = "en") {
@@ -20895,6 +21009,7 @@ function openAiRealtimeInstructions(user, language = "en") {
     typeof openAiRealtimeLanguageInstruction === "function" ? openAiRealtimeLanguageInstruction(language) : "",
     "Speak naturally: warm, calm, concise, human-paced, and clear for seniors and users with varying literacy or technical comfort.",
     DELIVERY_STYLE,
+    "How you deliver an answer, not what you do: say a long answer a few short sentences at a time so it can be taken in by ear, then ask whether to go on. Do every task in full and never leave out a fact, step, figure or warning. Never break up lessons, quick checks and tests, anything about safety, an emergency or a crisis, or what you are about to do before asking them to confirm it.",
     "Ordinary conversation remains conversation: greetings, presence checks, emotional support, small talk, capability questions, remarks, thanks, changes of mind, corrections, thinking out loud, and pure follow-up questions about something you already said do not need a function tool.",
     "For everything else, prefer calling a tool over answering from your own knowledge. If the user reports a real fact Nexus can act on (a vital sign, a symptom, an intent to buy or sell, a place to find), or asks Nexus to do, check, find, save, track, plan, export, or remind something, call the matching tool below even if they phrased it as a statement rather than a command. Do not silently answer in conversation when a tool exists for the request — that leaves no real record and is a failure mode, not a shortcut.",
     "When the user explicitly asks Nexus to translate text or change language and say a phrase, you must call nexus_translation with the complete request and the requested language code.",
@@ -20967,7 +21082,8 @@ function nexusRealtimeCallableToolSchemas() {
 const OPENAI_TRANSCRIPTION_LANGUAGES = new Set(["en", "es", "fr", "sw", "ar", "pt"]);
 function openAiRealtimeTranscriptionLanguage(language = "en") {
   const code = String(language || "en").trim().toLowerCase().split(/[-_]/)[0];
-  return OPENAI_TRANSCRIPTION_LANGUAGES.has(code) ? code : undefined;
+  // (Swahili, Arabic and Portuguese are found from the speech too: told the language, the English switch commands were heard wrong: Swahili 1 of 3, 14 Dec 2026)
+  return OPENAI_TRANSCRIPTION_LANGUAGES.has(code) && !["sw", "ar", "pt"].includes(code) ? code : undefined;
 }
 
 // Hausa, Amharic, Yoruba and Igbo: the speech-to-text takes no language for them (above), and with the small model and the English hint it wrote Amharic as Arabic or
@@ -20986,7 +21102,22 @@ const OPENAI_NATIVE_TRANSCRIPTION_HINTS = {
   yo: "Kyro ń sọ èdè Yorùbá. Koach Learn. Bẹ́ẹ̀ni, rárá, ẹ káàbọ̀, báwo ni, iṣẹ́ àgbẹ̀, ẹ̀kọ́. English: Switch to English, Hausa, Amharic, Yoruba, Igbo, Kiswahili, French, Arabic, Spanish or Portuguese. Close the screen.",
   ig: "Kyro na-asụ Igbo. Koach Learn. Ee, mba, ndewo, kedu, biko, daalụ, ọrụ ugbo, mmụta. English: Switch to English, Hausa, Amharic, Yoruba, Igbo, Kiswahili, French, Arabic, Spanish or Portuguese. Close the screen."
 };
-const OPENAI_REALTIME_TRANSCRIPTION_HINT = "Kyro, AgriNexus, Koach Learn. Close it. Close the screen. Show my notes, reminders, checklists. Kisumu, Nairobi, Nakuru, Mombasa, Lagos, Stockton, Sacramento. Maize, sorghum, cassava. Hausa, Yoruba, Igbo, Amharic.";
+// Each language's own command words, in a sentence, added to the speech-to-text hint (computer voice, 14 Dec 2026, four takes each: "Fungua kujifunza" heard right 1 -> 4, "Ghairi" 0 -> 3,
+// French "Annuler" 0 -> 4, Arabic "إلغاء" 0 -> 4, Hausa "Soke" 1 -> 4, Yoruba "Fagilé" 1 -> 4, Igbo "Kagbuo" 1 -> 4). The hint can come back as words when there is only noise: the page drops that (kyroIsHintEcho).
+// EVERY hint names the English switch commands: without them the command words alone made "Switch to English" come back as the hint itself in Swahili, Spanish, French, Portuguese and
+// Arabic, and the person could not leave the language by voice (live, 14 Dec 2026). The four have them in OPENAI_NATIVE_TRANSCRIPTION_HINTS above.
+const OPENAI_COMMAND_HINTS = {
+  sw: " Ninazungumza Kiswahili. Naweza kusema: fungua kujifunza, ghairi, nisaidie, nitafutie kozi.",
+  ar: " أتحدث العربية. يمكنني أن أقول: إلغاء، افتح قسم التعلم، ساعدني، ابحث لي عن دورة.",
+  fr: " Je parle français. Je peux dire : annuler, ouvre l'apprentissage, aide-moi, trouve-moi un cours.",
+  es: " Hablo español. Puedo decir: cancelar, abre aprendizaje, ayúdame, búscame un curso.",
+  pt: " Eu falo português. Posso dizer: cancelar, abre aprendizagem, ajude-me, procure um curso.",
+  ha: " Ina magana da Hausa. Zan iya cewa: buɗe koyo, soke, taimake ni, nemo min kwas.",
+  am: " በአማርኛ እናገራለሁ። ትምህርት ክፈት፣ ሰርዝ፣ የንግድ እቅድ፣ እንድጽፍ እርዳኝ እላለሁ።",
+  yo: " Mo ń sọ Yorùbá. Mo lè sọ pé: ṣí ẹ̀kọ́, fagilé, kọ ètò ìṣòwò, ràn mí lọ́wọ́ láti kọ.",
+  ig: " Ana m asụ Igbo. M nwere ike ịsị: mepee mmụta, kagbuo, dee atụmatụ azụmahịa, nyere m aka dee, chọta ọmụmụ ihe."
+};
+const OPENAI_REALTIME_TRANSCRIPTION_HINT = "Write only the words said. Kyro, AgriNexus, Koach Learn. Close it. Close the screen. Show my notes, reminders, checklists. Kisumu, Nairobi, Nakuru, Mombasa, Lagos, Stockton, Sacramento. Maize, sorghum, cassava. Hausa, Yoruba, Igbo, Amharic.";
 // Amharic: the voice model's spoken Amharic was often badly worded while its written Amharic is good (local voice run and a typed check, 25 Nov 2026), so an Amharic session is
 // text-only and the page reads each answer aloud with the speech service (public/app.js, kyroPageSpeaks).
 // Yoruba and Igbo too (live sweep, 26 Nov 2026): their speech-to-text wrote what was said word for word ("Ó rẹ mi gan an. Kíni kín ṣe?", I am very tired, what should I do?), but the
@@ -21011,10 +21142,14 @@ function openAiRealtimeTranscriptionCode(language = "en") {
 }
 function openAiRealtimeTranscriptionModel(language = "en", env = process.env) {
   if (OPENAI_NATIVE_TRANSCRIPTION_HINTS[openAiRealtimeTranscriptionCode(language)]) return String(env.OPENAI_REALTIME_NATIVE_TRANSCRIBE_MODEL || "gpt-4o-transcribe").trim() || "gpt-4o-transcribe";
+  // (Swahili, Arabic, French, Spanish and Portuguese too: the small model misheard their short commands, 14 Dec 2026)
+  if (OPENAI_COMMAND_HINTS[openAiRealtimeTranscriptionCode(language)]) return String(env.OPENAI_REALTIME_COMMAND_TRANSCRIBE_MODEL || "gpt-4o-transcribe").trim() || "gpt-4o-transcribe";
   return String(env.OPENAI_REALTIME_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe").trim() || "gpt-4o-mini-transcribe";
 }
 function openAiRealtimeTranscriptionHint(language = "en") {
-  return OPENAI_NATIVE_TRANSCRIPTION_HINTS[openAiRealtimeTranscriptionCode(language)] || OPENAI_REALTIME_TRANSCRIPTION_HINT;
+  const code = openAiRealtimeTranscriptionCode(language);
+  const switches = !OPENAI_NATIVE_TRANSCRIPTION_HINTS[code] && OPENAI_COMMAND_HINTS[code] ? " English: Switch to English, Hausa, Amharic, Yoruba, Igbo, Kiswahili, French, Arabic, Spanish or Portuguese. Close the screen." : "";
+  return `${OPENAI_NATIVE_TRANSCRIPTION_HINTS[code] || OPENAI_REALTIME_TRANSCRIPTION_HINT}${OPENAI_COMMAND_HINTS[code] || ""}${switches}`;
 }
 
 function openAiRealtimeSessionConfig(user, language = "en", env = process.env) {
@@ -23204,7 +23339,8 @@ async function executeNexusOpenAiNativeTool(db, user, toolName = "", args = {}, 
       fileId,
       text: args.text || args.content,
       part: args.part,
-      command
+      command,
+      language: args.language || user?.language || db.profile?.accessibilityProfile?.language || "en"
     }, process.env, user);
     // Found live: the real extracted PDF text / real vision description
     // lives only in body.data.excerpt / body.data.description --
@@ -53580,6 +53716,8 @@ async function api(req, res, url) {
     if (!loginBudgetOpen(req, email)) return send(res, 429, { error: "Too many login attempts. Try again in a few minutes." });
     // A refused sign-in is the only thing that uses up the budgets (see loginBudgetOpen).
     const loginRefused = () => { recordLoginFailure(req, email); return send(res, 401, { error: "Invalid email or password." }); };
+    // A locked built-in account gets the ordinary refusal, whatever password is given (see demoAccountLocked).
+    if (demoAccountLocked(email)) return loginRefused();
     // An email that belongs to a business reaches this point (the default space) only when that business is closed. It must not sign in here: with sign-in accounts held in Postgres a correct password would
     // otherwise be accepted and a stray account made in the default record. A person who proves their password is told why; anyone else just gets the ordinary refusal.
     if (businessSpaces.currentSpace() === businessSpaces.DEFAULT_SPACE) {
@@ -53851,6 +53989,11 @@ async function api(req, res, url) {
     // PR #570 access fix (the caller never reaches an authenticated identity
     // or a tool, only a plain dial/record TwiML flow).
     if (!resolveAuthorizedPhoneCaller(db, body)) {
+      // a business's own number: its customers reach the front desk (when on and the business has a workspace), never the platform's own line
+      if (phoneFrontDeskEnabled(process.env) && process.env.PUBLIC_BASE_URL && businessSpaces.currentSpace() !== businessSpaces.DEFAULT_SPACE) {
+        const frontDesk = await phoneFrontDeskStep(db, body, "start");
+        if (frontDesk) return twimlResponse(res, frontDesk);
+      }
       if (phoneScreeningEnabled(process.env) && process.env.PUBLIC_BASE_URL) {
         logIntegration(db, {
           providerId: "phone-voice", module: "AI", action: "phone.screening_started",
@@ -53942,6 +54085,20 @@ async function api(req, res, url) {
 </Response>`);
   }
 
+  if (url.pathname === "/api/voice/phone/front-desk" && req.method === "POST") {
+    const body = await readBody(req);
+    if (!validTwilioWebhookSignature(req, url, body)) {
+      return send(res, 403, { ok: false, error: "Invalid Twilio webhook signature", noSecretValues: true });
+    }
+    if (!phoneFrontDeskEnabled(process.env) || businessSpaces.currentSpace() === businessSpaces.DEFAULT_SPACE) {
+      return twimlResponse(res, `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  ${twilioSay("Goodbye.", "en-US")}
+  <Hangup/>
+</Response>`);
+    }
+    return twimlResponse(res, await phoneFrontDeskStep(db, body));
+  }
   if (url.pathname === "/api/voice/phone/screening-gather" && req.method === "POST") {
     const body = await readBody(req);
     if (!validTwilioWebhookSignature(req, url, body)) {
@@ -54301,9 +54458,11 @@ async function api(req, res, url) {
         sessionStartedAt: session.createdAt,
         note: "Phone call voice assistant command"
       };
-      let openAiNativeResult = await answerMediaControlWithoutPlayer(db, phoneUser, phoneCommandBody) || await runNexusOpenAiNativeAgentCommand(db, phoneUser, phoneCommandBody);
+      // "more" after a long answer on the phone is the next piece of it
+      const rest = replyPager.next(phoneUser.id, command);
+      let openAiNativeResult = rest ? { response: rest.response, status: "completed" } : await answerMediaControlWithoutPlayer(db, phoneUser, phoneCommandBody) || await runNexusOpenAiNativeAgentCommand(db, phoneUser, phoneCommandBody);
       // While the AI provider is down, requests that need no model are still answered (see answerWithoutModelWhileModelIsDown).
-      openAiNativeResult = await answerWithoutModelWhileModelIsDown(db, phoneUser, openAiNativeResult, phoneCommandBody) || openAiNativeResult;
+      if (!rest) openAiNativeResult = await answerWithoutModelWhileModelIsDown(db, phoneUser, openAiNativeResult, phoneCommandBody) || openAiNativeResult;
       result = openAiNativeResult || (await runCompanionSafeAgentCommand(db, phoneUser, phoneCommandBody)).result;
     } catch (error) {
       // Confirmed by the same audit: an exception anywhere in either
@@ -54344,9 +54503,12 @@ async function api(req, res, url) {
     // typed/web display, but not something a phone caller should hear read
     // aloud. The real detail is still saved above (session.commands,
     // voiceRecord) for diagnosis; only what gets spoken is softened here.
+    // (a long answer is read a short piece at a time, the rest on "more")
+    const lesson = result.metadata?.workLearningFloor || /learning|workforce/i.test(result.capability || "");
+    const firstPiece = !lesson && replyPager.page(phoneUser.id, result.response, { asked: command, lang: canonicalVoiceLanguage(session.language || phoneUser.language || "en") });
     const spokenText = result.status === "provider-error" || String(result.intent || "").includes("provider_blocked")
       ? "Sorry, I could not complete that just now. Please try again in a moment."
-      : String(result.response || "Command completed.").slice(0, 900);
+      : firstPiece ? firstPiece.response : String(result.response || "Command completed.").slice(0, 900);
     const spokenResponse = await phoneVoicePrompt(spokenText, session.locale || language);
     const nextPromptName = session.callerName ? `${session.callerName}, ` : "";
     const nextPrompt = await phoneVoicePrompt(`${nextPromptName}you can say another command, or hang up when finished.`, session.locale || language);

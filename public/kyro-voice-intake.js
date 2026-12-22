@@ -125,7 +125,8 @@
     if (!norm) return null;
     if (SW_STRONG.test(norm)) return "sw";
     const sw = (norm.match(SW_MARKERS) || []).length;
-    const en = (norm.match(EN_MARKERS) || []).length;
+    // (a letter such as "ụ" ends a word to these patterns: "atụmatụ" was read as the English "at", so an Igbo request for a business plan opened its form in English: live voice run, 14 Dec 2026)
+    const en = (norm.replace(/’/g, "'").replace(/[^\x00-\x7f]/g, "x").match(EN_MARKERS) || []).length;
     if (sw >= 2 && sw > en) return "sw";
     if (sw === 0 && en >= (strict ? 2 : 1)) return "en";
     return null;
@@ -162,6 +163,17 @@
     yo: {"gotIt":"Ó yé mi.","sorryRetry":"Kò yé mi dáadáa. {q}","orSkip":" Tàbí sọ pé 'fò ó'.","moreDefault":"Ṣé nǹkan mìíràn wà? Tàbí sọ pé ó ti tó.","confirmTail":"Ṣé kí n ṣe é báyìí? Sọ bẹ́ẹ̀ni, tàbí sọ apá tí kí n yí padà fún mi.","updated":"A ti ṣe àtúnṣe.","notSure":"Kò dá mi lójú apá tí o ń sọ. {summary} Sọ bẹ́ẹ̀ni, tàbí dárúkọ apá tí kí n yí padà.","whichPart":"Apá wo ni kí n yí padà?","startOver":"Ó dáa, jẹ́ ká tún bẹ̀rẹ̀. {q}","needThis":"Mo nílò èyí láti tẹ̀síwájú. {q}","removed":"Ó dáa, mo ti yọ ọ́ kúrò. {q}","firstQuestion":"Èyí ni ìbéèrè àkọ́kọ́. {q}","redo":"Jẹ́ ká tún ìyẹn ṣe. {q}","talk":"Ó dáa, mo ti dúró. A ti fi àwọn ìdáhùn rẹ pamọ́. Sọ ohun tí kò tọ́ fún mi, tàbí sọ tẹ̀síwájú láti máa lọ, tàbí sọ fagilé láti dúró. Tún sọ dúró láti parí rẹ̀.","hold":"Ó dáa, màá dúró dè ọ́. Sọ tẹ̀síwájú nígbà tí o bá ṣetán, tàbí sọ fagilé láti dúró. Tún sọ dúró láti parí rẹ̀.","keepGoing":"Jẹ́ ká máa bá a lọ. {q}","needThisLeave":"Mo nílò èyí láti tẹ̀síwájú, nítorí náà mi ò lè fò ó. {q} Tàbí sọ fagilé láti dúró.","startAgain":"O lè tún un bẹ̀rẹ̀ nígbàkígbà.","oneMoment":"Dúró díẹ̀.","failed":"Ìyẹn kò ṣiṣẹ́. Jẹ́ ká tún gbìyànjú.","failedYes":"Ìyẹn kò ṣiṣẹ́. Sọ bẹ́ẹ̀ni láti tún gbìyànjú.","done":"Gbogbo rẹ̀ ti parí.","here":"Ohun tí mo ní nìyí.","noAnswers":"Mi ò tíì ní ìdáhùn kankan.","yesFollow":"Ó dáa. {q}","yesMore":"Ó dáa, sọ fún mi. {q}"},
     ig: {"gotIt":"Aghọtala m.","sorryRetry":"Aghọtaghị m nke ọma. {q}","orSkip":" Ma ọ bụ kwuo 'wụfee'.","moreDefault":"Ọ dị ihe ọzọ? Ma ọ bụ kwuo na ọ zuola.","confirmTail":"Ka m mee ya ugbu a? Kwuo ee, ma ọ bụ gwa m akụkụ m ga-agbanwe.","updated":"Emelitela.","notSure":"Amaghị m akụkụ ị na-ekwu. {summary} Kwuo ee, ma ọ bụ kpọọ akụkụ m ga-agbanwe.","whichPart":"Kedu akụkụ m ga-agbanwe?","startOver":"Ọ dị mma, ka anyị malite ọzọ. {q}","needThis":"Achọrọ m nke a iji gaa n'ihu. {q}","removed":"Ọ dị mma, ewepụla m ya. {q}","firstQuestion":"Nke a bụ ajụjụ mbụ. {q}","redo":"Ka anyị meghachi nke ahụ. {q}","talk":"Ọ dị mma, akwụsịla m. Echekwala azịza gị. Gwa m ihe na-adịghị mma, ma ọ bụ kwuo gaa n'ihu ka anyị gaa n'ihu, ma ọ bụ kwuo kagbuo ka ịkwụsị. Kwuo kwụsị ọzọ iji mechie ya.","hold":"Ọ dị mma, aga m echere. Kwuo gaa n'ihu mgbe ị dị njikere, ma ọ bụ kwuo kagbuo ka ịkwụsị. Kwuo kwụsị ọzọ iji mechie ya.","keepGoing":"Ka anyị gaa n'ihu. {q}","needThisLeave":"Achọrọ m nke a iji gaa n'ihu, ya mere enweghị m ike ịwụfe ya. {q} Ma ọ bụ kwuo kagbuo ka ịkwụsị.","startAgain":"Ị nwere ike ịmalite ya ọzọ mgbe ọ bụla.","oneMoment":"Chere ntakịrị.","failed":"Nke ahụ arụghị ọrụ. Ka anyị nwaa ọzọ.","failedYes":"Nke ahụ arụghị ọrụ. Kwuo ee ka anyị nwaa ọzọ.","done":"Emechaala ihe niile.","here":"Nke a bụ ihe m nwere.","noAnswers":"Enwebeghị m azịza ọ bụla.","yesFollow":"Ọ dị mma. {q}","yesMore":"Ọ dị mma, gwa m. {q}"}
   };
+  // Spanish, French, Portuguese and Arabic (13 Dec 2026): used by the forms that have their questions in these languages. A first draft: a native speaker should try each.
+  Object.assign(MSG, {"es":{"gotIt":"Entendido.","sorryRetry":"No le entendí bien. {q}","orSkip":" O diga 'saltar'.","moreDefault":"¿Algo más? O diga eso es todo.","confirmTail":"¿Lo hago ahora? Diga sí, o dígame qué parte cambiar.","updated":"Actualizado.","notSure":"No sé qué parte quiere decir. {summary} Diga sí, o nombre la parte.","whichPart":"¿Qué parte cambio?","startOver":"Bien, empecemos de nuevo. {q}","needThis":"Necesito esta respuesta para continuar. {q}","removed":"Bien, lo quité. {q}","firstQuestion":"Esta es la primera pregunta. {q}","redo":"Hagámoslo otra vez. {q}","talk":"Bien, paré. Sus respuestas están guardadas. Diga continuar para seguir, o cancelar para dejarlo.","hold":"Bien, espero. Diga continuar cuando esté listo, o cancelar para dejarlo.","keepGoing":"Sigamos. {q}","needThisLeave":"Necesito esta respuesta, así que no puedo saltarla. {q} O diga cancelar.","startAgain":"Puede empezar de nuevo cuando quiera.","oneMoment":"Un momento.","failed":"No funcionó. Probemos otra vez.","failedYes":"No funcionó. Diga sí para probar otra vez.","done":"Listo.","here":"Esto es lo que tengo.","noAnswers":"Todavía no tengo respuestas.","yesFollow":"Bien. {q}","yesMore":"Bien, dígame. {q}"},"fr":{"gotIt":"Compris.","sorryRetry":"Je n'ai pas bien compris. {q}","orSkip":" Ou dites 'passer'.","moreDefault":"Autre chose ? Ou dites c'est tout.","confirmTail":"Je le fais maintenant ? Dites oui, ou dites quelle partie changer.","updated":"Modifié.","notSure":"Je ne sais pas de quelle partie vous parlez. {summary} Dites oui, ou nommez la partie.","whichPart":"Quelle partie dois-je changer ?","startOver":"D'accord, recommençons. {q}","needThis":"J'ai besoin de cette réponse pour continuer. {q}","removed":"D'accord, je l'ai enlevé. {q}","firstQuestion":"C'est la première question. {q}","redo":"Recommençons celle-ci. {q}","talk":"D'accord, j'ai arrêté. Vos réponses sont gardées. Dites continuer, ou annuler pour arrêter.","hold":"D'accord, j'attends. Dites continuer quand vous êtes prêt, ou annuler.","keepGoing":"Continuons. {q}","needThisLeave":"J'ai besoin de cette réponse, je ne peux pas la passer. {q} Ou dites annuler.","startAgain":"Vous pouvez recommencer quand vous voulez.","oneMoment":"Un instant.","failed":"Ça n'a pas marché. Réessayons.","failedYes":"Ça n'a pas marché. Dites oui pour réessayer.","done":"C'est fait.","here":"Voici ce que j'ai.","noAnswers":"Je n'ai pas encore de réponses.","yesFollow":"D'accord. {q}","yesMore":"D'accord, dites-moi. {q}"},"pt":{"gotIt":"Entendi.","sorryRetry":"Não entendi bem. {q}","orSkip":" Ou diga 'pular'.","moreDefault":"Mais alguma coisa? Ou diga só isso.","confirmTail":"Faço agora? Diga sim, ou diga qual parte mudar.","updated":"Atualizado.","notSure":"Não sei qual parte você quer dizer. {summary} Diga sim, ou diga o nome da parte.","whichPart":"Qual parte devo mudar?","startOver":"Certo, vamos começar de novo. {q}","needThis":"Preciso desta resposta para continuar. {q}","removed":"Certo, removi. {q}","firstQuestion":"Esta é a primeira pergunta. {q}","redo":"Vamos refazer. {q}","talk":"Certo, parei. Suas respostas estão salvas. Diga continuar, ou cancelar para parar.","hold":"Certo, eu espero. Diga continuar quando estiver pronto, ou cancelar.","keepGoing":"Vamos continuar. {q}","needThisLeave":"Preciso desta resposta, não posso pular. {q} Ou diga cancelar.","startAgain":"Você pode começar de novo quando quiser.","oneMoment":"Um momento.","failed":"Não funcionou. Vamos tentar de novo.","failedYes":"Não funcionou. Diga sim para tentar de novo.","done":"Pronto.","here":"Isto é o que eu tenho.","noAnswers":"Ainda não tenho respostas.","yesFollow":"Certo. {q}","yesMore":"Certo, diga. {q}"},"ar":{"gotIt":"فهمت.","sorryRetry":"لم أفهم جيداً. {q}","orSkip":" أو قل 'تخط'.","moreDefault":"هل هناك شيء آخر؟ أو قل هذا كل شيء.","confirmTail":"هل أنجزه الآن؟ قل نعم، أو أخبرني أي جزء أغيّر.","updated":"تم التعديل.","notSure":"لا أعرف أي جزء تقصد. {summary} قل نعم، أو اذكر الجزء.","whichPart":"أي جزء أغيّر؟","startOver":"حسناً، لنبدأ من جديد. {q}","needThis":"أحتاج هذه الإجابة للمتابعة. {q}","removed":"حسناً، حذفت ذلك. {q}","firstQuestion":"هذا هو السؤال الأول. {q}","redo":"لنعد هذا السؤال. {q}","talk":"حسناً، توقفت. إجاباتك محفوظة. قل تابع للمتابعة، أو إلغاء للتوقف.","hold":"حسناً، سأنتظر. قل تابع عندما تكون جاهزاً، أو إلغاء.","keepGoing":"لنتابع. {q}","needThisLeave":"أحتاج هذه الإجابة ولا يمكن تخطيها. {q} أو قل إلغاء.","startAgain":"يمكنك البدء من جديد في أي وقت.","oneMoment":"لحظة.","failed":"لم ينجح ذلك. لنحاول مرة أخرى.","failedYes":"لم ينجح ذلك. قل نعم للمحاولة مرة أخرى.","done":"تم.","here":"هذا ما لدي.","noAnswers":"ليس لدي إجابات بعد.","yesFollow":"حسناً. {q}","yesMore":"حسناً، أخبرني. {q}"}});
+  const MORE_WORDS = {
+    cancel: "cancelar|cancela|cancele|annuler|annule|annulez|إلغاء|الغاء|ألغ|الغ|ألغي", repeat: "repetir|repite|repita|r[eé]p[eé]ter|r[eé]p[eé]tez|repete|أعد|اعد|كرر",
+    skip: "saltar|salta|salte|omitir|passer|passez|pular|pule|تخط|تخطى|تجاوز", back: "atr[aá]s|volver|retour|voltar|volta|ارجع|رجوع",
+    yes: "s[ií]|claro|oui|sim|نعم|أيوه|ايوه", no: "non|n[aã]o|لا",
+    done: "eso es todo|es todo|nada m[aá]s|c'est tout|rien d'autre|s[oó] isso|[eé] s[oó]|nada mais|هذا كل شيء|خلاص",
+    pause: "para|parar|p[aá]rate|espera|un momento|stop|arr[eê]te|arr[eê]tez|attends|attendez|pare|espere|um momento|توقف|قف|انتظر"
+  };
+  for (const key of Object.keys(MORE_WORDS)) if (MORE_CONTROL[key]) MORE_CONTROL[key] = new RegExp(`${MORE_CONTROL[key].source}|^(?:${MORE_WORDS[key]})[.!؟]?$`, "iu");
+
   function fill(template, params) { return String(template).replace(/\{(\w+)\}/g, (whole, name) => (params && params[name] !== undefined ? params[name] : whole)).replace(/\s+$/g, ""); }
 
   function wordCount(text) { return String(text || "").split(/\s+/).filter(Boolean).length; }
@@ -334,7 +346,7 @@
       .map(field => {
         const value = values[field.key];
         const text = Array.isArray(value) ? value.join(", ") : String(value);
-        const label = lang === "sw" && field.sw && field.sw.label ? field.sw.label : field.label;
+        const label = (lang !== "en" && field[lang] && field[lang].label) || field.label;
         return `${label}: ${text}.`;
       });
     return parts.length ? `${MSG[lang].here} ${parts.join(" ")}` : MSG[lang].noAnswers;
@@ -353,19 +365,20 @@
     const fields = definition.fields;
     const intakeId = options.intakeId || `${definition.id || "intake"}-${now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-    let lang = ((code) => (["sw", "ha", "am", "yo", "ig"].includes(code) ? code : "en"))(String(options.language || "").trim().toLowerCase().split(/[-_]/)[0]);
+    // (Spanish, French, Portuguese and Arabic only for a form that has its words in that language; otherwise a mix of two languages would be worse than English)
+    let lang = ((code) => (["sw", "ha", "am", "yo", "ig"].includes(code) || (["es", "fr", "pt", "ar"].includes(code) && definition[code]) ? code : "en"))(String(options.language || "").trim().toLowerCase().split(/[-_]/)[0]);
     if (options.seedUtterance && options.seedUtterance.text) {
       const seedLang = detectLanguage(options.seedUtterance.text, { strict: false });
-      if (seedLang) lang = seedLang;
+      if (seedLang && !((definition.keepsLanguage || options.keepLanguage) && seedLang === "en" && lang !== "en")) lang = seedLang;
     }
     const say = (key, params) => fill(MSG[lang][key], params);
     const textOf = (holder, prop) => {
       if (!holder) return "";
-      if (lang === "sw" && holder.sw && typeof holder.sw[prop] === "string" && holder.sw[prop]) return holder.sw[prop];
+      if (lang !== "en" && holder[lang] && typeof holder[lang][prop] === "string" && holder[lang][prop]) return holder[lang][prop];
       return typeof holder[prop] === "string" ? holder[prop] : "";
     };
     const questionOf = field => textOf(field, "question");
-    const moreOf = field => (lang === "sw" && field.sw && field.sw.moreQuestion) || (field.repeatable && field.repeatable.moreQuestion) || MSG[lang].moreDefault;
+    const moreOf = field => (lang !== "en" && field[lang] && field[lang].moreQuestion) || (field.repeatable && field.repeatable.moreQuestion) || MSG[lang].moreDefault;
     const readbackNow = () => (typeof definition.readback === "function" ? definition.readback(values, lang) : defaultReadback(fields, values, lang));
     // (a form may say its own question after the read-back, in each language: "Shall I post it?" for a sale, instead of the résumé's "Shall I make it now?")
     const confirmTailNow = () => { const own = definition.confirmTail; const text = own && typeof own === "object" ? own[lang] : own; return typeof text === "string" && text ? text : MSG[lang].confirmTail; };
@@ -709,7 +722,7 @@
       seedEcho = null;
       recordUtterance(meta.utteranceId, text);
       const spoken = detectLanguage(trimmed, { strict: true });
-      if (spoken) lang = spoken;
+      if (spoken && ["en", "sw"].includes(lang)) lang = spoken;
 
       // A form that can hear an emergency (the telehealth interview) stops itself and says what to do, before anything is recorded: nobody is asked the next question while describing danger signs.
       if (typeof definition.interrupt === "function" && phase !== "confirming") {

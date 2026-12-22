@@ -53,7 +53,7 @@
 (function () {
   "use strict";
   var WORDS = {
-    en: { title: "My learning", home: "Back to Kyro", signIn: "Please sign in to see your learning.", signInLink: "Sign in", error: "Your learning cannot be shown right now. Please try again later.", loading: "Loading…",
+    en: { pilot: "Free pilot: {used} of {seats} places taken, until {date}. Courses: {courses}.", pilotEnded: "This free pilot ended on {date}.", title: "My learning", home: "Back to Kyro", signIn: "Please sign in to see your learning.", signInLink: "Sign in", error: "Your learning cannot be shown right now. Please try again later.", loading: "Loading…",
       total: "Study time, all", last7: "Last 7 days", last30: "Last 30 days", started: "Courses started", finished: "Courses with all lessons done", certs: "Certificates", lastActive: "Last studied",
       chart: "Minutes studied each day, last 30 days", courses: "My courses", lessonOf: "Lesson {a} of {b}", allDone: "All lessons done", test: "Final test", best: "best {a} of {b}", passed: "Passed", notYet: "Not taken yet", certificate: "Certificate",
       sessions: "When I studied", start: "Started", minutes: "Minutes", what: "Courses", tests: "test questions", none: "No study time yet. Ask Kyro: \"help me study\" and a course.",
@@ -62,7 +62,7 @@
       lead: "You lead", member: "You are a member", people: "{n} members", made: "Your group is ready. Its join code is {code}. Share it with your learners.", joined: "You joined {name}.", left: "You left the group.", agreeFirst: "Please tick the box to agree first.", failed: "That did not work. Please check and try again.",
       members: "Members", email: "Email", name: "Name", download: "Download spreadsheet", prev: "Previous", next: "Next", page: "Page {a} of {b}", back: "Back to my learning", noMembers: "No one has joined yet. Share the join code {code}.",
       counted: "Study time counts lessons and final tests with Kyro, from the first question to the last answer of each sitting.", min: "{n} min", hours: "{h} h {m} min" },
-    es: { title: "Mi aprendizaje", home: "Volver a Kyro", signIn: "Inicia sesión para ver tu aprendizaje.", signInLink: "Iniciar sesión", error: "Ahora no se puede mostrar tu aprendizaje. Inténtalo más tarde.", loading: "Cargando…",
+    es: { pilot: "Piloto gratuito: {used} de {seats} plazas ocupadas, hasta el {date}. Cursos: {courses}.", pilotEnded: "Este piloto gratuito terminó el {date}.", title: "Mi aprendizaje", home: "Volver a Kyro", signIn: "Inicia sesión para ver tu aprendizaje.", signInLink: "Iniciar sesión", error: "Ahora no se puede mostrar tu aprendizaje. Inténtalo más tarde.", loading: "Cargando…",
       total: "Tiempo de estudio, total", last7: "Últimos 7 días", last30: "Últimos 30 días", started: "Cursos empezados", finished: "Cursos con todas las lecciones hechas", certs: "Certificados", lastActive: "Último estudio",
       chart: "Minutos de estudio por día, últimos 30 días", courses: "Mis cursos", lessonOf: "Lección {a} de {b}", allDone: "Todas las lecciones hechas", test: "Examen final", best: "mejor {a} de {b}", passed: "Aprobado", notYet: "Aún no presentado", certificate: "Certificado",
       sessions: "Cuándo estudié", start: "Inicio", minutes: "Minutos", what: "Cursos", tests: "preguntas de examen", none: "Todavía no hay tiempo de estudio. Dile a Kyro: «ayúdame a estudiar» y un curso.",
@@ -71,7 +71,7 @@
       lead: "Eres líder", member: "Eres miembro", people: "{n} miembros", made: "Tu grupo está listo. Su código es {code}. Compártelo con tus estudiantes.", joined: "Te uniste a {name}.", left: "Saliste del grupo.", agreeFirst: "Primero marca la casilla para aceptar.", failed: "No funcionó. Revisa e inténtalo de nuevo.",
       members: "Miembros", email: "Correo", name: "Nombre", download: "Descargar hoja de cálculo", prev: "Anterior", next: "Siguiente", page: "Página {a} de {b}", back: "Volver a mi aprendizaje", noMembers: "Nadie se ha unido todavía. Comparte el código {code}.",
       counted: "El tiempo de estudio cuenta las lecciones y los exámenes finales con Kyro, desde la primera pregunta hasta la última respuesta de cada sesión.", min: "{n} min", hours: "{h} h {m} min" },
-    fr: { title: "Mon apprentissage", home: "Retour à Kyro", signIn: "Connectez-vous pour voir votre apprentissage.", signInLink: "Se connecter", error: "Votre apprentissage ne peut pas être affiché pour le moment. Réessayez plus tard.", loading: "Chargement…",
+    fr: { pilot: "Pilote gratuit : {used} places prises sur {seats}, jusqu'au {date}. Cours : {courses}.", pilotEnded: "Ce pilote gratuit s'est terminé le {date}.", title: "Mon apprentissage", home: "Retour à Kyro", signIn: "Connectez-vous pour voir votre apprentissage.", signInLink: "Se connecter", error: "Votre apprentissage ne peut pas être affiché pour le moment. Réessayez plus tard.", loading: "Chargement…",
       total: "Temps d'étude, total", last7: "7 derniers jours", last30: "30 derniers jours", started: "Cours commencés", finished: "Cours avec toutes les leçons faites", certs: "Certificats", lastActive: "Dernière étude",
       chart: "Minutes d'étude par jour, 30 derniers jours", courses: "Mes cours", lessonOf: "Leçon {a} sur {b}", allDone: "Toutes les leçons faites", test: "Examen final", best: "meilleur {a} sur {b}", passed: "Réussi", notYet: "Pas encore passé", certificate: "Certificat",
       sessions: "Quand j'ai étudié", start: "Début", minutes: "Minutes", what: "Cours", tests: "questions d'examen", none: "Pas encore de temps d'étude. Dites à Kyro : « aide-moi à étudier » et un cours.",
@@ -80,7 +80,7 @@
       lead: "Vous êtes responsable", member: "Vous êtes membre", people: "{n} membres", made: "Votre groupe est prêt. Son code est {code}. Partagez-le avec vos apprenants.", joined: "Vous avez rejoint {name}.", left: "Vous avez quitté le groupe.", agreeFirst: "Cochez d'abord la case pour accepter.", failed: "Cela n'a pas marché. Vérifiez et réessayez.",
       members: "Membres", email: "E-mail", name: "Nom", download: "Télécharger le tableau", prev: "Précédent", next: "Suivant", page: "Page {a} sur {b}", back: "Retour à mon apprentissage", noMembers: "Personne n'a encore rejoint. Partagez le code {code}.",
       counted: "Le temps d'étude compte les leçons et les examens finaux avec Kyro, de la première question à la dernière réponse de chaque séance.", min: "{n} min", hours: "{h} h {m} min" },
-    pt: { title: "Minha aprendizagem", home: "Voltar ao Kyro", signIn: "Entre na sua conta para ver sua aprendizagem.", signInLink: "Entrar", error: "Não é possível mostrar sua aprendizagem agora. Tente mais tarde.", loading: "Carregando…",
+    pt: { pilot: "Piloto gratuito: {used} de {seats} vagas preenchidas, até {date}. Cursos: {courses}.", pilotEnded: "Este piloto gratuito terminou em {date}.", title: "Minha aprendizagem", home: "Voltar ao Kyro", signIn: "Entre na sua conta para ver sua aprendizagem.", signInLink: "Entrar", error: "Não é possível mostrar sua aprendizagem agora. Tente mais tarde.", loading: "Carregando…",
       total: "Tempo de estudo, total", last7: "Últimos 7 dias", last30: "Últimos 30 dias", started: "Cursos iniciados", finished: "Cursos com todas as lições feitas", certs: "Certificados", lastActive: "Último estudo",
       chart: "Minutos de estudo por dia, últimos 30 dias", courses: "Meus cursos", lessonOf: "Lição {a} de {b}", allDone: "Todas as lições feitas", test: "Prova final", best: "melhor {a} de {b}", passed: "Aprovado", notYet: "Ainda não feita", certificate: "Certificado",
       sessions: "Quando estudei", start: "Início", minutes: "Minutos", what: "Cursos", tests: "perguntas de prova", none: "Ainda não há tempo de estudo. Diga ao Kyro: \"me ajude a estudar\" e um curso.",
@@ -89,7 +89,7 @@
       lead: "Você é líder", member: "Você é membro", people: "{n} membros", made: "Seu grupo está pronto. O código é {code}. Compartilhe com seus alunos.", joined: "Você entrou em {name}.", left: "Você saiu do grupo.", agreeFirst: "Marque a caixa para concordar primeiro.", failed: "Não funcionou. Verifique e tente de novo.",
       members: "Membros", email: "E-mail", name: "Nome", download: "Baixar planilha", prev: "Anterior", next: "Próxima", page: "Página {a} de {b}", back: "Voltar à minha aprendizagem", noMembers: "Ninguém entrou ainda. Compartilhe o código {code}.",
       counted: "O tempo de estudo conta as lições e provas finais com o Kyro, da primeira pergunta à última resposta de cada sessão.", min: "{n} min", hours: "{h} h {m} min" },
-    ar: { title: "تعلّمي", home: "العودة إلى كيرو", signIn: "يرجى تسجيل الدخول لرؤية تعلّمك.", signInLink: "تسجيل الدخول", error: "لا يمكن عرض تعلّمك الآن. يرجى المحاولة لاحقًا.", loading: "جارٍ التحميل…",
+    ar: { pilot: "تجربة مجانية: {used} من {seats} مقاعد مشغولة، حتى {date}. الدورات: {courses}.", pilotEnded: "انتهت هذه التجربة المجانية في {date}.", title: "تعلّمي", home: "العودة إلى كيرو", signIn: "يرجى تسجيل الدخول لرؤية تعلّمك.", signInLink: "تسجيل الدخول", error: "لا يمكن عرض تعلّمك الآن. يرجى المحاولة لاحقًا.", loading: "جارٍ التحميل…",
       total: "وقت الدراسة، الإجمالي", last7: "آخر 7 أيام", last30: "آخر 30 يومًا", started: "دورات بدأتها", finished: "دورات أنهيت كل دروسها", certs: "الشهادات", lastActive: "آخر دراسة",
       chart: "دقائق الدراسة كل يوم، آخر 30 يومًا", courses: "دوراتي", lessonOf: "الدرس {a} من {b}", allDone: "أنهيت كل الدروس", test: "الاختبار النهائي", best: "الأفضل {a} من {b}", passed: "ناجح", notYet: "لم يُقدَّم بعد", certificate: "الشهادة",
       sessions: "متى درست", start: "البداية", minutes: "الدقائق", what: "الدورات", tests: "أسئلة اختبار", none: "لا يوجد وقت دراسة بعد. قل لكيرو: «ساعدني في دراسة» واسم دورة.",
@@ -98,7 +98,7 @@
       lead: "أنت القائد", member: "أنت عضو", people: "{n} أعضاء", made: "مجموعتك جاهزة. رمز الانضمام هو {code}. شاركه مع متعلّميك.", joined: "انضممت إلى {name}.", left: "غادرت المجموعة.", agreeFirst: "يرجى وضع علامة في المربع للموافقة أولًا.", failed: "لم ينجح ذلك. يرجى التحقق والمحاولة مرة أخرى.",
       members: "الأعضاء", email: "البريد الإلكتروني", name: "الاسم", download: "تنزيل جدول البيانات", prev: "السابق", next: "التالي", page: "الصفحة {a} من {b}", back: "العودة إلى تعلّمي", noMembers: "لم ينضم أحد بعد. شارك الرمز {code}.",
       counted: "يحسب وقت الدراسة الدروس والاختبارات النهائية مع كيرو، من أول سؤال إلى آخر إجابة في كل جلسة.", min: "{n} دقيقة", hours: "{h} س {m} د" },
-    sw: { title: "Masomo yangu", home: "Rudi kwa Kyro", signIn: "Tafadhali ingia ili kuona masomo yako.", signInLink: "Ingia", error: "Masomo yako hayawezi kuonyeshwa sasa. Tafadhali jaribu tena baadaye.", loading: "Inapakia…",
+    sw: { pilot: "Jaribio la bure: nafasi {used} kati ya {seats} zimechukuliwa, hadi {date}. Kozi: {courses}.", pilotEnded: "Jaribio hili la bure liliisha tarehe {date}.", title: "Masomo yangu", home: "Rudi kwa Kyro", signIn: "Tafadhali ingia ili kuona masomo yako.", signInLink: "Ingia", error: "Masomo yako hayawezi kuonyeshwa sasa. Tafadhali jaribu tena baadaye.", loading: "Inapakia…",
       total: "Muda wa kusoma, jumla", last7: "Siku 7 zilizopita", last30: "Siku 30 zilizopita", started: "Kozi zilizoanzwa", finished: "Kozi zenye masomo yote yamekamilika", certs: "Vyeti", lastActive: "Ulisoma mara ya mwisho",
       chart: "Dakika za kusoma kila siku, siku 30 zilizopita", courses: "Kozi zangu", lessonOf: "Somo {a} kati ya {b}", allDone: "Masomo yote yamekamilika", test: "Mtihani wa mwisho", best: "bora {a} kati ya {b}", passed: "Umefaulu", notYet: "Bado haujafanywa", certificate: "Cheti",
       sessions: "Nilipojifunza", start: "Ilianza", minutes: "Dakika", what: "Kozi", tests: "maswali ya mtihani", none: "Bado hakuna muda wa kusoma. Mwambie Kyro: \"nisaidie kusoma\" na jina la kozi.",
@@ -107,7 +107,7 @@
       lead: "Wewe ni kiongozi", member: "Wewe ni mwanachama", people: "wanachama {n}", made: "Kikundi chako kiko tayari. Msimbo wake wa kujiunga ni {code}. Washirikishe wanafunzi wako.", joined: "Umejiunga na {name}.", left: "Umeondoka kwenye kikundi.", agreeFirst: "Tafadhali weka alama kwenye kisanduku kukubali kwanza.", failed: "Hilo halikufanikiwa. Tafadhali angalia na ujaribu tena.",
       members: "Wanachama", email: "Barua pepe", name: "Jina", download: "Pakua lahajedwali", prev: "Iliyotangulia", next: "Inayofuata", page: "Ukurasa {a} kati ya {b}", back: "Rudi kwenye masomo yangu", noMembers: "Bado hakuna aliyejiunga. Shiriki msimbo {code}.",
       counted: "Muda wa kusoma unahesabu masomo na mitihani ya mwisho pamoja na Kyro, kuanzia swali la kwanza hadi jibu la mwisho la kila kikao.", min: "dakika {n}", hours: "saa {h} dakika {m}" },
-    ha: { title: "Karatuna", home: "Koma zuwa Kyro", signIn: "Da fatan za a shiga don ganin karatunka.", signInLink: "Shiga", error: "Ba za a iya nuna karatunka yanzu ba. Da fatan a sake gwadawa daga baya.", loading: "Ana lodawa…",
+    ha: { pilot: "Gwaji na kyauta: gurare {used} daga {seats} sun cika, har zuwa {date}. Darussa: {courses}.", pilotEnded: "Wannan gwajin kyauta ya ƙare a {date}.", title: "Karatuna", home: "Koma zuwa Kyro", signIn: "Da fatan za a shiga don ganin karatunka.", signInLink: "Shiga", error: "Ba za a iya nuna karatunka yanzu ba. Da fatan a sake gwadawa daga baya.", loading: "Ana lodawa…",
       total: "Lokacin karatu, duka", last7: "Kwanaki 7 da suka wuce", last30: "Kwanaki 30 da suka wuce", started: "Darussan da aka fara", finished: "Darussan da aka gama dukkan karatunsu", certs: "Takardun shaida", lastActive: "Karatu na ƙarshe",
       chart: "Mintunan karatu kowace rana, kwanaki 30 da suka wuce", courses: "Darussana", lessonOf: "Karatu na {a} cikin {b}", allDone: "An gama dukkan karatuttuka", test: "Jarrabawar ƙarshe", best: "mafi kyau {a} cikin {b}", passed: "An ci", notYet: "Ba a yi ba tukuna", certificate: "Takardar shaida",
       sessions: "Lokacin da na yi karatu", start: "An fara", minutes: "Mintuna", what: "Darussa", tests: "tambayoyin jarrabawa", none: "Babu lokacin karatu tukuna. Gaya wa Kyro: \"taimake ni in yi karatu\" da sunan darasi.",
@@ -116,7 +116,7 @@
       lead: "Kai ne shugaba", member: "Kai memba ne", people: "membobi {n}", made: "Ƙungiyarka ta shirya. Lambar shigarta ita ce {code}. Raba ta da ɗalibanka.", joined: "Ka shiga {name}.", left: "Ka fita daga ƙungiyar.", agreeFirst: "Da fatan ka yi alama a akwatin don ka yarda tukuna.", failed: "Hakan bai yi aiki ba. Da fatan ka duba ka sake gwadawa.",
       members: "Membobi", email: "Imel", name: "Suna", download: "Sauke maƙunsar bayanai", prev: "Na baya", next: "Na gaba", page: "Shafi na {a} cikin {b}", back: "Koma zuwa karatuna", noMembers: "Babu wanda ya shiga tukuna. Raba lambar {code}.",
       counted: "Lokacin karatu yana ƙirga karatuttuka da jarrabawar ƙarshe tare da Kyro, daga tambaya ta farko zuwa amsa ta ƙarshe a kowane zama.", min: "minti {n}", hours: "awa {h} minti {m}" },
-    am: { title: "ትምህርቴ", home: "ወደ ኪሮ ተመለስ", signIn: "ትምህርትዎን ለማየት እባክዎ ይግቡ።", signInLink: "ግባ", error: "ትምህርትዎ አሁን ሊታይ አይችልም። እባክዎ ቆይተው እንደገና ይሞክሩ።", loading: "በመጫን ላይ…",
+    am: { pilot: "ነፃ ሙከራ፦ ከ{seats} ቦታዎች {used} ተይዘዋል፣ እስከ {date}። ኮርሶች፦ {courses}።", pilotEnded: "ይህ ነፃ ሙከራ በ{date} አልቋል።", title: "ትምህርቴ", home: "ወደ ኪሮ ተመለስ", signIn: "ትምህርትዎን ለማየት እባክዎ ይግቡ።", signInLink: "ግባ", error: "ትምህርትዎ አሁን ሊታይ አይችልም። እባክዎ ቆይተው እንደገና ይሞክሩ።", loading: "በመጫን ላይ…",
       total: "የጥናት ጊዜ፣ ጠቅላላ", last7: "ያለፉት 7 ቀናት", last30: "ያለፉት 30 ቀናት", started: "የተጀመሩ ኮርሶች", finished: "ሁሉም ትምህርቶቻቸው የተጠናቀቁ ኮርሶች", certs: "የምስክር ወረቀቶች", lastActive: "መጨረሻ ያጠኑት",
       chart: "በየቀኑ የተጠኑ ደቂቃዎች፣ ያለፉት 30 ቀናት", courses: "ኮርሶቼ", lessonOf: "ትምህርት {a} ከ{b}", allDone: "ሁሉም ትምህርቶች ተጠናቀዋል", test: "የመጨረሻ ፈተና", best: "ምርጥ {a} ከ{b}", passed: "አልፈዋል", notYet: "ገና አልተወሰደም", certificate: "የምስክር ወረቀት",
       sessions: "ያጠናሁባቸው ጊዜያት", start: "የጀመረበት", minutes: "ደቂቃዎች", what: "ኮርሶች", tests: "የፈተና ጥያቄዎች", none: "ገና የጥናት ጊዜ የለም። ኪሮን «እንዳጠና እርዳኝ» ብለው ኮርስ ይንገሩት።",
@@ -125,7 +125,7 @@
       lead: "እርስዎ መሪ ነዎት", member: "እርስዎ አባል ነዎት", people: "{n} አባላት", made: "ቡድንዎ ዝግጁ ነው። የመቀላቀያ ኮዱ {code} ነው። ለተማሪዎችዎ ያጋሩት።", joined: "{name}ን ተቀላቅለዋል።", left: "ከቡድኑ ወጥተዋል።", agreeFirst: "እባክዎ መጀመሪያ ለመስማማት ሳጥኑን ምልክት ያድርጉ።", failed: "አልሰራም። እባክዎ ያረጋግጡና እንደገና ይሞክሩ።",
       members: "አባላት", email: "ኢሜይል", name: "ስም", download: "የተመን ሉህ አውርድ", prev: "ቀዳሚ", next: "ቀጣይ", page: "ገጽ {a} ከ{b}", back: "ወደ ትምህርቴ ተመለስ", noMembers: "እስካሁን ማንም አልተቀላቀለም። ኮዱን {code} ያጋሩ።",
       counted: "የጥናት ጊዜ ከኪሮ ጋር የሚደረጉ ትምህርቶችንና የመጨረሻ ፈተናዎችን ይቆጥራል፣ በእያንዳንዱ ቆይታ ከመጀመሪያው ጥያቄ እስከ መጨረሻው መልስ።", min: "{n} ደቂቃ", hours: "{h} ሰዓት {m} ደቂቃ" },
-    yo: { title: "Ẹ̀kọ́ mi", home: "Padà sí Kyro", signIn: "Jọ̀wọ́ wọlé láti rí ẹ̀kọ́ rẹ.", signInLink: "Wọlé", error: "A kò lè fi ẹ̀kọ́ rẹ hàn báyìí. Jọ̀wọ́ gbìyànjú lẹ́ẹ̀kan sí i nígbà míì.", loading: "Ó ń gbé e wá…",
+    yo: { pilot: "Ìdánwò ọ̀fẹ́: àyè {used} nínú {seats} ti kún, títí di {date}. Àwọn kọ́ọ̀sì: {courses}.", pilotEnded: "Ìdánwò ọ̀fẹ́ yìí parí ní {date}.", title: "Ẹ̀kọ́ mi", home: "Padà sí Kyro", signIn: "Jọ̀wọ́ wọlé láti rí ẹ̀kọ́ rẹ.", signInLink: "Wọlé", error: "A kò lè fi ẹ̀kọ́ rẹ hàn báyìí. Jọ̀wọ́ gbìyànjú lẹ́ẹ̀kan sí i nígbà míì.", loading: "Ó ń gbé e wá…",
       total: "Àkókò ìkẹ́kọ̀ọ́, lápapọ̀", last7: "Ọjọ́ 7 sẹ́yìn", last30: "Ọjọ́ 30 sẹ́yìn", started: "Àwọn kọ́ọ̀sì tí o ti bẹ̀rẹ̀", finished: "Àwọn kọ́ọ̀sì tí o parí gbogbo ẹ̀kọ́ wọn", certs: "Àwọn ìwé-ẹ̀rí", lastActive: "Ìgbà ìkẹyìn tí o kẹ́kọ̀ọ́",
       chart: "Ìṣẹ́jú ìkẹ́kọ̀ọ́ lójoojúmọ́, ọjọ́ 30 sẹ́yìn", courses: "Àwọn kọ́ọ̀sì mi", lessonOf: "Ẹ̀kọ́ {a} nínú {b}", allDone: "Gbogbo ẹ̀kọ́ ti parí", test: "Ìdánwò ìparí", best: "tó dára jù {a} nínú {b}", passed: "O ti yege", notYet: "O kò tíì ṣe é", certificate: "Ìwé-ẹ̀rí",
       sessions: "Ìgbà tí mo kẹ́kọ̀ọ́", start: "Ó bẹ̀rẹ̀", minutes: "Ìṣẹ́jú", what: "Kọ́ọ̀sì", tests: "ìbéèrè ìdánwò", none: "Kò sí àkókò ìkẹ́kọ̀ọ́ síbẹ̀. Sọ fún Kyro pé: \"ràn mí lọ́wọ́ láti kẹ́kọ̀ọ́\" àti orúkọ kọ́ọ̀sì kan.",
@@ -134,7 +134,7 @@
       lead: "Ìwọ ni olórí", member: "Ìwọ jẹ́ ọmọ ẹgbẹ́", people: "ọmọ ẹgbẹ́ {n}", made: "Ẹgbẹ́ rẹ ti ṣetán. Kóòdù ìdarapọ̀ rẹ̀ ni {code}. Pín in fún àwọn akẹ́kọ̀ọ́ rẹ.", joined: "O ti darapọ̀ mọ́ {name}.", left: "O ti jáde kúrò nínú ẹgbẹ́ náà.", agreeFirst: "Jọ̀wọ́ kọ́kọ́ fi àmì sí àpótí náà láti gbà.", failed: "Kò ṣiṣẹ́. Jọ̀wọ́ ṣàyẹ̀wò kí o sì gbìyànjú lẹ́ẹ̀kan sí i.",
       members: "Àwọn ọmọ ẹgbẹ́", email: "Ímeèlì", name: "Orúkọ", download: "Ṣe ìgbàsílẹ̀ àtẹ ìṣirò", prev: "Ti tẹ́lẹ̀", next: "Èyí tó kàn", page: "Ojú-ìwé {a} nínú {b}", back: "Padà sí ẹ̀kọ́ mi", noMembers: "Kò sí ẹni tó tíì darapọ̀. Pín kóòdù {code}.",
       counted: "Àkókò ìkẹ́kọ̀ọ́ ń ka àwọn ẹ̀kọ́ àti ìdánwò ìparí pẹ̀lú Kyro, láti ìbéèrè àkọ́kọ́ dé ìdáhùn ìkẹyìn ní ìjókòó kọ̀ọ̀kan.", min: "ìṣẹ́jú {n}", hours: "wákàtí {h} ìṣẹ́jú {m}" },
-    ig: { title: "Mmụta m", home: "Laghachi na Kyro", signIn: "Biko banye ka ị hụ mmụta gị.", signInLink: "Banye", error: "Enweghị ike igosi mmụta gị ugbu a. Biko nwaa ọzọ ma emechaa.", loading: "Ọ na-ebudata…",
+    ig: { pilot: "Nnwale n'efu: ebe {used} n'ime {seats} ejupụtala, ruo {date}. Kọọs: {courses}.", pilotEnded: "Nnwale n'efu a kwụsịrị na {date}.", title: "Mmụta m", home: "Laghachi na Kyro", signIn: "Biko banye ka ị hụ mmụta gị.", signInLink: "Banye", error: "Enweghị ike igosi mmụta gị ugbu a. Biko nwaa ọzọ ma emechaa.", loading: "Ọ na-ebudata…",
       total: "Oge ọmụmụ, niile", last7: "Ụbọchị 7 gara aga", last30: "Ụbọchị 30 gara aga", started: "Kọọs ndị ịmalitere", finished: "Kọọs ndị i mechara ihe ọmụmụ ha niile", certs: "Asambodo", lastActive: "Oge ikpeazụ ị mụrụ",
       chart: "Nkeji ọmụmụ kwa ụbọchị, ụbọchị 30 gara aga", courses: "Kọọs m", lessonOf: "Ihe ọmụmụ {a} n'ime {b}", allDone: "Emechala ihe ọmụmụ niile", test: "Ule ikpeazụ", best: "nke kachasị mma {a} n'ime {b}", passed: "Ị gafere", notYet: "Edebeghị ya", certificate: "Asambodo",
       sessions: "Mgbe m mụrụ akwụkwọ", start: "Bidoro", minutes: "Nkeji", what: "Kọọs", tests: "ajụjụ ule", none: "Enweghị oge ọmụmụ ugbu a. Gwa Kyro: \"nyere m aka ịmụ\" na aha kọọs.",
@@ -173,6 +173,11 @@
   function tile(value, label) { return el("div", { cls: "tile" }, [el("b", { text: String(value) }), el("span", { text: label })]); }
   function message(text, bad) { return el("div", { cls: "msg" + (bad ? " bad" : ""), role: "status", text: text }); }
 
+  function pilotText(p) {
+    if (!p) return "";
+    var day = when(p.endsAt);
+    return p.state === "ended" ? fill(w.pilotEnded, { date: day }) : fill(w.pilot, { used: p.used, seats: p.seats, date: day, courses: p.courses.map(function (c) { return c.name; }).join("; ") });
+  }
   function testText(test) {
     if (!test) return w.notYet;
     return fill(w.best, { a: test.best, b: test.total }) + (test.passed ? " · " + w.passed : "");
@@ -215,6 +220,7 @@
       if (g.role === "leader") line.appendChild(el("a", { cls: "button", href: "#group=" + g.code, text: w.open }));
       else { var out = el("button", { cls: "quiet", type: "button", text: w.leave }); out.onclick = function () { ask("groups/leave", { method: "POST", body: JSON.stringify({ code: g.code }) }).then(function (r) { load(r.status === 200 ? message(w.left) : message(w.failed, true)); }); }; line.appendChild(out); }
       box.appendChild(line);
+      if (g.pilot) box.appendChild(el("p", { cls: "note", text: pilotText(g.pilot) }));
     });
     if (data.guest) return box;
     var name = el("input", { type: "text", maxlength: "80", placeholder: w.groupName, "aria-label": w.groupName });
@@ -236,7 +242,7 @@
       if (r.status !== 200) { view.appendChild(message(r.status === 401 ? w.signIn : w.failed, true)); return; }
       var d = r.data, g = d.group;
       var top = el("section", {}, [el("h2", { text: g.name }), el("p", {}, [w.code + ": ", el("code", { text: g.code }), " · " + fill(w.people, { n: g.members })]),
-        el("a", { cls: "button", href: API + "groups/" + g.code + "?format=csv&page=" + d.page, text: w.download }), el("p", { cls: "note", text: w.counted })]);
+        g.pilot ? el("p", { cls: "msg", text: pilotText(g.pilot) }) : null, el("a", { cls: "button", href: API + "groups/" + g.code + "?format=csv&page=" + d.page, text: w.download }), el("p", { cls: "note", text: w.counted })]);
       view.appendChild(top);
       var rows = el("tbody");
       d.members.forEach(function (m) {

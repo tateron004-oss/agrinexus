@@ -1,6 +1,8 @@
 "use strict";
 
+const { phoneLanguagesOf } = require("./phone-lines.js");
 const templates = require("./templates");
+const frontDeskPlans = require("./front-desk-plans");
 const { NexusRuntimeError } = require("../runtime/authoritative-task-engine");
 const { renderPdfBuffer } = require("../../server/providers/exportProvider");
 const { formatMoney } = require("./voice-dispatch.js");
@@ -107,6 +109,8 @@ function normalizeEditable(info, input = {}) {
     pages: rows(input.pages === undefined ? (starter.pages || []) : input.pages, { slug: "", kind: "landing", title: "", headline: "", body: "", button: "", fields: "", status: "on", askConsent: "no", minutes: 0, daysAhead: 0, zone: "", createdOn: "" }, 20, new Set(["minutes", "daysAhead"])),
     // the answers the web chat page gives a visitor, in the owner's own words (nexus/pages/chat-answer.js): a few words on the topic, and the answer
     chatAnswers: rows(input.chatAnswers === undefined ? (starter.chatAnswers || []) : input.chatAnswers, { topic: "", answer: "" }, 100),
+    // the languages the owner added to the business phone besides English, e.g. "es,fr" (phone-lines.js, phone-front-desk.js)
+    phoneLanguages: phoneLanguagesOf(input.phoneLanguages).join(","),
     pageResponses: rows(input.pageResponses === undefined ? (starter.pageResponses || []) : input.pageResponses, { page: "", title: "", at: "", name: "", contact: "", answers: "", consent: "", kind: "" }, 1000),
     // Phase 3 of the small-business assistant team: campaigns (a message to send by email or text to the customers who agreed to get messages) and the log of what was sent to whom, whether it failed and whether they replied.
     // Both start empty, so a workspace saved before this existed reads back exactly as it was.
@@ -493,7 +497,11 @@ class BusinessService {
       fail("business_checkout_pending", "A checkout for this workspace is already pending. Use the existing checkout link, or refresh the subscription status once it has expired.", 409);
     }
     if (!this.providers.checkout) fail("business_provider_unavailable", "Business billing is unavailable.", 503);
-    const subscription = await this.providers.checkout({ tenantId: context.tenantId, ownerId: context.userId, recordId, version: record.version, plan: body.plan });
+    // the free first month is once per business (front-desk-plans.js TRIAL_DAYS)
+    const trial = body.trial === true;
+    if (trial && record.data.subscription?.trialUsed) fail("business_trial_used", "This business has already had its free first month.", 409);
+    const created = await this.providers.checkout({ tenantId: context.tenantId, ownerId: context.userId, recordId, version: record.version, plan: body.plan, trial });
+    const subscription = record.data.subscription?.trialUsed ? { ...created, trialUsed: true } : created;
     return this.repository.update({ tenantId: context.tenantId, recordId, actorId: context.userId, expectedVersion: record.version,
       data: { ...record.data, subscription }, provenance: { source: "stripe-checkout", paid: false } });
   }
@@ -523,6 +531,8 @@ class BusinessService {
   async webhook(raw, signature) {
     if (!this.providers.verifyWebhook) fail("business_provider_unavailable", "Business billing webhooks are unavailable.", 503);
     const event = this.providers.verifyWebhook(raw, signature);
+    // Kyro for Business (6 Dec 2026): a subscription's later life comes as invoices and subscription changes, found by the ids put on the subscription at checkout (providers.js)
+    if (["invoice.paid", "invoice.payment_failed", "customer.subscription.deleted", "customer.subscription.updated"].includes(event.type)) return this.subscriptionEvent(event);
     if (!["checkout.session.completed", "checkout.session.async_payment_succeeded", "checkout.session.async_payment_failed", "checkout.session.expired"].includes(event.type)) return { received: true, ignored: true };
     const session = event.data?.object;
     const meta = session?.metadata || {};
@@ -531,14 +541,53 @@ class BusinessService {
     const current = record.data.subscription || {};
     if (current.sessionId !== session.id || session.client_reference_id !== [meta.nexusTenantId, meta.nexusOwnerId, meta.nexusRecordId].join(":")) fail("business_checkout_identity_mismatch", "Checkout does not belong to this record.", 409);
     if (current.eventId === event.id || (current.eventCreated || 0) > event.created) return { received: true, duplicateOrStale: true };
-    const paid = session.status === "complete" && session.payment_status === "paid";
+    // a free-first-month checkout completes with nothing to pay: Stripe has the card, and the plan starts now
+    const trialStart = current.trial === true && session.status === "complete" && session.payment_status === "no_payment_required";
+    const paid = (session.status === "complete" && session.payment_status === "paid") || trialStart;
     if (current.paid && !paid) return { received: true, ignored: true };
-    const subscription = { ...current, paid, state: paid ? "active" : session.status === "expired" ? "expired" : "pending_payment",
+    const ids = typeof session.subscription === "string" && /^sub_[A-Za-z0-9_]+$/.test(session.subscription) ? { subscriptionId: session.subscription } : {};
+    if (typeof session.customer === "string" && /^cus_[A-Za-z0-9_]+$/.test(session.customer)) ids.customerId = session.customer;
+    const started = paid && !current.paid ? frontDeskPlans.newPeriod({ ...current, usage: null }, { periodStart: new Date(event.created * 1000).toISOString(), periodEnd: "" }) : current;
+    const subscription = { ...started, ...ids, ...(trialStart ? { trialUsed: true } : {}), paid, state: paid ? "active" : session.status === "expired" ? "expired" : "pending_payment",
       providerVerified: true, eventId: event.id, eventCreated: event.created };
     await this.repository.update({ tenantId: meta.nexusTenantId, recordId: record.record_id, actorId: "stripe-webhook",
       expectedVersion: record.version, data: { ...record.data, subscription }, provenance: { source: "stripe-signed-event", eventId: event.id } });
     return { received: true };
   }
+  // a monthly invoice paid (a new month starts and its phone minutes are counted afresh), a failed payment (the plan pauses), a cancellation, or a status change
+  async subscriptionEvent(event) {
+    const object = event.data?.object || {};
+    const isInvoice = event.type.startsWith("invoice.");
+    const subscriptionId = isInvoice ? (typeof object.subscription === "string" ? object.subscription : object.parent?.subscription_details?.subscription) : object.id;
+    const meta = (isInvoice ? object.subscription_details?.metadata || object.parent?.subscription_details?.metadata : object.metadata) || {};
+    if (!/^sub_[A-Za-z0-9_]+$/.test(String(subscriptionId || "")) || !meta.nexusTenantId || !meta.nexusOwnerId || !meta.nexusRecordId || !Number.isFinite(event.created)) return { received: true, ignored: true };
+    const record = await this.repository.getOwned({ tenantId: meta.nexusTenantId, ownerId: meta.nexusOwnerId, recordId: meta.nexusRecordId });
+    const current = record.data.subscription || {};
+    // only the subscription this workspace actually paid for; the first invoice may arrive before the checkout event that names it
+    if (current.subscriptionId && current.subscriptionId !== subscriptionId) fail("business_checkout_identity_mismatch", "Subscription does not belong to this record.", 409);
+    if (current.subscriptionEventId === event.id || (current.subscriptionEventCreated || 0) > event.created) return { received: true, duplicateOrStale: true };
+    let next = { ...current, subscriptionId };
+    if (event.type === "invoice.paid") {
+      const line = object.lines?.data?.find(item => item?.period) || {};
+      const startAt = Number(line.period?.start || object.period_start), endAt = Number(line.period?.end || object.period_end);
+      const periodStart = Number.isFinite(startAt) ? new Date(startAt * 1000).toISOString() : new Date(event.created * 1000).toISOString();
+      const periodEnd = Number.isFinite(endAt) ? new Date(endAt * 1000).toISOString() : "";
+      next = current.periodStart === periodStart ? { ...next, periodEnd } : frontDeskPlans.newPeriod(next, { periodStart, periodEnd });
+      next = { ...next, paid: true, state: "active", plan: next.plan || meta.nexusPlan || "" };
+    } else if (event.type === "invoice.payment_failed") next = { ...next, paid: false, state: "past_due" };
+    else if (event.type === "customer.subscription.deleted") next = { ...next, paid: false, state: "canceled" };
+    else {
+      const status = String(object.status || "");
+      if (["past_due", "unpaid", "incomplete_expired"].includes(status)) next = { ...next, paid: false, state: "past_due" };
+      else if (status === "canceled") next = { ...next, paid: false, state: "canceled" };
+      else return { received: true, ignored: true };
+    }
+    next = { ...next, providerVerified: true, subscriptionEventId: event.id, subscriptionEventCreated: event.created };
+    await this.repository.update({ tenantId: meta.nexusTenantId, recordId: record.record_id, actorId: "stripe-webhook",
+      expectedVersion: record.version, data: { ...record.data, subscription: next }, provenance: { source: "stripe-signed-event", eventId: event.id } });
+    return { received: true };
+  }
+
 
 }
 module.exports = Object.freeze({ BusinessService, cleanInput, normalizeEditable, filesFor, DATA_SCOPE });

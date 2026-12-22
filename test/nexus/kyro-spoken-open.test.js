@@ -178,7 +178,7 @@ test("'show me a list' asks a list of what; 'show me a list of my documents / re
 });
 
 test("a card left open by an earlier request is closed by the next request, the next interview and the next tool call, and is not closed by the quiet-spell return", () => {
-  assert.match(app, /function kyroDismissStaleWorkspace\(command = ""\) \{\s*try \{ if \(document\.querySelector\("#nexus-workspace"\)\) closeNexusFunctionWindow\(\{ command: "" \}\); \} catch/);
+  assert.match(app, /function kyroDismissStaleWorkspace\(command = ""\) \{\s*(?:\/\/[^\n]*\n\s*)?if \(typeof kyroSplitMerge === "function" && kyroSplitMerge\(command\)\) return;\s*try \{ if \(document\.querySelector\("#nexus-workspace"\)\) closeNexusFunctionWindow\(\{ command: "" \}\); \} catch/);
   assert.match(app, /delete document\.body\.dataset\.genesisWorkspace; delete document\.body\.dataset\.genesisWorkspaceRequestId;/);
   assert.match(app, /async function handleNexusUnifiedBrainRuntimeCommand\(command = "", options = \{\}\) \{\s*const text = String\(command \|\| ""\)\.trim\(\);\s*if \(!text\) return false;\s*\/\/ [^\n]*\n\s*(?:\/\/ [^\n]*\n\s*)*let kyroLessonOwnsTurn = false;\n[^\n]*kyroTutorOwns\(text\)[^\n]*\n\s*if \(!kyroLessonOwnsTurn\) kyroDismissStaleWorkspace\(text\);/);
   assert.match(app, /function startKyroVoiceIntake\(definition, options = \{\}\) \{\s*if \(kyroActiveVoiceIntake\) kyroActiveVoiceIntake\.engine\.cancel\(\);\s*\/\/ [^\n]*\n\s*kyroDismissStaleWorkspace\(\);/);

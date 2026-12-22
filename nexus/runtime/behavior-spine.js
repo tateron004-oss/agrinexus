@@ -9,6 +9,7 @@ const { resolveReminderTime, describeMoment, extractAssistantReminderTask } = re
 const { setReplySw } = require("../reminders/swahili-reminder.js");
 const { toSecondPerson } = require("../reminders/second-person.js");
 const { isWomensCareSearch, WOMENS_CARE_NOTE } = require("../knowledge/womens-health-topics.js");
+const replyPager = require("../brain/reply-pager.js");
 const { isPrivateReminder } = require("../reminders/private-reminder.js");
 const { userConfirmableConsent, consentRecipient, consentSendChannel, dailyCaps, informedConfirmationPrompt, genericConfirmationPrompt, declinedReply } = require("../consent/user-confirmable-consents.js");
 const { consentLanguage } = require("../consent/consent-words.js");
@@ -26,6 +27,11 @@ class BehaviorSpine {
   }
 
   async turn({ input, context }) {
+    // Long replies come one short piece at a time (brain/reply-pager.js): "more" brings the next one. The release checks read whole replies.
+    const paging = context?.deterministicOnly !== true && !String(input?.conversationId || "").startsWith("cnv_acceptance_");
+    const rest = paging ? replyPager.next(context?.userId, input?.text) : null;
+    if (rest) return pagedEnvelope({ command: { commandId: `${input.correlationId}:more`, correlationId: input.correlationId, conversationId: input.conversationId || null },
+      plan: { goal: String(input.text || ""), application: "conversation", riskTier: "low", clarification: null, steps: [], sourceRequired: false, planningAttempts: 0, knowledge: "reply-pager", responseLanguage: rest.lang, ...rest.extra }, piece: rest });
     const planned = await this.agent.command({ input, context });
     // Only for a caller that asked for deterministic answers alone (context.deterministicOnly): there was none, so nothing was created
     // and the caller carries on with its own pipeline.
@@ -34,7 +40,11 @@ class BehaviorSpine {
     // no task to execute or render. AgentService already returned it; it used to fall through to
     // executeTask(planned.task.taskId) with no task and surface as a 503 "runtime unavailable".
     if (planned.action === "respond") {
-      return conversationEnvelope({ command: planned.command, plan: planned.plan, response: planned.response });
+      const plan = planned.plan;
+      const first = paging ? replyPager.page(context?.userId, planned.response, { plan, asked: input?.text, lang: plan?.responseLanguage || input?.locale,
+        extra: { sources: plan?.sources, offers: plan?.offers, offerLine: plan?.offerLine } }) : null;
+      if (first) return pagedEnvelope({ command: planned.command, plan, piece: first });
+      return conversationEnvelope({ command: planned.command, plan, response: planned.response });
     }
     if (planned.action === "clarify") {
       return envelope({ command: planned.command, plan: planned.plan, task: planned.task,
@@ -158,7 +168,7 @@ class BehaviorSpine {
   // The specific sentence for a business write (who is added, which invoice, what is created), the same one the spoken path gives. Never blocks the prompt: any failure falls back to the generic wording.
   async businessPromptFor(step, context) {
     if (!this.businessPreview || !context) return null;
-    try { return await this.businessPreview({ command: step.input?.command, context }); } catch { return null; }
+    try { return await this.businessPreview({ command: step.input?.command, args: step.input?.args, context }); } catch { return null; }
   }
 
   // Saying yes to that prompt is the person's consent to that one write. Bound to this task and scope, and only when the
@@ -400,6 +410,14 @@ function completedResponse(task) {
 
 // The client speaks and shows result.response for any state other than render_required, so a conversational
 // turn carries no workspace render (there is no authoritative workspace for "conversation").
+// One piece on the screen with its sources; what to do next is offered after the last piece.
+function pagedEnvelope({ command, plan, piece }) {
+  const { offers = [], offerLine, ...base } = { ...plan, ...piece.extra };
+  const paged = Object.freeze({ ...base, response: piece.response, screen: Object.freeze({ headline: piece.chunk }),
+    offers: piece.more ? [{ id: "kl-more", label: piece.moreLabel, command: "more" }] : offers || [], ...(!piece.more && offerLine ? { offerLine } : {}) });
+  return conversationEnvelope({ command, plan: paged, response: piece.response });
+}
+
 function conversationEnvelope({ command, plan, response }) {
   return Object.freeze({ schema: "nexus.behavior-turn.v1", authoritative: true, legacyFallbackUsed: false,
     commandId: command.commandId, correlationId: command.correlationId, conversationId: command.conversationId,

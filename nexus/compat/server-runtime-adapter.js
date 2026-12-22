@@ -27,6 +27,7 @@ const { createMemoryNotifications, createMemoryRepeatStore } = require("../remin
 const { createMemoryContactStore } = require("../memory/memory-contact-store.js");
 const { createMemoryRecords } = require("../health/memory-records.js");
 const { createPublicPages } = require("../pages/public-pages.js");
+const { createPhoneFrontDesk } = require("../business/phone-front-desk.js");
 
 function safeDatabaseIdentifier(value) {
   return String(value || "").replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 128);
@@ -56,6 +57,13 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
     env, logger,
     notify: async ({ tenantId, userId, key, title, body }) => { const active = await runtime(); return active.notifications.enqueue({ tenantId, userId, channel: "push", scheduledAt: new Date(), idempotencyKey: key, content: { title, body, kind: "page_answer" } }); }
   });
+  // Kyro for Business, the phone front desk: a customer calling a business's own number (see nexus/business/phone-front-desk.js; the TwiML is in server.js)
+  const phoneFrontDesk = createPhoneFrontDesk({
+    runtime: async () => { const active = await runtime(); await active.ready; return active; },
+    env, logger,
+    notify: async ({ tenantId, userId, key, title, body }) => { const active = await runtime(); return active.notifications.enqueue({ tenantId, userId, channel: "push", scheduledAt: new Date(), idempotencyKey: key, content: { title, body, kind: "phone_message" } }); }
+  });
+  const phoneFrontDeskTurn = request => phoneFrontDesk.turn(request);
   async function handle(req, res, url, send) {
     if (url.pathname.startsWith("/p/")) return publicPages.handle(req, res, url);
     if (!url.pathname.startsWith("/api/nexus/runtime")) return false;
@@ -798,7 +806,7 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
         // download route above.
         if (String(document.object_key || "").startsWith("local:")) {
           const filename = document.object_key.slice("local:".length);
-          if (!/^[0-9a-f-]+\.(json|txt|md|pdf|docx|html)$/i.test(filename)) { send(res, 404, { error: "Document not found.", code: "document_not_found" }); return true; }
+          if (!/^[0-9a-f-]+\.(json|txt|md|pdf|docx|html|csv)$/i.test(filename)) { send(res, 404, { error: "Document not found.", code: "document_not_found" }); return true; }
           const exportRoot = path.resolve(String(env.NEXUS_EXPORT_DIR || "").trim() || path.join(process.cwd(), "output", "nexus-exports"));
           const filePath = path.join(exportRoot, filename);
           if (!filePath.startsWith(exportRoot)) { send(res, 403, { error: "Forbidden.", code: "path_traversal_rejected" }); return true; }
@@ -1008,7 +1016,7 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
       return String(rows.map(row => row.content).find(fact => fact && fact.kind === "location" && typeof fact.value === "string" && fact.value)?.value || "");
     } catch { return ""; }
   }
-  return Object.freeze({ handle, status, businessRequest, healthReadingsStoreFor, savedTownFor, behaviorTurnRequest, behaviorAcknowledgeRequest, behaviorConfirmRequest, requestDeletionRequest, repeatReminderTurnRequest, deliveryRemindersFor, contactBookFor, memoryHealthReadingRecords: memoryReadings });
+  return Object.freeze({ handle, status, businessRequest, healthReadingsStoreFor, savedTownFor, behaviorTurnRequest, behaviorAcknowledgeRequest, behaviorConfirmRequest, requestDeletionRequest, repeatReminderTurnRequest, deliveryRemindersFor, contactBookFor, phoneFrontDeskTurn, memoryHealthReadingRecords: memoryReadings });
 }
 
 async function runObjectiveProbe(probe, { active, env, releaseSha }) {
@@ -1183,7 +1191,7 @@ async function executeProductionFaultIsolation({ active, principal, releaseSha, 
 }
 
 const DOCUMENT_CONTENT_TYPES = Object.freeze({ json: "application/json", txt: "text/plain", md: "text/markdown",
-  pdf: "application/pdf", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", html: "text/html; charset=utf-8" });
+  pdf: "application/pdf", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", html: "text/html; charset=utf-8", csv: "text/csv; charset=utf-8" });
 function contentTypeForFormat(format) { return DOCUMENT_CONTENT_TYPES[String(format || "").toLowerCase()] || "application/octet-stream"; }
 function formatDocumentSummary(row) {
   // the design (flyer, newsletter, email, ...) a document was made in, so the screen can offer pictures and the other file types for it
