@@ -62,6 +62,11 @@ function createKoachLearnCatalog({ fetchImpl = (...args) => fetch(...args), now 
         }));
       });
     },
+    // The courses a new learner starts with, by kind of work: ONE list for the whole of Koach Learn (koachlearn-catalog site/starters.json), read here by "help me choose" and by the course pages for their "Start here" mark.
+    // The raw answer is returned; knowledge/course-choice.js checks it and falls back to its own list when it is missing or wrong.
+    starters() {
+      return keep("starters", async () => timed(`${base}/starters.json`));
+    },
     meta() {
       return keep("meta", async () => {
         const body = await timed(`${base}/data/meta.json`);

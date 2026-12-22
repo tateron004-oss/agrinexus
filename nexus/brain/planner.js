@@ -245,7 +245,9 @@ class OpenEndedPlanner {
     if (step < 3) return this.chooseAsk(command, { ...state, step: step + 1, answers, misses: 0 });
     shortPages.delete(key);
     const list = await this.koachLearn.courses(lang).catch(() => []);
-    const found = state.career ? careerPath.careerResult(courseChoice.found(list, answers, lang), lang) : courseChoice.found(list, answers, lang);
+    // (the starting courses are the one list the whole of Koach Learn shares; when it cannot be read the quiz uses its own copy)
+    const starters = typeof this.koachLearn.starters === "function" ? await this.koachLearn.starters().catch(() => null) : null;
+    const found = state.career ? careerPath.careerResult(courseChoice.found(list, answers, lang, lang, starters), lang) : courseChoice.found(list, answers, lang, lang, starters);
     if (!found) return this.studyPlan(command, courseChoice.textFor(lang, "unavailable"), { knowledge: "koachlearn-choose:unavailable", responseLanguage: lang });
     return this.shortCourses(command, { kind: "courses", found, offset: 0, finished: await this.koachLearnFinishedIds(command) });
   }

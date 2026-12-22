@@ -108,18 +108,31 @@ function readWork(text) {
   return WORK.find(id => WORK_WORDS[id].test(said)) || null;
 }
 
+// The courses a new learner starts with, by kind of work, are ONE list for the whole of Koach Learn: koachlearn-catalog's site/starters.json, which the course pages also read for their "Start here" mark.
+// `starters` is that file as read; anything missing or wrong for a kind of work falls back to the list above (so the quiz still answers when the catalogue cannot be reached, and a mistyped file cannot break it).
+function startersFrom(raw) {
+  const out = {};
+  for (const work of WORK) {
+    const given = raw && raw.start && Array.isArray(raw.start[work]) ? raw.start[work] : [];
+    const ids = [...new Set(given.filter(id => typeof id === "string" && /^[a-z0-9][a-z0-9-]{1,80}$/.test(id)))].slice(0, 3);
+    out[work] = ids.length ? ids : [...COURSES[work].start];
+  }
+  return out;
+}
+
 // The courses for these answers, in the order to show them: a new or part-way learner starts with the basics, a learner who wants to go further with the next steps; then what is left of the topic, up to six.
-function courseIds({ work, level = 1 }) {
+function courseIds({ work, level = 1 }, starters = null) {
   const set = COURSES[work];
   if (!set) return [];
-  const ids = level >= 3 ? [...set.next, ...set.start] : [...set.start, ...set.next];
+  const start = starters ? startersFrom(starters)[work] : set.start;
+  const ids = level >= 3 ? [...set.next, ...start] : [...start, ...set.next];
   return [...new Set(ids)].slice(0, MOST);
 }
 // A "found" result (nexus/knowledge/koachlearn-courses.js) of this plan's courses, by their names in the catalogue of this language; the topic's other courses make up the number when one is not in that language.
-function found(courses, answers, lang, courseLang = lang) {
+function found(courses, answers, lang, courseLang = lang, starters = null) {
   const set = COURSES[answers.work];
   const byName = new Map((Array.isArray(courses) ? courses : []).map(course => [course.g, course]));
-  const chosen = courseIds(answers).map(id => byName.get(id)).filter(Boolean);
+  const chosen = courseIds(answers, starters).map(id => byName.get(id)).filter(Boolean);
   if (set && chosen.length < MOST) {
     for (const course of courses || []) {
       if (chosen.length >= MOST) break;
@@ -131,4 +144,4 @@ function found(courses, answers, lang, courseLang = lang) {
   return { kind: "found", replyLang: lang, courseLang, terms: [], topic: "", total: chosen.length, courses: chosen, head: textFor(lang, "head"), ...(reading >= 2 ? { tail: textFor(lang, "tail") } : {}) };
 }
 
-module.exports = Object.freeze({ question, intro, hint, textFor, readNumber, readWork, courseIds, found, WORK, COURSES, OPTIONS, TEXT });
+module.exports = Object.freeze({ question, intro, hint, textFor, readNumber, readWork, courseIds, startersFrom, found, WORK, COURSES, OPTIONS, TEXT });

@@ -183,3 +183,52 @@ test("the course pages on koachlearn.com offer \"not sure which course?\" in all
   assert.match(app, /\$\("pick"\)\.href = `\$\{KYRO\}\?choose=\$\{state\.lang\}`/);
   assert.match(app, /\?study=\$\{state\.lang\}/, "\"Study with Kyro\" is unchanged");
 });
+
+// 22 December 2026: the courses a new learner starts with are ONE list for the whole of Koach Learn (koachlearn-catalog site/starters.json). The quiz reads it; its own list is the fallback.
+// (invented course names throughout)
+test("the shared starting list is checked: a good one is used, anything wrong for a kind of work falls back to the quiz's own", () => {
+  const own = choice.startersFrom(null);
+  for (const work of choice.WORK) assert.deepEqual(own[work], choice.COURSES[work].start, `${work} falls back to its own list`);
+  const shared = choice.startersFrom({ start: { farm: ["sample-new-farm", "agri-soil-health", "sample-new-farm", "a-third", "a-fourth"], biz: "not a list", job: [], lead: ["Bad Name!", 7, null, "../x"], tech: ["sample-tech-one"] } });
+  assert.deepEqual(shared.farm, ["sample-new-farm", "agri-soil-health", "a-third"], "no repeats, at most three");
+  assert.deepEqual(shared.biz, choice.COURSES.biz.start, "not a list: its own");
+  assert.deepEqual(shared.job, choice.COURSES.job.start, "empty: its own");
+  assert.deepEqual(shared.lead, choice.COURSES.lead.start, "only bad names: its own");
+  assert.deepEqual(shared.tech, ["sample-tech-one"]);
+  assert.deepEqual(shared.youth, choice.COURSES.youth.start, "missing: its own");
+  assert.deepEqual(choice.courseIds({ work: "farm", level: 1 }, { start: { farm: ["sample-new-farm"] } }).slice(0, 2), ["sample-new-farm", choice.COURSES.farm.next[0]]);
+  assert.deepEqual(choice.courseIds({ work: "farm", level: 1 }).slice(0, 3), choice.COURSES.farm.start, "no shared list: its own");
+});
+
+function catalogWith(startersAnswer) {
+  const extra = lang => ({ i: 5000, n: `Sample sample-new-farm (${lang})`, c: 46, s: "one thing", d: "", g: "sample-new-farm", o: {} });
+  return kl.createKoachLearnCatalog({ fetchImpl: async url => {
+    if (String(url).endsWith("/starters.json")) return startersAnswer;
+    const file = String(url).split("/data/")[1]; const lang = String(file).replace(".json", "");
+    return { ok: true, status: 200, json: async () => (file === "meta.json" ? { counts: {}, categories: [] } : LANGS.includes(lang) ? [...coursesIn(lang), extra(lang)] : []) };
+  } });
+}
+async function askFarm(actor, catalogue) {
+  const planner = new OpenEndedPlanner({ model: { plan: async () => { throw new Error("no model"); }, respond: async () => null }, tools: { list: async () => [] },
+    memory: Object.assign(fakeMemory(), { search: async () => [] }), koachLearn: catalogue });
+  const ask = text => planner.plan({ command: { text, tenantId: "choose", actorId: actor, locale: "en" }, context: { timeZone: "UTC" } });
+  await ask("I don't know what course to take"); await ask("farming"); await ask("2");
+  return names(await ask("1"));
+}
+
+test("the quiz starts a farmer on the shared list when the catalogue has one, and on its own list when it has not", async () => {
+  const shared = await askFarm("shared-list", catalogWith({ ok: true, status: 200, json: async () => ({ start: { farm: ["sample-new-farm", "agri-soil-health", "agri-livestock-health"] } }) }));
+  assert.deepEqual(shared, ["1. Sample sample-new-farm (en)", "2. Sample agri-soil-health (en)", "3. Sample agri-livestock-health (en)"], "the shared list, in its order");
+  const down = await askFarm("list-down", catalogWith({ ok: false, status: 503, json: async () => ({}) }));
+  assert.deepEqual(down, ["1. Sample agri-soil-health (en)", "2. Sample agri-staple-crop-husbandry (en)", "3. Sample agri-livestock-health (en)"], "the catalogue did not answer: its own list");
+  const wrong = await askFarm("list-wrong", catalogWith({ ok: true, status: 200, json: async () => ["not", "an", "object"] }));
+  assert.deepEqual(wrong, down, "a list of the wrong shape is ignored");
+});
+
+test("the catalogue reader hands the shared list over as read, and keeps the last good copy when a refresh fails", async () => {
+  let answer = { ok: true, status: 200, json: async () => ({ start: { farm: ["sample-new-farm"] } }) }; let clock = 0;
+  const reader = kl.createKoachLearnCatalog({ now: () => clock, ttlMs: 1000, fetchImpl: async url => { assert.match(String(url), /\/starters\.json$/); return answer; } });
+  assert.deepEqual((await reader.starters()).start.farm, ["sample-new-farm"]);
+  answer = { ok: false, status: 500, json: async () => ({}) }; clock = 5000;
+  assert.deepEqual((await reader.starters()).start.farm, ["sample-new-farm"], "the last good copy");
+});
