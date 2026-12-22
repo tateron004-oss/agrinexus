@@ -1,0 +1,68 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const classroom = require("../../public/kyro-classroom.js");
+
+// The classroom inside a Koach Learn page (owner, 22 December 2026: "cut the tutor box down to a simple classroom. reduce all confusion").
+
+const root = path.resolve(__dirname, "..", "..");
+const read = file => fs.readFileSync(path.join(root, file), "utf8");
+const LANGUAGES = ["en", "es", "fr", "pt", "sw", "ha", "yo", "ig", "ar", "am"];
+
+test("every button and line of the classroom is in all ten languages", () => {
+  const keys = Object.keys(classroom.WORDS.en).sort();
+  for (const lang of LANGUAGES) {
+    assert.deepEqual(Object.keys(classroom.words(lang)).sort(), keys, lang);
+    for (const key of keys) {
+      assert.ok(classroom.words(lang)[key].trim(), `${lang}.${key}`);
+      if (lang !== "en") assert.notEqual(classroom.words(lang)[key], classroom.WORDS.en[key], `${lang}.${key} is still English`);
+    }
+  }
+  assert.equal(classroom.words("zz"), classroom.WORDS.en);
+});
+
+test("the lesson comes from the Koach Learn link, and is remembered for a reload", () => {
+  assert.deepEqual(classroom.lessonAsked("?study=ar:internet-basics"), { lang: "ar", slug: "internet-basics" });
+  assert.deepEqual(classroom.lessonAsked("", "en:internet-basics"), { lang: "en", slug: "internet-basics" });
+  assert.deepEqual(classroom.lessonAsked("?study=<script>", ""), null);
+  assert.equal(classroom.lessonAsked(""), null);
+  assert.equal(classroom.openCommand({ lang: "es", slug: "internet-basics" }), "Study course internet-basics es");
+});
+
+test("a quick-check question gets big number buttons, and a list of steps does not", () => {
+  assert.deepEqual(classroom.answerNumbers("Quick check: what is the internet? 1) A network 2) A phone 3) A game"), [1, 2, 3]);
+  assert.deepEqual(classroom.answerNumbers("Which one is the web?\n1. Pages you visit\n2. The cable"), [1, 2]);
+  assert.deepEqual(classroom.answerNumbers("ما هو الإنترنت؟ ١) شبكة ٢) هاتف"), [1, 2]);
+  assert.deepEqual(classroom.answerNumbers("Do this: 1. Open settings. 2. Tap Wi-Fi. Ready?"), []);
+  assert.deepEqual(classroom.answerNumbers("The internet links computers. It costs 1.5 dollars."), []);
+});
+
+test("Kyro opened by itself is not turned into a classroom", () => {
+  const added = [];
+  const page = { location: { search: "?study=en:internet-basics" }, sessionStorage: { getItem: () => null, setItem: () => added.push("kept") }, document: {} };
+  page.parent = page; // (not inside another page)
+  assert.equal(classroom.install(page), false);
+  assert.equal(classroom.install({ parent: {}, location: { search: "" }, sessionStorage: page.sessionStorage, document: {} }), false, "framed without a lesson");
+  assert.deepEqual(added, []);
+});
+
+test("the classroom loads before the app and works without a signal", () => {
+  const html = read("public/index.html");
+  const at = html.indexOf("/kyro-classroom.js?v=");
+  assert.ok(at > 0 && at < html.indexOf("</head>"), "read in the head, before app.js tidies the address");
+  const asked = html.match(/\/kyro-classroom\.js\?v=[\w-]+/)[0];
+  assert.ok(read("public/sw.js").includes(asked), "the offline copy holds the same version");
+});
+
+test("the classroom uses the page's own lesson, voice and microphone", () => {
+  const app = read("public/app.js");
+  const own = read("public/kyro-classroom.js");
+  for (const name of ["handleNexusUnifiedBrainRuntimeCommand", "realtimeVoiceActive", "kyroSpeakPageLine"]) {
+    assert.match(app, new RegExp(`function ${name}\\(`), name);
+    assert.ok(own.includes(name), name);
+  }
+  for (const mark of ["data-kyro-tutor-box", "data-kyro-test-answer", "data-kyro-certificate", "data-kyro-lesson-media", "data-kyro-slide-next"]) assert.ok(app.includes(mark), mark);
+  assert.ok(read("public/index.html").includes("nexusPermanentMicrophoneBtn"));
+});
