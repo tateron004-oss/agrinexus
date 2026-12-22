@@ -166,7 +166,7 @@ test("country job links: Nigeria, Kenya, Ghana, South Africa and the 21 Dec batc
   assert.equal(ke[ke.length - 1].url, "https://neaims.go.ke/");
   assert.match(ke[ke.length - 1].name, /Mamlaka ya Taifa ya Ajira ya Kenya/);
   for (const lang of ["en", "es", "fr", "ar", "sw", "ha", "am", "yo", "ig", "pt"]) {
-    for (const country of ["Nigeria", "Kenya", "Ghana", "South Africa", "Tanzania", "Uganda", "Ethiopia", "Rwanda", "DR Congo", "Cameroon", "Côte d'Ivoire", "Angola", "Zambia", "Zimbabwe", "Egypt", "Senegal"]) {
+    for (const country of ["Nigeria", "Kenya", "Ghana", "South Africa", "Tanzania", "Uganda", "Ethiopia", "Rwanda", "DR Congo", "Cameroon", "Côte d'Ivoire", "Angola", "Zambia", "Zimbabwe", "Egypt", "Senegal", "Malawi"]) {
       const last = career.jobLinks({ country, lang }).pop();
       assert.ok(last.name && last.name.length > 10, `${country} ${lang} has a name`);
       assert.match(last.url, /^https:\/\//);
@@ -184,7 +184,7 @@ test("country job links: Nigeria, Kenya, Ghana, South Africa and the 21 Dec batc
   assert.equal(career.jobLinks({ country: "Rwanda", lang: "fr" }).pop().name, "Rwanda: portail des emplois publics (MIFOTRA)");
   assert.equal(career.jobLinks({ country: "Tanzania", lang: "en" }).pop().name, "Tanzania: government jobs portal (Ajira)", "named as government jobs, so nobody expects the whole job market");
   // countries whose official site could not be confirmed (or whose certificate is not trusted) get the search only; bare "Congo" is ambiguous
-  for (const country of ["Morocco", "Mozambique", "Malawi", "Congo", "Republic of the Congo"]) assert.equal(career.jobLinks({ country }).length, 1, `${country} has no checked service`);
+  for (const country of ["Morocco", "Mozambique", "Congo", "Republic of the Congo"]) assert.equal(career.jobLinks({ country }).length, 1, `${country} has no checked service`);
   assert.equal(career.jobLinks({ country: "Zimbabwe", lang: "en" }).pop().name, "Zimbabwe: government jobs portal (PSC)");
   assert.equal(career.jobLinks({ country: "Zambia", lang: "en" }).pop().name, "Zambia: labour market information site (LMIS)", "named for what it is, not as a job board");
   assert.match(career.jobLinks({ country: "Egypt", lang: "en" }).pop().url, /^https:\/\/www\.labour\.gov\.eg\/en\//);
@@ -192,6 +192,8 @@ test("country job links: Nigeria, Kenya, Ghana, South Africa and the 21 Dec batc
   assert.equal(career.jobLinks({ country: "EG", lang: "fr" }).pop().name, "Égypte: service public de l'emploi (labour.gov.eg)");
   assert.equal(career.jobLinks({ country: "Senegal", lang: "fr" }).pop().url, "https://emploijeunes.sn/");
   assert.equal(career.jobLinks({ country: "Sénégal", lang: "fr" }).pop().name, "Sénégal: agence emploi jeunes (ANPEJ)");
+  assert.equal(career.jobLinks({ country: "Malawi", lang: "en" }).pop().url, "https://dhrmd.gov.mw/");
+  assert.equal(career.jobLinks({ country: "Malawi", lang: "en" }).pop().name, "Malawi: government jobs portal (DHRMD)");
   // the dead-certificate site is never offered
   assert.ok(!career.COUNTRY_SERVICES.some(service => /nde\.gov\.ng/.test(service.url)));
 });
