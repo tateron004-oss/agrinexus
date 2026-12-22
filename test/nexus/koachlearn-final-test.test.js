@@ -72,7 +72,7 @@ test("a certificate: a number of 8 clear letters and digits, kept with the learn
   assert.equal(cert.cleanName("Jina langu ni Juma Mwangi"), "Juma Mwangi");
   assert.equal(cert.cleanName("Adébáyọ̀ Ọlá"), "Adébáyọ̀ Ọlá");
   assert.equal(cert.cleanName("12345"), "");
-  assert.match(cert.certificateUrl(one.number, {}), /^https:\/\/nexus-genesis-certified\.onrender\.com\/certificate\.html#[A-Z0-9]{8}$/);
+  assert.match(cert.certificateUrl(one.number, {}), /^https:\/\/learn\.koachlearn\.com\/certificate\.html#[A-Z0-9]{8}$/);
 });
 
 // ---- through the planner: a learner who does not pass, goes over what was missed, tries again, passes, and gets a certificate ----

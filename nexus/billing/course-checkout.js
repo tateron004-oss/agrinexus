@@ -3,7 +3,7 @@
 // Nothing is granted on the page's word: a purchase is granted only after the provider itself says the payment is complete -- by asking the provider (confirm), or from a
 // Stripe webhook whose signature checks out. The amount and currency paid must be exactly the plan's price, worked out again here from the price list, never from the page.
 //
-// Settings (Render): STRIPE_SECRET_KEY, PAYSTACK_SECRET_KEY, KOACHLEARN_STRIPE_WEBHOOK_SECRET (optional backup for a closed tab), KOACHLEARN_RETURN_ORIGIN (default: the live site).
+// Settings (Render): STRIPE_SECRET_KEY, PAYSTACK_SECRET_KEY, KOACHLEARN_STRIPE_WEBHOOK_SECRET (optional backup for a closed tab), KOACHLEARN_RETURN_PAGE (default: the Koach Learn lesson page).
 const crypto = require("crypto");
 const plans = require("./course-plans.js");
 
@@ -15,7 +15,8 @@ class CheckoutError extends Error { constructor(code, message, status = 400) { s
 function createCourseCheckout({ env = process.env, fetchImpl = globalThis.fetch, now = () => Date.now(), randomId = () => crypto.randomBytes(9).toString("hex") } = {}) {
   const stripeKey = String(env.STRIPE_SECRET_KEY || "");
   const paystackKey = String(env.PAYSTACK_SECRET_KEY || "");
-  const origin = (() => { try { const u = new URL(env.KOACHLEARN_RETURN_ORIGIN || env.NEXUS_PUBLIC_ORIGIN || "https://nexus-genesis-certified.onrender.com"); return u.origin; } catch { return "https://nexus-genesis-certified.onrender.com"; } })();
+  // Back from paying, the learner lands on the Koach Learn lesson page, never on Kyro's own address (owner, 22 Dec 2026). That page hands the reference to Kyro, open inside it.
+  const returnPage = (() => { try { const u = new URL(env.KOACHLEARN_RETURN_PAGE); if (u.protocol === "https:") return u.origin + u.pathname; } catch { /* the live page */ } return "https://koachlearn.com/courses/learn.html"; })();
   const providerFor = currency => (currency === "NGN" || currency === "KES" ? "paystack" : "stripe");
   const ready = currency => (providerFor(currency) === "paystack" ? Boolean(paystackKey) : Boolean(stripeKey));
 
@@ -36,7 +37,7 @@ function createCourseCheckout({ env = process.env, fetchImpl = globalThis.fetch,
     if (providerFor(list.currency) === "stripe") {
       const form = new URLSearchParams({ mode: "payment", "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": "usd",
         "line_items[0][price_data][unit_amount]": String(plan.amount), "line_items[0][price_data][product_data][name]": PLAN_NAMES[plan.id],
-        client_reference_id: userId, success_url: `${origin}/?koachlearn_paid=stripe&ref={CHECKOUT_SESSION_ID}`, cancel_url: `${origin}/?koachlearn_paid=cancelled` });
+        client_reference_id: userId, success_url: `${returnPage}?koachlearn_paid=stripe&ref={CHECKOUT_SESSION_ID}`, cancel_url: `${returnPage}?koachlearn_paid=cancelled` });
       // Stripe's Managed Payments (Stripe as the seller of record) is on by default for new accounts and adds 3.5% to every sale, which the prices do not cover
       // (each keeps $3 a course on the normal card fee). Off for each checkout here (owner, 3 Dec 2026: turn it off; ask an accountant about foreign VAT).
       form.set("managed_payments[enabled]", "false");
@@ -52,7 +53,7 @@ function createCourseCheckout({ env = process.env, fetchImpl = globalThis.fetch,
     const reference = `kl_${randomId()}`;
     const result = await call("https://api.paystack.co/transaction/initialize", { method: "POST",
       headers: { authorization: `Bearer ${paystackKey}`, "content-type": "application/json" },
-      body: JSON.stringify({ email, amount: plan.amount, currency: list.currency, reference, callback_url: `${origin}/?koachlearn_paid=paystack`, metadata: meta }) });
+      body: JSON.stringify({ email, amount: plan.amount, currency: list.currency, reference, callback_url: `${returnPage}?koachlearn_paid=paystack`, metadata: meta }) });
     let url; try { url = new URL(result?.data?.authorization_url); } catch { throw new CheckoutError("provider_error", "The payment provider gave no checkout page.", 502); }
     if (url.protocol !== "https:" || !/(^|\.)paystack\.(com|co)$/.test(url.hostname)) throw new CheckoutError("provider_error", "The payment provider gave an unexpected checkout page.", 502);
     return { provider: "paystack", reference, url: url.href, amount: plan.amount, currency: list.currency, plan: plan.id };
@@ -110,7 +111,7 @@ function createCourseCheckout({ env = process.env, fetchImpl = globalThis.fetch,
 
   // Naira and shillings only when a provider can take them (no Paystack key: Nigeria and Kenya pay in dollars through Stripe).
   const localCurrency = () => Boolean(paystackKey);
-  return Object.freeze({ start, confirm, stripeWebhook, purchaseFrom, ready, providerFor, origin, localCurrency });
+  return Object.freeze({ start, confirm, stripeWebhook, purchaseFrom, ready, providerFor, returnPage, localCurrency });
 }
 
 module.exports = Object.freeze({ createCourseCheckout, CheckoutError, PLAN_NAMES });

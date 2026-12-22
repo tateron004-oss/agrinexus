@@ -121,7 +121,7 @@ test("Stripe takes dollars and Paystack takes naira and shillings; the price is 
   assert.equal(form.get("line_items[0][price_data][unit_amount]"), "17900");
   assert.equal(form.get("metadata[userId]"), "u1");
   assert.equal(form.get("metadata[listKey]"), "1|any|USD");
-  assert.match(form.get("success_url"), /\?koachlearn_paid=stripe&ref=\{CHECKOUT_SESSION_ID\}$/);
+  assert.match(form.get("success_url"), /^https:\/\/koachlearn\.com\/courses\/learn\.html\?koachlearn_paid=stripe&ref=\{CHECKOUT_SESSION_ID\}$/);
   const ok = await co.confirm({ provider: "stripe", reference: us.reference });
   assert.equal(ok.paid, true);
   assert.deepEqual([ok.purchase.plan, ok.purchase.courses, ok.purchase.voiceMinutes, ok.purchase.userId], ["course10", 10, 900, "u1"]);
@@ -130,7 +130,7 @@ test("Stripe takes dollars and Paystack takes naira and shillings; the price is 
   assert.equal(ng.provider, "paystack");
   const body = JSON.parse(p.calls.at(-1).body);
   assert.deepEqual([body.amount, body.currency, body.reference, body.metadata.listKey], [2470000, "NGN", "kl_abc123def456", "3|full|NGN"]);
-  assert.match(body.callback_url, /\?koachlearn_paid=paystack$/);
+  assert.match(body.callback_url, /^https:\/\/koachlearn\.com\/courses\/learn\.html\?koachlearn_paid=paystack$/);
   assert.equal((await co.confirm({ provider: "paystack", reference: ng.reference })).purchase.voiceMinutes, 90);
   await assert.rejects(() => co.start({ tenantId: "t", userId: "u3", email: "", country: "Kenya", lang: "sw", planId: "course1" }), /email/, "Paystack needs an email for the receipt");
 

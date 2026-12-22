@@ -238,7 +238,7 @@ function minutesText(lang, n) {
   return total < 60 ? dashboardText(lang, "min", { n: total }) : dashboardText(lang, "hours", { h: Math.floor(total / 60), m: total % 60 });
 }
 function dashboardUrl(env = process.env, lang = "en") {
-  let origin = "https://nexus-genesis-certified.onrender.com";
+  let origin = "https://learn.koachlearn.com";
   try { origin = new URL(env.KOACHLEARN_RETURN_ORIGIN || env.NEXUS_PUBLIC_ORIGIN || origin).origin; } catch { /* the live site */ }
   return `${origin}/learning.html?lang=${encodeURIComponent(lang)}`;
 }

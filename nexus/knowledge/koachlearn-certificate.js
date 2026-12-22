@@ -28,7 +28,7 @@ function cleanName(said) {
 }
 
 function certificateUrl(number, env = process.env) {
-  let origin = "https://nexus-genesis-certified.onrender.com";
+  let origin = "https://learn.koachlearn.com";
   try { origin = new URL(env.KOACHLEARN_RETURN_ORIGIN || env.NEXUS_PUBLIC_ORIGIN || origin).origin; } catch { /* the live site */ }
   return `${origin}/certificate.html#${normal(number)}`;
 }
