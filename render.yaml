@@ -205,7 +205,7 @@ services:
       - key: OPENAI_MODEL
         value: gpt-5.4-mini
       - key: OPENAI_TRANSCRIBE_MODEL
-        value: gpt-4o-mini-transcribe
+        value: gpt-transcribe
       - key: OPENAI_TTS_MODEL
         value: gpt-realtime-2.1-mini
       - key: OPENAI_TTS_VOICE

@@ -19956,9 +19956,8 @@ async function phoneRecordedSpeech(body, language = "", env = process.env) {
     }
     if (!response.ok) return "";
     const audioBase64 = Buffer.from(await response.arrayBuffer()).toString("base64");
-    // (the transcriber takes no language code for Hausa, Amharic, Yoruba and Igbo; a hint written in the language is what made it hear them, as for the live voice)
-    const hint = OPENAI_NATIVE_TRANSCRIPTION_HINTS[language];
-    const heard = await openAiTranscribeAudio({ audioBase64, mimeType: "audio/wav", filename: "caller.wav", language: language === "sw" ? "sw" : undefined, prompt: hint, model: "gpt-4o-transcribe" });
+    // (a hint written in the language is what made it hear Hausa, Amharic, Yoruba and Igbo; the languages and words to listen for are those of the live voice)
+    const heard = await openAiTranscribeAudio({ audioBase64, mimeType: "audio/wav", filename: "caller.wav", language: language || undefined, prompt: OPENAI_NATIVE_TRANSCRIPTION_HINTS[language] });
     return String(heard?.transcript || "");
   } catch {
     return "";
@@ -20177,8 +20176,12 @@ async function openAiTranscribeAudio({ audioBase64, mimeType = "audio/webm", fil
   const bytes = Buffer.from(String(audioBase64).replace(/^data:[^,]+,/, ""), "base64");
   const form = new FormData();
   form.append("file", new Blob([bytes], { type: mimeType }), filename);
-  form.append("model", model || process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe");
-  if (language) form.append("language", language);
+  const used = kyroSpeech.transcribeModel(model || process.env.OPENAI_TRANSCRIBE_MODEL);
+  form.append("model", used);
+  if (language && kyroSpeech.takesKeywords(used)) {
+    for (const code of openAiTranscriptionLanguages(language) || []) form.append("languages[]", code);
+    for (const word of openAiTranscriptionKeywords(language)) form.append("keywords[]", word);
+  } else if (language) form.append("language", language);
   if (prompt) form.append("prompt", prompt);
   const response = await fetch("https://api.openai.com/v1/audio/transcriptions", {
     method: "POST",
@@ -20188,9 +20191,9 @@ async function openAiTranscribeAudio({ audioBase64, mimeType = "audio/webm", fil
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.error?.message || `OpenAI transcription failed: ${response.status}`);
   return {
-    transcript: payload.text || "",
+    transcript: String(payload.text || "").replace(/\uFFFD+/g, ""),
     provider: "openai-audio-transcriptions",
-    model: process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe"
+    model: used
   };
 }
 
@@ -21116,15 +21119,48 @@ function openAiRealtimeTranscriptionCode(language = "en") {
   return String(language || "en").trim().toLowerCase().split(/[-_]/)[0];
 }
 function openAiRealtimeTranscriptionModel(language = "en", env = process.env) {
-  if (OPENAI_NATIVE_TRANSCRIPTION_HINTS[openAiRealtimeTranscriptionCode(language)]) return String(env.OPENAI_REALTIME_NATIVE_TRANSCRIBE_MODEL || "gpt-4o-transcribe").trim() || "gpt-4o-transcribe";
-  // (Swahili, Arabic, French, Spanish and Portuguese too: the small model misheard their short commands, 14 Dec 2026)
-  if (OPENAI_COMMAND_HINTS[openAiRealtimeTranscriptionCode(language)]) return String(env.OPENAI_REALTIME_COMMAND_TRANSCRIBE_MODEL || "gpt-4o-transcribe").trim() || "gpt-4o-transcribe";
-  return String(env.OPENAI_REALTIME_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe").trim() || "gpt-4o-mini-transcribe";
+  const code = openAiRealtimeTranscriptionCode(language);
+  if (OPENAI_NATIVE_TRANSCRIPTION_HINTS[code]) return kyroSpeech.transcribeModel(env.OPENAI_REALTIME_NATIVE_TRANSCRIBE_MODEL);
+  if (OPENAI_COMMAND_HINTS[code]) return kyroSpeech.transcribeModel(env.OPENAI_REALTIME_COMMAND_TRANSCRIBE_MODEL);
+  return kyroSpeech.transcribeModel(env.OPENAI_REALTIME_TRANSCRIBE_MODEL);
+}
+// The words to listen for: the assistant's names and each language's own commands (the same ones its hint above names).
+const OPENAI_TRANSCRIPTION_KEYWORDS = {
+  en: ["Close the screen", "Kisumu", "Nairobi", "Nakuru", "Mombasa", "Lagos", "Stockton", "Sacramento", "maize", "sorghum", "cassava"],
+  sw: ["fungua kujifunza", "ghairi", "nisaidie", "nitafutie kozi"],
+  ar: ["إلغاء", "افتح قسم التعلم", "ساعدني", "ابحث لي عن دورة"],
+  fr: ["annuler", "ouvre l'apprentissage", "aide-moi", "trouve-moi un cours"],
+  es: ["cancelar", "abre aprendizaje", "ayúdame", "búscame un curso"],
+  pt: ["cancelar", "abre aprendizagem", "ajude-me", "procure um curso"],
+  ha: ["buɗe koyo", "soke", "taimake ni", "nemo min kwas"],
+  am: ["ትምህርት ክፈት", "ሰርዝ", "የንግድ እቅድ", "እንድጽፍ እርዳኝ"],
+  yo: ["ṣí ẹ̀kọ́", "fagilé", "kọ ètò ìṣòwò", "ràn mí lọ́wọ́ láti kọ"],
+  ig: ["mepee mmụta", "kagbuo", "dee atụmatụ azụmahịa", "nyere m aka dee", "chọta ọmụmụ ihe"]
+};
+function openAiTranscriptionKeywords(language = "en") {
+  const code = openAiRealtimeTranscriptionCode(language);
+  return ["Kyro", "AgriNexus", "Koach Learn", ...(code === "en" ? [] : ["Switch to English"]), ...(OPENAI_TRANSCRIPTION_KEYWORDS[code] || [])];
+}
+// The new transcriber takes no code for Hausa, Amharic, Yoruba or Igbo (their hint and words do that). English is always expected beside the person's own language, for "Switch to English".
+function openAiTranscriptionLanguages(language = "en") {
+  const code = openAiRealtimeTranscriptionCode(language);
+  return OPENAI_TRANSCRIPTION_LANGUAGES.has(code) ? [...new Set([code, "en"])] : undefined;
 }
 function openAiRealtimeTranscriptionHint(language = "en") {
   const code = openAiRealtimeTranscriptionCode(language);
   const switches = !OPENAI_NATIVE_TRANSCRIPTION_HINTS[code] && OPENAI_COMMAND_HINTS[code] ? " English: Switch to English, Hausa, Amharic, Yoruba, Igbo, Kiswahili, French, Arabic, Spanish or Portuguese. Close the screen." : "";
   return `${OPENAI_NATIVE_TRANSCRIPTION_HINTS[code] || OPENAI_REALTIME_TRANSCRIPTION_HINT}${OPENAI_COMMAND_HINTS[code] || ""}${switches}`;
+}
+
+function openAiRealtimeTranscription(language = "en", env = process.env) {
+  const model = openAiRealtimeTranscriptionModel(language, env);
+  // A short hint (it heard "Close it" as "Flows it", "Kisumu" as "Hisumu", "maize" as "maze"): the assistant's name, Koach Learn and the four course languages it misheard ("Hausa courses" as "how the course", "Koach Learn" as "Coach Learn": live voice run, 25 Nov), the towns and crops people name, and the short commands. For Hausa, Amharic, Yoruba and Igbo the hint is in that language (OPENAI_NATIVE_TRANSCRIPTION_HINTS).
+  const prompt = openAiRealtimeTranscriptionHint(language);
+  if (kyroSpeech.takesKeywords(model)) return { model, languages: openAiTranscriptionLanguages(language), keywords: openAiTranscriptionKeywords(language), prompt };
+  // The speech-to-text language, only for the languages OpenAI accepts here. It refused the whole voice session as invalid for "ha" (and "am", "yo"), so a Hausa, Amharic
+  // or Yoruba speaker had no voice at all, while Igbo, sent without one, worked (live check, 25 Nov 2026). For the others the language is left out and found from the speech;
+  // JSON leaves an undefined value out.
+  return { model, language: openAiRealtimeTranscriptionLanguage(language), prompt };
 }
 
 function openAiRealtimeSessionConfig(user, language = "en", env = process.env) {
@@ -21162,15 +21198,7 @@ function openAiRealtimeSessionConfig(user, language = "en", env = process.env) {
         noise_reduction: {
           type: String(env.OPENAI_REALTIME_NOISE_REDUCTION || "near_field").trim() || "near_field"
         },
-        transcription: {
-          model: openAiRealtimeTranscriptionModel(language, env),
-          // The speech-to-text language, only for the languages OpenAI accepts here. It refused the whole voice session as invalid for "ha" (and "am", "yo"), so a Hausa, Amharic
-          // or Yoruba speaker had no voice at all, while Igbo, sent without one, worked (live check, 25 Nov 2026). For the others the language is left out and found from the speech;
-          // JSON leaves an undefined value out.
-          language: openAiRealtimeTranscriptionLanguage(language),
-          // A short hint for the speech-to-text (it heard "Close it" as "Flows it", "Kisumu" as "Hisumu", "maize" as "maze"): the assistant's name, Koach Learn and the four course languages it misheard ("Hausa courses" as "how the course", "Koach Learn" as "Coach Learn": live voice run, 25 Nov), the towns and crops people name, and the short commands. For Hausa, Amharic, Yoruba and Igbo the hint is in that language (OPENAI_NATIVE_TRANSCRIPTION_HINTS).
-          prompt: openAiRealtimeTranscriptionHint(language)
-        },
+        transcription: openAiRealtimeTranscription(language, env),
         turn_detection: turnDetection
       },
       output: {

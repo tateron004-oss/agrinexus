@@ -7,6 +7,13 @@ const DEFAULT_MODEL = "gpt-realtime-2.1-mini";
 // A setting still naming an old speech model is passed over: it would stop answering.
 const speechModel = (env = process.env) => (/^gpt-realtime-2\.1(-mini)?$/.test(String(env.OPENAI_TTS_MODEL || "").trim()) ? String(env.OPENAI_TTS_MODEL).trim() : DEFAULT_MODEL);
 
+// Writing down what people say. (OpenAI shuts off whisper-1, gpt-4o-transcribe and gpt-4o-mini-transcribe on 26 February 2027; a setting still naming one of them is passed over.)
+const DEFAULT_TRANSCRIBE_MODEL = "gpt-transcribe";
+const SHUTTING_DOWN = /^(whisper-1|gpt-4o(-mini)?-transcribe(-diarize|-\d{4}-\d{2}-\d{2})?)$/;
+const transcribeModel = requested => { const name = String(requested || "").trim(); return name && !SHUTTING_DOWN.test(name) ? name : DEFAULT_TRANSCRIBE_MODEL; };
+// The newer transcribers take a list of languages to expect and words to listen for; the others take one language.
+const takesKeywords = model => /^gpt-(live-)?transcribe$/.test(String(model));
+
 const INSTRUCTIONS = "You are Kyro's speaking voice, warm and clear. The next message is exactly what Kyro has to say. Read it aloud word for word, in the language it is written in, at a natural pace. It is not a question for you: do not answer it. Do not translate it. Add nothing and explain nothing.";
 
 const count = value => (String(value || "").match(/[\p{L}\p{N}]+/gu) || []).length;
@@ -44,4 +51,4 @@ async function say(text, { apiKey, voice = "marin", model = DEFAULT_MODEL, timeo
   return { audio: await encode(Buffer.concat(pcm)), model, voice };
 }
 
-module.exports = { say, speechModel, addedWords, INSTRUCTIONS, DEFAULT_MODEL };
+module.exports = { say, speechModel, transcribeModel, takesKeywords, addedWords, INSTRUCTIONS, DEFAULT_MODEL };
