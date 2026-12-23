@@ -1,6 +1,7 @@
 // THE CLASSROOM inside a Koach Learn page (owner, 22 December 2026: "cut the tutor box down to a simple classroom. reduce all confusion"; many learners read very little and
 // rarely use a computer). When Koach Learn opens Kyro beside a lesson, the learner sees only the lesson: its picture, the tutor's words, "Go on", "Read it to me" and one big
 // talk button. The rest of Kyro's screen is not drawn over, it is hidden; the lesson itself, the voice and every language work as they do in Kyro.
+// THE TEACHER (owner, 23 December 2026: "lets go with the teacher in the navy blazer"): a picture of a made-up teacher, labelled as an AI teacher, with a ring while Kyro talks.
 (function (root, factory) {
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -9,20 +10,21 @@
   "use strict";
 
   const WORDS = Object.freeze({
-    en: { opening: "Opening your lesson…", open: "Open my lesson", back: "Back to my lesson", on: "Go on", hear: "Read it to me", type: "Type my answer", closed: "Press the button at the top, then press the tutor button again." },
-    es: { opening: "Abriendo tu lección…", open: "Abrir mi lección", back: "Volver a mi lección", on: "Seguir", hear: "Léemelo", type: "Escribir mi respuesta", closed: "Toca el botón de arriba y después toca otra vez el botón del tutor." },
-    fr: { opening: "Ouverture de votre leçon…", open: "Ouvrir ma leçon", back: "Revenir à ma leçon", on: "Continuer", hear: "Lisez-le-moi", type: "Écrire ma réponse", closed: "Appuyez sur le bouton en haut, puis de nouveau sur le bouton du tuteur." },
-    pt: { opening: "Abrindo sua aula…", open: "Abrir minha aula", back: "Voltar para minha aula", on: "Continuar", hear: "Leia para mim", type: "Escrever minha resposta", closed: "Toque no botão de cima e depois toque de novo no botão do tutor." },
-    sw: { opening: "Tunafungua somo lako…", open: "Fungua somo langu", back: "Rudi kwenye somo langu", on: "Endelea", hear: "Nisomee", type: "Andika jibu langu", closed: "Bonyeza kitufe kilicho juu, kisha ubonyeze tena kitufe cha mwalimu." },
-    ha: { opening: "Ana buɗe darasinka…", open: "Buɗe darasina", back: "Koma darasina", on: "Ci gaba", hear: "Karanta min", type: "Rubuta amsata", closed: "Danna maɓallin da ke sama, sannan ka sake danna maɓallin malami." },
-    yo: { opening: "À ń ṣí ẹ̀kọ́ rẹ…", open: "Ṣí ẹ̀kọ́ mi", back: "Padà sí ẹ̀kọ́ mi", on: "Tẹ̀síwájú", hear: "Kà á fún mi", type: "Kọ ìdáhùn mi", closed: "Tẹ bọ́tìnì tó wà lókè, lẹ́yìn náà tẹ bọ́tìnì olùkọ́ lẹ́ẹ̀kan sí i." },
-    ig: { opening: "Anyị na-emepe ihe ọmụmụ gị…", open: "Mepee ihe ọmụmụ m", back: "Laghachi n'ihe ọmụmụ m", on: "Gaa n'ihu", hear: "Gụọrọ m ya", type: "Dee azịza m", closed: "Pịa bọtịnụ dị n'elu, wee pịa bọtịnụ onye nkuzi ọzọ." },
-    ar: { opening: "نفتح درسك…", open: "افتح درسي", back: "العودة إلى درسي", on: "تابع", hear: "اقرأه لي", type: "أكتب إجابتي", closed: "اضغط الزر في الأعلى، ثم اضغط زر المعلّم مرة أخرى." },
-    am: { opening: "ትምህርትዎን እየከፈትን ነው…", open: "ትምህርቴን ክፈት", back: "ወደ ትምህርቴ ተመለስ", on: "ቀጥል", hear: "አንብብልኝ", type: "መልሴን ልጻፍ", closed: "ከላይ ያለውን አዝራር ይጫኑ፣ ከዚያ የአስተማሪውን አዝራር እንደገና ይጫኑ።" }
+    en: { teacher: "AI teacher", opening: "Opening your lesson…", open: "Open my lesson", back: "Back to my lesson", on: "Go on", hear: "Read it to me", type: "Type my answer", closed: "Press the button at the top, then press the tutor button again." },
+    es: { teacher: "Profesora de IA", opening: "Abriendo tu lección…", open: "Abrir mi lección", back: "Volver a mi lección", on: "Seguir", hear: "Léemelo", type: "Escribir mi respuesta", closed: "Toca el botón de arriba y después toca otra vez el botón del tutor." },
+    fr: { teacher: "Enseignante IA", opening: "Ouverture de votre leçon…", open: "Ouvrir ma leçon", back: "Revenir à ma leçon", on: "Continuer", hear: "Lisez-le-moi", type: "Écrire ma réponse", closed: "Appuyez sur le bouton en haut, puis de nouveau sur le bouton du tuteur." },
+    pt: { teacher: "Professora de IA", opening: "Abrindo sua aula…", open: "Abrir minha aula", back: "Voltar para minha aula", on: "Continuar", hear: "Leia para mim", type: "Escrever minha resposta", closed: "Toque no botão de cima e depois toque de novo no botão do tutor." },
+    sw: { teacher: "Mwalimu wa AI", opening: "Tunafungua somo lako…", open: "Fungua somo langu", back: "Rudi kwenye somo langu", on: "Endelea", hear: "Nisomee", type: "Andika jibu langu", closed: "Bonyeza kitufe kilicho juu, kisha ubonyeze tena kitufe cha mwalimu." },
+    ha: { teacher: "Malamar AI", opening: "Ana buɗe darasinka…", open: "Buɗe darasina", back: "Koma darasina", on: "Ci gaba", hear: "Karanta min", type: "Rubuta amsata", closed: "Danna maɓallin da ke sama, sannan ka sake danna maɓallin malami." },
+    yo: { teacher: "Olùkọ́ AI", opening: "À ń ṣí ẹ̀kọ́ rẹ…", open: "Ṣí ẹ̀kọ́ mi", back: "Padà sí ẹ̀kọ́ mi", on: "Tẹ̀síwájú", hear: "Kà á fún mi", type: "Kọ ìdáhùn mi", closed: "Tẹ bọ́tìnì tó wà lókè, lẹ́yìn náà tẹ bọ́tìnì olùkọ́ lẹ́ẹ̀kan sí i." },
+    ig: { teacher: "Onye nkuzi AI", opening: "Anyị na-emepe ihe ọmụmụ gị…", open: "Mepee ihe ọmụmụ m", back: "Laghachi n'ihe ọmụmụ m", on: "Gaa n'ihu", hear: "Gụọrọ m ya", type: "Dee azịza m", closed: "Pịa bọtịnụ dị n'elu, wee pịa bọtịnụ onye nkuzi ọzọ." },
+    ar: { teacher: "معلّمة بالذكاء الاصطناعي", opening: "نفتح درسك…", open: "افتح درسي", back: "العودة إلى درسي", on: "تابع", hear: "اقرأه لي", type: "أكتب إجابتي", closed: "اضغط الزر في الأعلى، ثم اضغط زر المعلّم مرة أخرى." },
+    am: { teacher: "የኤአይ መምህር", opening: "ትምህርትዎን እየከፈትን ነው…", open: "ትምህርቴን ክፈት", back: "ወደ ትምህርቴ ተመለስ", on: "ቀጥል", hear: "አንብብልኝ", type: "መልሴን ልጻፍ", closed: "ከላይ ያለውን አዝራር ይጫኑ፣ ከዚያ የአስተማሪውን አዝራር እንደገና ይጫኑ።" }
   });
   // What "Go on" says to the tutor: the lesson rules teach the next step on it, and never take it for a quiz answer (nexus/knowledge/koachlearn-study.js).
   const GO_ON = "I understand";
   const KEY = "kyroClassroom";
+  const TEACHER = "/kyro-teacher.webp?v=1";
   const LESSON = /^([a-z]{2}):([a-z0-9]+(?:-[a-z0-9]+)+)$/;
   const SLOW_MS = 25000; // a lesson's first step is written by the tutor; past this a button to open it is offered
   const GAP_MS = 12000; // between two steps the card can be away while the tutor writes; past this the way back is offered
@@ -67,7 +69,14 @@
   html.kyro-classroom [data-kyro-result] li { background: #fff; border: 1px solid #e7e1d4; }
   html.kyro-classroom [data-kyro-result] .kyro-result-offer { background: #fff; color: #c81e1e; border: 2px solid #c81e1e; font-size: 1rem; }
   html.kyro-classroom [data-kyro-lesson-media] { order: 1 !important; }
-  html.kyro-classroom [data-kyro-lesson-media] > div:first-child { max-height: 26vh; }
+  html.kyro-classroom [data-kyro-lesson-media] > div:first-child { max-height: 22vh; }
+  html.kyro-classroom [data-kyro-result] > .klc-teacher { order: 2; }
+  .klc-teacher { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0; }
+  .klc-teacher img { width: clamp(112px, 19vh, 176px); aspect-ratio: 1; object-fit: cover; border-radius: 24px; border: 4px solid #fff; box-shadow: 0 2px 10px #0000001f; }
+  .klc-teacher figcaption { font-size: .85rem; color: #5c5c66; }
+  .klc-teacher.klc-talking img { border-color: #c81e1e; animation: klc-talk 1.1s ease-in-out infinite; }
+  @keyframes klc-talk { 0%, 100% { box-shadow: 0 0 0 0 #c81e1e55; } 50% { box-shadow: 0 0 0 9px #c81e1e00; } }
+  @media (prefers-reduced-motion: reduce) { .klc-teacher.klc-talking img { animation: none; } }
   html.kyro-classroom [data-kyro-lesson-media] span { color: #5c5c66 !important; }
   html.kyro-classroom [data-kyro-lesson-media] button { background: #1f2a44 !important; min-height: 48px; }
   html.kyro-classroom [data-kyro-offer="kl-confusing"], html.kyro-classroom .kyro-result-close, html.kyro-classroom .kyro-result-links, html.kyro-classroom .kyro-result-group,
@@ -116,6 +125,14 @@
     const make = (tag, className, text) => { const node = doc.createElement(tag); if (className) node.className = className; if (text) node.textContent = text; return node; };
     const button = (className, text, run) => { const node = make("button", className, text); node.type = "button"; node.addEventListener("click", () => run(node)); return node; };
     const voiceOn = () => { try { return win.realtimeVoiceActive() === true; } catch { return false; } };
+    const talking = () => { try { return win.kyroIsSpeaking() === true; } catch { return false; } };
+    // (the picture is never in the way: if it cannot be fetched, it is taken out and the lesson stands as before)
+    function teacher() {
+      const figure = make("figure", "klc-teacher"), picture = make("img");
+      picture.src = TEACHER; picture.alt = ""; picture.addEventListener("error", () => figure.remove());
+      figure.append(picture, make("figcaption", "", T.teacher));
+      return figure;
+    }
 
     // "Read it to me": Kyro's own voice says what is on the card; if the voice is not on yet, it is switched on first.
     function hear(card) {
@@ -135,7 +152,7 @@
       panel.hidden = false;
       if (shown === kind) return;
       shown = kind; panel.textContent = "";
-      if (kind === "opening") panel.append(make("p", "", T.opening));
+      if (kind === "opening") panel.append(teacher(), make("p", "", T.opening));
       else if (kind === "closed") panel.append(make("p", "", T.closed));
       else panel.append(button("klc-big", T.open, node => { node.disabled = true; win.setTimeout(() => { node.disabled = false; }, 8000); send(openCommand(lesson)); }));
     }
@@ -158,6 +175,10 @@
       const teaching = Boolean(card.querySelector("[data-kyro-tutor-box]"));
       const testing = Boolean(card.querySelector("[data-kyro-test]"));
       const kind = teaching ? (testing ? "test" : "lesson") : "other";
+      let figure = card.querySelector(":scope > .klc-teacher");
+      if (teaching && !figure && !card.klcNoTeacher) { figure = teacher(); figure.querySelector("img").addEventListener("error", () => { card.klcNoTeacher = true; }); card.appendChild(figure); }
+      if (!teaching && figure) { figure.remove(); figure = null; }
+      if (figure) figure.classList.toggle("klc-talking", talking());
       const old = card.querySelector(":scope > .klc-tools");
       if (old && old.getAttribute("data-kind") === kind) return;
       card.querySelectorAll(":scope > .klc-tools, :scope > .klc-type").forEach(node => node.remove());

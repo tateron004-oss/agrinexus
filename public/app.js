@@ -51172,6 +51172,11 @@ function realtimeVoiceActive() {
   return Boolean(realtimeVoiceSession?.active && realtimeMicrophoneProofIsLive(realtimeVoiceSession?.sdkController));
 }
 
+// (the Koach Learn classroom shows a ring round the teacher's picture while Kyro talks)
+function kyroIsSpeaking() {
+  return nexusVoiceSession?.assistantSpeaking === true;
+}
+
 function genesisVoiceConversationActive() {
   return Boolean(realtimeVoiceActive());
 }
