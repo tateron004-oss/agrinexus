@@ -83,12 +83,16 @@ function speakWithKyro(text, instructions, { apiKey, voice = VOICE, model = MODE
 
 const readInstructions = language => `You are Kyro's speaking voice, a warm and patient teacher. The next message is the exact ${language} text on the learner's screen. Read it aloud word for word in ${language}, clearly and naturally. Do not translate it. Add nothing, explain nothing.`;
 
+const FRAME = 576;
+// Changed when what is stored changes, so recordings kept from before are made again ("2": the earlier ones were silent).
+const RECORDING_VERSION = "2";
 async function encodeMp3(pcm) {
   const { Mp3Encoder } = await import("@breezystack/lamejs");
   const encoder = new Mp3Encoder(1, RATE, 32);
   const samples = new Int16Array(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.length - (pcm.length % 2)));
   const out = [];
-  for (let at = 0; at < samples.length; at += 1152) out.push(Buffer.from(encoder.encodeBuffer(samples.subarray(at, at + 1152))));
+  // One MP3 frame at 24 kHz holds 576 samples. Given 1152 at a time this packer wrote near silence: every recording played but could not be heard (23 Dec 2026).
+  for (let at = 0; at < samples.length; at += FRAME) out.push(Buffer.from(encoder.encodeBuffer(samples.subarray(at, at + FRAME))));
   out.push(Buffer.from(encoder.flush()));
   return Buffer.concat(out);
 }
@@ -147,7 +151,7 @@ function createReadAloud({ env = process.env, fetchImpl = fetch, speak = speakWi
   }
 
   async function recording(text, instructions, { check }) {
-    const file = path.join(folder, `${crypto.createHash("sha256").update([VOICE, MODEL, instructions, text].join("\n")).digest("hex").slice(0, 32)}.mp3`);
+    const file = path.join(folder, `${crypto.createHash("sha256").update([RECORDING_VERSION, VOICE, MODEL, instructions, text].join("\n")).digest("hex").slice(0, 32)}.mp3`);
     const kept = await fs.promises.readFile(file).catch(() => null);
     if (kept) return { audio: kept };
     if (making.has(file)) return making.get(file);
