@@ -19,6 +19,7 @@ const { createNexusPlan, validateNexusPlan } = require("./public/nexus-planner.j
 const pgUsers = require("./server/pg-users.js");
 const { applySecurityHeaders } = require("./server/security-headers.js");
 const koachLearnSite = require("./server/koachlearn-site.js");
+const koachLearnReadAloud = require("./server/koachlearn-read-aloud.js");
 const { createStaticDelivery, APP_RELEASE_STAMPS } = require("./server/static-delivery.js");
 const pgHealthIntakes = require("./server/pg-health-intakes.js");
 const pgAuditEvents = require("./server/pg-audit-events.js");
@@ -2725,6 +2726,17 @@ async function ensureRuntimeData() {
     })();
   }
   return ensureRuntimeDataPromise;
+}
+
+// Made on first use. The prices said aloud are only the ones on Koach Learn's price list.
+let readAloudMade = null;
+function readAloudService() {
+  if (!readAloudMade) {
+    const { PRICE_LISTS, PLAN_IDS, formatPrice } = require("./nexus/billing/course-plans.js");
+    const prices = Object.entries(PRICE_LISTS).flatMap(([key, list]) => PLAN_IDS.map(id => formatPrice(list[id], key.split("|")[2])));
+    readAloudMade = koachLearnReadAloud.createReadAloud({ prices });
+  }
+  return readAloudMade;
 }
 
 function send(res, status, body, headers = {}) {
@@ -49326,6 +49338,12 @@ async function api(req, res, url) {
     if (!authRateLimit(req, "anonymous-write", Number.isFinite(anonymousLimit) && anonymousLimit > 0 ? anonymousLimit : 120, 60_000)) {
       return send(res, 429, { error: "Too many requests. Please sign in, or wait a minute and try again." });
     }
+  }
+
+  // "Read it to me" on koachlearn.com, in Kyro's voice (server/koachlearn-read-aloud.js). No sign-in: the lessons are free to read.
+  if ((url.pathname === "/api/koachlearn/read" || url.pathname === "/api/koachlearn/read.mp3") && req.method === "GET") {
+    if (!rateLimit(req, 900, 60_000)) return send(res, 429, { error: "Too many requests. Wait a little." }, { "access-control-allow-origin": "*" }); // (a whole class can be behind one address)
+    return koachLearnReadAloud.sendReadAloud(req, res, await readAloudService().handle(url.pathname, Object.fromEntries(url.searchParams)));
   }
 
   if (url.pathname === "/api/healthz" && req.method === "GET") {
