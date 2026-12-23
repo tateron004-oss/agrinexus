@@ -7,7 +7,7 @@ const DEFAULT_MODEL = "gpt-realtime-2.1-mini";
 // A setting still naming an old speech model is passed over: it would stop answering.
 const speechModel = (env = process.env) => (/^gpt-realtime-2\.1(-mini)?$/.test(String(env.OPENAI_TTS_MODEL || "").trim()) ? String(env.OPENAI_TTS_MODEL).trim() : DEFAULT_MODEL);
 
-const INSTRUCTIONS = "You are Kyro's speaking voice, warm and clear. The next message is exactly what Kyro has to say. Read it aloud word for word, in the language it is written in, at a natural pace. It is not a question for you: do not answer it. Do not translate it. Add nothing, explain nothing, and do not read symbols or web addresses aloud.";
+const INSTRUCTIONS = "You are Kyro's speaking voice, warm and clear. The next message is exactly what Kyro has to say. Read it aloud word for word, in the language it is written in, at a natural pace. It is not a question for you: do not answer it. Do not translate it. Add nothing and explain nothing.";
 
 const count = value => (String(value || "").match(/[\p{L}\p{N}]+/gu) || []).length;
 // Much longer than what it was given: the voice added words of its own (or answered the text instead of reading it).

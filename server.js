@@ -20293,7 +20293,7 @@ async function openAiSpeechAudio({ text, responseFormat = "mp3" }) {
   const timeoutMs = configuredTimeout > 0 ? configuredTimeout : Math.min(30000, 12000 + Math.ceil(spokenText.length / 200) * 1000);
   let spoken;
   try {
-    spoken = await kyroSpeech.say(spokenText, { apiKey: process.env.OPENAI_API_KEY, voice, model, timeoutMs });
+    spoken = await kyroSpeech.say(spokenText, { apiKey: process.env.OPENAI_API_KEY, voice, model, timeoutMs, instructions: `${kyroSpeech.INSTRUCTIONS} Do not read markdown symbols, URLs, code blocks, or diagnostic labels aloud.` });
   } catch (error) {
     error.status = error.status || 502;
     error.errorType = classifyOpenAiVoiceError(error);

@@ -97,7 +97,7 @@ test("speech is made with Kyro's own voice and current model, never a model that
   assert.equal(kyroSpeech.speechModel({ OPENAI_TTS_MODEL: "tts-1" }), "gpt-realtime-2.1-mini");
   const server = fs.readFileSync(path.join(__dirname, "../../server.js"), "utf8");
   assert.doesNotMatch(server, /v1\/audio\/speech|gpt-4o-mini-tts"/);
-  assert.match(server, /kyroSpeech\.say\(spokenText, \{ apiKey: process\.env\.OPENAI_API_KEY, voice, model, timeoutMs \}\)/);
+  assert.match(server, /kyroSpeech\.say\(spokenText, \{ apiKey: process\.env\.OPENAI_API_KEY, voice, model, timeoutMs, instructions: /);
 });
 
 test("a dropped or busy connection is tried once more; a bad key is not", async () => {
