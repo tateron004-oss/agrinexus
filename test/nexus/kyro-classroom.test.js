@@ -56,6 +56,19 @@ test("the classroom loads before the app and works without a signal", () => {
   assert.ok(read("public/sw.js").includes(asked), "the offline copy holds the same version");
 });
 
+test("the teacher's picture is served as a picture, kept for offline use, labelled as AI, and rings while Kyro talks", () => {
+  const own = read("public/kyro-classroom.js");
+  const asked = own.match(/"(\/kyro-teacher\.webp\?v=\d+)"/)[1];
+  assert.ok(read("public/sw.js").includes(asked), "the offline copy holds the same picture");
+  const picture = fs.readFileSync(path.join(root, "public", "kyro-teacher.webp"));
+  assert.equal(picture.subarray(8, 12).toString(), "WEBP");
+  assert.ok(picture.length < 60_000, "small enough for a learner's phone data");
+  assert.match(read("server.js"), /"\.webp": "image\/webp"/);
+  for (const lang of LANGUAGES) assert.match(classroom.words(lang).teacher, /AI|IA|ذكاء|ኤአይ/, lang);
+  assert.match(read("public/app.js"), /function kyroIsSpeaking\(/);
+  assert.ok(own.includes("kyroIsSpeaking"));
+});
+
 test("the classroom uses the page's own lesson, voice and microphone", () => {
   const app = read("public/app.js");
   const own = read("public/kyro-classroom.js");
