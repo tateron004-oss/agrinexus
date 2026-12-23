@@ -176,14 +176,14 @@ test("the live voice rig waits for the voice to come back after a spoken languag
 // ("Stalam Kyro, delag gubernamemath"), and a Hausa sentence about learning farming was answered about a disease and a restaurant ("noma" searched as it was said).
 const grabFrom = (source, name) => { const i = source.indexOf(`function ${name}(`); let depth = 0; for (let k = source.indexOf("{", i); k < source.length; k += 1) { if (source[k] === "{") depth += 1; else if (source[k] === "}") { depth -= 1; if (!depth) return source.slice(i, k + 1); } } return ""; };
 
-test("the speech-to-text for the four uses the larger model and a hint in their own language, and keeps English commands English", () => {
+test("the speech-to-text for the four uses a hint in their own language, and keeps English commands English", () => {
   const server = read("server.js");
   const hints = /const OPENAI_NATIVE_TRANSCRIPTION_HINTS = \{[\s\S]*?\n\};/.exec(server)[0];
   const english = /const OPENAI_REALTIME_TRANSCRIPTION_HINT = "[^"]+";/.exec(server)[0];
   const commands = /const OPENAI_COMMAND_HINTS = \{[\s\S]*?\n\};/.exec(server)[0];
-  const make = new Function(`${hints}\n${english}\n${commands}\n${grabFrom(server, "openAiRealtimeTranscriptionCode")}\n${grabFrom(server, "openAiRealtimeTranscriptionModel")}\n${grabFrom(server, "openAiRealtimeTranscriptionHint")}\nreturn { model: openAiRealtimeTranscriptionModel, hint: openAiRealtimeTranscriptionHint, english: OPENAI_REALTIME_TRANSCRIPTION_HINT };`)();
+  const make = new Function("kyroSpeech", `${hints}\n${english}\n${commands}\n${grabFrom(server, "openAiRealtimeTranscriptionCode")}\n${grabFrom(server, "openAiRealtimeTranscriptionModel")}\n${grabFrom(server, "openAiRealtimeTranscriptionHint")}\nreturn { model: openAiRealtimeTranscriptionModel, hint: openAiRealtimeTranscriptionHint, english: OPENAI_REALTIME_TRANSCRIPTION_HINT };`)(require("../../server/kyro-speech.js"));
   for (const code of FOUR) {
-    assert.equal(make.model(code, {}), "gpt-4o-transcribe", code);
+    assert.equal(make.model(code, {}), "gpt-transcribe", code);
     assert.equal(make.model(`${code}-NG`, { OPENAI_REALTIME_NATIVE_TRANSCRIBE_MODEL: "gpt-x" }), "gpt-x", "it can be changed without a release");
     const hint = make.hint(code);
     assert.notEqual(hint, make.english, `${code} has its own hint`);
@@ -191,20 +191,20 @@ test("the speech-to-text for the four uses the larger model and a hint in their 
     assert.ok(hint.length < 400, "short: a long list can be echoed back on silence (the page drops an echo: kyroIsHintEcho)");
   }
   assert.match(make.hint("am"), /[ሀ-፿]/, "the Amharic hint is in Ethiopic letters");
-  assert.equal(make.model("en", {}), "gpt-4o-mini-transcribe", "English is as before");
+  assert.equal(make.model("en", {}), "gpt-transcribe", "English too");
   assert.equal(make.hint("en"), make.english);
   // (14 Dec 2026: the small model misheard their short commands: "Ghairi" as "Gyri", "Annuler" as "On me")
   for (const code of ["es", "fr", "sw", "ar", "pt"]) {
-    assert.equal(make.model(code, {}), "gpt-4o-transcribe", code);
+    assert.equal(make.model(code, {}), "gpt-transcribe", code);
     assert.ok(make.hint(code).startsWith(make.english) && make.hint(code).length > make.english.length, `${code} has its command words`);
   }
   // every language keeps the English switch commands, or a person cannot leave it by voice (live, 14 Dec 2026)
   for (const code of ["es", "fr", "sw", "ar", "pt", ...FOUR]) {
     assert.ok(make.hint(code).includes("Switch to English, Hausa, Amharic, Yoruba, Igbo, Kiswahili, French, Arabic, Spanish or Portuguese. Close the screen."), `${code}: the switch commands`);
   }
-  const config = server.slice(server.indexOf("function openAiRealtimeSessionConfig("), server.indexOf("function openAiAgentsRealtimeClientConfig("));
-  assert.ok(config.includes("model: openAiRealtimeTranscriptionModel(language, env),"));
-  assert.ok(config.includes("prompt: openAiRealtimeTranscriptionHint(language)"));
+  const config = server.slice(server.indexOf("function openAiRealtimeTranscription(language"), server.indexOf("function openAiAgentsRealtimeClientConfig("));
+  assert.ok(config.includes("transcription: openAiRealtimeTranscription(language, env),"));
+  assert.ok(config.includes("const prompt = openAiRealtimeTranscriptionHint(language);"));
 });
 
 test("for the four, the voice sends its tools the request in English and asks for Koach Learn courses in their language", () => {
