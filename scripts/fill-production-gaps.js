@@ -48,7 +48,7 @@ const values = {
   VOICE_STT_PROVIDER: existing.VOICE_STT_PROVIDER || "openai",
   VOICE_TTS_PROVIDER: existing.VOICE_TTS_PROVIDER || "openai",
   OPENAI_TRANSCRIBE_MODEL: existing.OPENAI_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe",
-  OPENAI_TTS_MODEL: existing.OPENAI_TTS_MODEL || "gpt-4o-mini-tts",
+  OPENAI_TTS_MODEL: existing.OPENAI_TTS_MODEL || "gpt-realtime-2.1-mini",
   OPENAI_TTS_VOICE: existing.OPENAI_TTS_VOICE || "coral",
   OPENAI_TTS_INSTRUCTIONS: existing.OPENAI_TTS_INSTRUCTIONS || "Speak as Nexus, a warm and capable AI assistant. Sound natural, conversational, and reassuring. Use clear everyday language, a steady medium pace, short sentences, and light warmth. Avoid sounding slow, robotic, dramatic, like a radio announcer, or like a cartoon character.",
   VOICE_REALTIME_PROVIDER: existing.VOICE_REALTIME_PROVIDER || "openai",

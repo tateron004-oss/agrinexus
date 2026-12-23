@@ -79,57 +79,48 @@ test("on the server: the stored state, the state sent back and the speech step a
   assert.match(server, /async function writeDb\(db\) \{\s+const startedAt = performance\.now\(\);[\s\S]{0,200}recordStep\("db\.write"/);
   assert.match(server, /function publicState\(db, user\) \{\s+const startedAt = performance\.now\(\);[\s\S]{0,300}recordStep\("publicState"/);
   assert.match(server, /recordStep\("voice\.speak\.tts"/);
-  assert.match(server, /Math\.min\(20000, 8000 \+ Math\.ceil\(spokenText\.length \/ 400\) \* 1000\)/);
+  assert.match(server, /Math\.min\(30000, 12000 \+ Math\.ceil\(spokenText\.length \/ 200\) \* 1000\)/);
   assert.match(server, /configuredTimeout > 0 \? configuredTimeout/);
-  assert.match(server, /if \(attempt\.status >= 500 \|\| attempt\.status === 429\) return await createSpeech\(selectedVoice\);/);
-  assert.match(server, /let response = await createSpeechOnce\(requestedVoice\);/);
 });
 
-// ---- the speech step itself, run for real against a stand-in network ----
-const vm = require("node:vm");
-function speechSandbox({ fetchImpl, env = {} }) {
+// ---- the speech step itself, run for real against a stand-in voice ----
+const kyroSpeech = require("../../server/kyro-speech.js");
+const heard = text => ({ pcm: Buffer.alloc(480), transcript: text });
+const speakOnce = (text, speak, extra = {}) => kyroSpeech.say(text, { apiKey: "test-key", speak, encode: async pcm => Buffer.from("mp3:" + pcm.length), ...extra });
+const fail = status => Object.assign(new Error("no voice"), { status });
+
+test("speech is made with Kyro's own voice and current model, never a model that is being shut off", async () => {
+  let asked;
+  const made = await speakOnce("Hello there", async (text, instructions, options) => { asked = options; return heard(text); });
+  assert.equal(made.voice, "marin"); assert.equal(asked.model, "gpt-realtime-2.1-mini");
+  assert.equal(kyroSpeech.speechModel({ OPENAI_TTS_MODEL: "gpt-4o-mini-tts" }), "gpt-realtime-2.1-mini");
+  assert.equal(kyroSpeech.speechModel({ OPENAI_TTS_MODEL: "tts-1" }), "gpt-realtime-2.1-mini");
   const server = fs.readFileSync(path.join(__dirname, "../../server.js"), "utf8");
-  const start = server.indexOf("async function openAiSpeechAudio(");
-  const end = server.indexOf("\n}\n", start) + 2;
-  assert.ok(start > 0 && end > start);
-  const context = {
-    process: { env: { OPENAI_API_KEY: "test-key", ...env } }, fetch: fetchImpl, Buffer, AbortController, setTimeout, clearTimeout, URL,
-    sanitizeNexusSpokenResponseText: text => String(text || ""),
-    openAiVoiceProviderDiagnostics: details => ({ ...details }),
-    classifyOpenAiVoiceError: error => (error && error.status >= 500 ? "server_error" : "unknown"),
-    openAiVoiceErrorMessage: type => `speech failed: ${type}`
-  };
-  vm.runInNewContext(`${server.slice(start, end)}\nthis.speak = openAiSpeechAudio;`, context);
-  return context.speak;
-}
-const audioResponse = { ok: true, status: 200, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer };
-
-test("a speech call that hangs is cut off after a short wait and tried once more, which then answers", async () => {
-  let calls = 0;
-  const fetchImpl = (url, init) => { calls += 1; if (calls > 1) return Promise.resolve(audioResponse); return new Promise((resolve, reject) => init.signal.addEventListener("abort", () => reject(Object.assign(new Error("This operation was aborted"), { name: "AbortError" })))); };
-  const started = Date.now();
-  const spoken = await speechSandbox({ fetchImpl, env: { OPENAI_TTS_TIMEOUT_MS: "60" } })({ text: "Hello there" });
-  assert.equal(calls, 2); assert.ok(spoken.audioDataUrl.startsWith("data:audio/mp3;base64,"));
-  assert.ok(Date.now() - started < 1500, "nowhere near the old 25 seconds");
+  assert.doesNotMatch(server, /v1\/audio\/speech|gpt-4o-mini-tts"/);
+  assert.match(server, /kyroSpeech\.say\(spokenText, \{ apiKey: process\.env\.OPENAI_API_KEY, voice, model, timeoutMs, instructions: /);
 });
 
-test("a server error or a busy answer is tried once more; a refusal that will not change (a bad key) is not retried", async () => {
+test("a dropped or busy connection is tried once more; a bad key is not", async () => {
   let calls = 0;
-  const busy = async () => { calls += 1; return calls === 1 ? { ok: false, status: 503, json: async () => ({}) } : audioResponse; };
-  assert.equal((await speechSandbox({ fetchImpl: busy })({ text: "Hello" })).provider, "openai-audio-speech"); assert.equal(calls, 2);
+  const busy = async text => { calls += 1; if (calls === 1) throw fail(503); return heard(text); };
+  assert.ok((await speakOnce("Hello", busy)).audio); assert.equal(calls, 2);
   calls = 0;
-  const limited = async () => { calls += 1; return calls === 1 ? { ok: false, status: 429, json: async () => ({}) } : audioResponse; };
-  assert.equal((await speechSandbox({ fetchImpl: limited })({ text: "Hello" })).provider, "openai-audio-speech");
+  await assert.rejects(speakOnce("Hello", async () => { calls += 1; throw fail(401); }), error => error.status === 401);
+  assert.equal(calls, 1);
   calls = 0;
-  const refused = async () => { calls += 1; return { ok: false, status: 401, json: async () => ({ error: { type: "invalid_api_key" } }) }; };
-  await assert.rejects(speechSandbox({ fetchImpl: refused })({ text: "Hello", voice: "coral" }), error => error.status === 401);
-  assert.equal(calls, 1, "tried once, not twice");
+  await assert.rejects(speakOnce("Hello", async () => { calls += 1; throw fail(); }));
+  assert.equal(calls, 2);
 });
 
-test("a call that hangs twice fails after two short waits, not one long one", async () => {
-  let calls = 0;
-  const hang = (url, init) => { calls += 1; return new Promise((resolve, reject) => init.signal.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })))); };
-  const started = Date.now();
-  await assert.rejects(speechSandbox({ fetchImpl: hang, env: { OPENAI_TTS_TIMEOUT_MS: "40" } })({ text: "Hello" }), error => error.name === "AbortError");
-  assert.equal(calls, 2); assert.ok(Date.now() - started < 1000);
+test("an answer to the text, instead of a reading of it, is never played", async () => {
+  const chatty = async () => ({ pcm: Buffer.alloc(480), transcript: "Well, my name is Kyro and I am very happy to help you with that today, what would you like to do first" });
+  await assert.rejects(speakOnce("What is your name?", chatty), /did not say what was written/);
+  await assert.rejects(speakOnce("Water the maize early in the morning before the sun is hot.", async () => heard("Something else entirely.")), /did not say what was written/);
+});
+
+test("a long answer is said in pieces and joined in order", async () => {
+  const said = [];
+  const made = await speakOnce("Water is good for maize. ".repeat(80), async text => { said.push(text); return heard(text); });
+  assert.ok(said.length >= 3); assert.ok(said.every(piece => piece.length <= 600));
+  assert.equal(made.audio.toString(), "mp3:" + said.length * 480);
 });
