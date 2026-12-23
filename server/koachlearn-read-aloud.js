@@ -52,21 +52,21 @@ function costOf(usage) {
 }
 
 // ---- the voice -------------------------------------------------------------------------------------------------------------------------
-function speakWithKyro(text, instructions, { apiKey, WebSocketImpl = require("ws"), timeoutMs = 90000 } = {}) {
+function speakWithKyro(text, instructions, { apiKey, voice = VOICE, model = MODEL, WebSocketImpl = require("ws"), timeoutMs = 90000 } = {}) {
   return new Promise((resolve, reject) => {
-    const socket = new WebSocketImpl(`wss://api.openai.com/v1/realtime?model=${MODEL}`, { headers: { Authorization: `Bearer ${apiKey}` } });
+    const socket = new WebSocketImpl(`wss://api.openai.com/v1/realtime?model=${model}`, { headers: { Authorization: `Bearer ${apiKey}` } });
     const audio = [];
     let transcript = "";
     let done = false;
     const finish = (error, result) => { if (done) return; done = true; clearTimeout(timer); try { socket.close(); } catch { /* already closed */ } if (error) reject(error); else resolve(result); };
     const timer = setTimeout(() => finish(new Error("The voice did not answer in time.")), timeoutMs);
-    socket.on("error", () => finish(new Error("The voice could not be reached.")));
+    socket.on("error", error => finish(Object.assign(new Error("The voice could not be reached."), { status: Number(/server response: (\d{3})/.exec(error?.message || "")?.[1]) || undefined })));
     socket.on("close", () => finish(new Error("The voice stopped early.")));
     socket.on("message", raw => {
       let event;
       try { event = JSON.parse(raw); } catch { return; }
       if (event.type === "session.created") {
-        socket.send(JSON.stringify({ type: "session.update", session: { type: "realtime", output_modalities: ["audio"], audio: { output: { voice: VOICE, format: { type: "audio/pcm", rate: RATE } } } } }));
+        socket.send(JSON.stringify({ type: "session.update", session: { type: "realtime", output_modalities: ["audio"], audio: { output: { voice, format: { type: "audio/pcm", rate: RATE } } } } }));
         socket.send(JSON.stringify({ type: "response.create", response: { conversation: "none", output_modalities: ["audio"], tool_choice: "none", instructions, input: [{ type: "message", role: "user", content: [{ type: "input_text", text }] }] } }));
       }
       if (/response\.(output_)?audio\.delta$/.test(event.type)) audio.push(Buffer.from(event.delta, "base64"));

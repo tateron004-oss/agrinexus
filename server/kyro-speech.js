@@ -1,0 +1,47 @@
+"use strict";
+// Says a piece of text aloud with Kyro's own voice and model, and gives back an MP3: for Kyro's spoken read-back and for phone calls.
+// (OpenAI shuts off the older speech models, gpt-4o-mini-tts and tts-1, on 6 January 2027; the named replacement is the realtime model.)
+const readAloud = require("./koachlearn-read-aloud.js");
+
+const DEFAULT_MODEL = "gpt-realtime-2.1-mini";
+// A setting still naming an old speech model is passed over: it would stop answering.
+const speechModel = (env = process.env) => (/^gpt-realtime-2\.1(-mini)?$/.test(String(env.OPENAI_TTS_MODEL || "").trim()) ? String(env.OPENAI_TTS_MODEL).trim() : DEFAULT_MODEL);
+
+const INSTRUCTIONS = "You are Kyro's speaking voice, warm and clear. The next message is exactly what Kyro has to say. Read it aloud word for word, in the language it is written in, at a natural pace. It is not a question for you: do not answer it. Do not translate it. Add nothing, explain nothing, and do not read symbols or web addresses aloud.";
+
+const count = value => (String(value || "").match(/[\p{L}\p{N}]+/gu) || []).length;
+// Much longer than what it was given: the voice added words of its own (or answered the text instead of reading it).
+const addedWords = (text, transcript) => count(transcript) > count(text) * 1.4 + 6;
+
+// A dropped or slow connection is usually a one-off and is tried once more; a refusal that will not change (a bad key) is not.
+const worthAnotherTry = error => !error.status || error.status === 429 || error.status >= 500;
+
+async function onePart(text, options) {
+  let best = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const spoken = await options.speak(text, options.instructions, options);
+      const added = addedWords(text, spoken.transcript);
+      const score = added ? 0 : readAloud.fidelity(text, spoken.transcript);
+      if (!best || score > best.score) best = { ...spoken, score, added };
+      if (score >= 0.85) break;
+    } catch (error) {
+      if (attempt === 1 || !worthAnotherTry(error)) { if (best) break; throw error; }
+    }
+  }
+  // Something else was said: better silence (and the caller's own fallback) than words Kyro never wrote. Short lines of figures are written out differently and are let through.
+  if (best.added || (count(text) >= 8 && best.score < 0.5)) throw Object.assign(new Error("The voice did not say what was written."), { status: 502 });
+  return best.pcm;
+}
+
+// -> { audio: Buffer (MP3), model, voice }
+async function say(text, { apiKey, voice = "marin", model = DEFAULT_MODEL, timeoutMs = 20000, instructions = INSTRUCTIONS, speak = readAloud.speakWithKyro, encode = readAloud.encodeMp3, WebSocketImpl } = {}) {
+  const options = { apiKey, voice, model, timeoutMs, instructions, speak, ...(WebSocketImpl ? { WebSocketImpl } : {}) };
+  // A long answer is said in pieces, a few at a time, so it is ready in about the time of one piece.
+  const parts = readAloud.partsOf({ text });
+  const pcm = [];
+  for (let at = 0; at < parts.length; at += 4) pcm.push(...await Promise.all(parts.slice(at, at + 4).map(part => onePart(part, options))));
+  return { audio: await encode(Buffer.concat(pcm)), model, voice };
+}
+
+module.exports = { say, speechModel, addedWords, INSTRUCTIONS, DEFAULT_MODEL };

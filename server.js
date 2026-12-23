@@ -20,6 +20,7 @@ const pgUsers = require("./server/pg-users.js");
 const { applySecurityHeaders } = require("./server/security-headers.js");
 const koachLearnSite = require("./server/koachlearn-site.js");
 const koachLearnReadAloud = require("./server/koachlearn-read-aloud.js");
+const kyroSpeech = require("./server/kyro-speech.js");
 const { createStaticDelivery, APP_RELEASE_STAMPS } = require("./server/static-delivery.js");
 const pgHealthIntakes = require("./server/pg-health-intakes.js");
 const pgAuditEvents = require("./server/pg-audit-events.js");
@@ -20217,7 +20218,7 @@ function openAiVoiceProviderDiagnostics(overrides = {}) {
     timeout: Boolean(overrides.timeout),
     fallbackEnabled: Boolean(overrides.fallbackEnabled),
     finalResponseRoute: overrides.finalResponseRoute || "openai-tts",
-    model: overrides.model || process.env.OPENAI_TTS_MODEL || "gpt-4o-mini-tts"
+    model: overrides.model || kyroSpeech.speechModel(process.env)
   };
 }
 
@@ -20265,92 +20266,51 @@ function sanitizeNexusSpokenResponseText(value = "") {
     .slice(0, 3600);
 }
 
-async function openAiSpeechAudio({ text, voice, responseFormat = "mp3" }) {
-  const model = process.env.OPENAI_TTS_MODEL || "gpt-4o-mini-tts";
+// Spoken in Kyro's own voice and model (server/kyro-speech.js). The older speech service is shut off by OpenAI on 6 January 2027.
+async function openAiSpeechAudio({ text, responseFormat = "mp3" }) {
+  const model = kyroSpeech.speechModel(process.env);
+  const voice = openAiRealtimeVoice(process.env);
   const spokenText = sanitizeNexusSpokenResponseText(text);
   if (!process.env.OPENAI_API_KEY) {
     return {
       audioDataUrl: null,
       provider: "openai-unconfigured",
       model,
-      voice: voice || process.env.OPENAI_TTS_VOICE || "verse",
+      voice,
       spokenText,
       spokenTextLength: spokenText.length,
       responseFormat,
       diagnostics: openAiVoiceProviderDiagnostics({
         requestAttempted: false,
         errorType: "missing_credential",
-        finalResponseRoute: "missing-openai-credential"
+        finalResponseRoute: "missing-openai-credential",
+        model
       })
     };
   }
-  const requestedVoice = voice || process.env.OPENAI_TTS_VOICE || "verse";
-  const createSpeech = selectedVoice => {
-    const controller = new AbortController();
-    // 8 seconds, and a second more for each 400 characters said (at most 20): OpenAI's speech answers in about a second, and a call that has not answered by then is one that hung (the old limit, 25 seconds, left the person
-    // hearing nothing for that long). OPENAI_TTS_TIMEOUT_MS still sets it by hand.
-    const configuredTimeout = Number(process.env.OPENAI_TTS_TIMEOUT_MS);
-    const timeoutMs = configuredTimeout > 0 ? configuredTimeout : Math.min(20000, 8000 + Math.ceil(spokenText.length / 400) * 1000);
-    const timeout = setTimeout(() => controller.abort(), timeoutMs);
-    return fetch("https://api.openai.com/v1/audio/speech", {
-      method: "POST",
-      signal: controller.signal,
-      headers: {
-        Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        model,
-        voice: selectedVoice,
-        input: spokenText,
-        response_format: responseFormat,
-        instructions: process.env.OPENAI_TTS_INSTRUCTIONS || "Speak as Nexus, a warm and capable AI assistant. Sound natural, conversational, and reassuring. Use clear everyday language, a steady medium pace, short sentences, and light warmth. Pause briefly between ideas. Do not read markdown symbols, URLs, code blocks, or diagnostic labels aloud. Avoid sounding slow, robotic, dramatic, like a radio announcer, or like a cartoon character."
-      })
-    }).finally(() => clearTimeout(timeout));
-  };
-  // A call that hangs or gets a server error is tried once more: a hung connection is usually a one-off, so the second try usually answers in about a second.
-  const createSpeechOnce = async selectedVoice => {
-    try {
-      const attempt = await createSpeech(selectedVoice);
-      if (attempt.status >= 500 || attempt.status === 429) return await createSpeech(selectedVoice);
-      return attempt;
-    } catch (error) {
-      if (!/abort|timeout|fetch failed|network|socket|reset/i.test(`${error?.name || ""} ${error?.message || ""}`)) throw error;
-      return createSpeech(selectedVoice);
-    }
-  };
-  let response = await createSpeechOnce(requestedVoice);
-  let finalVoice = requestedVoice;
-  if (!response.ok && requestedVoice !== "coral") {
-    response = await createSpeech("coral");
-    finalVoice = "coral";
-  }
-  if (!response.ok) {
-    const payload = await response.json().catch(() => ({}));
-    const error = new Error(openAiVoiceErrorMessage(payload.error?.type || classifyOpenAiVoiceError({ status: response.status, message: payload.error?.message })));
-    error.status = response.status;
-    error.errorType = payload.error?.type || classifyOpenAiVoiceError({ status: response.status, message: payload.error?.message });
-    error.diagnostics = openAiVoiceProviderDiagnostics({
-      requestAttempted: true,
-      httpStatus: response.status,
-      errorType: error.errorType,
-      finalResponseRoute: "openai-tts-error",
-      model
-    });
+  // 12 seconds a piece, and a second more for each 200 characters (at most 30). OPENAI_TTS_TIMEOUT_MS still sets it by hand.
+  const configuredTimeout = Number(process.env.OPENAI_TTS_TIMEOUT_MS);
+  const timeoutMs = configuredTimeout > 0 ? configuredTimeout : Math.min(30000, 12000 + Math.ceil(spokenText.length / 200) * 1000);
+  let spoken;
+  try {
+    spoken = await kyroSpeech.say(spokenText, { apiKey: process.env.OPENAI_API_KEY, voice, model, timeoutMs });
+  } catch (error) {
+    error.status = error.status || 502;
+    error.errorType = classifyOpenAiVoiceError(error);
+    error.diagnostics = openAiVoiceProviderDiagnostics({ requestAttempted: true, httpStatus: error.status, errorType: error.errorType, finalResponseRoute: "openai-tts-error", model });
     throw error;
   }
-  const buffer = Buffer.from(await response.arrayBuffer());
   return {
-    audioDataUrl: `data:audio/${responseFormat};base64,${buffer.toString("base64")}`,
+    audioDataUrl: `data:audio/mpeg;base64,${spoken.audio.toString("base64")}`,
     provider: "openai-audio-speech",
     model,
-    voice: finalVoice,
+    voice,
     spokenText,
     spokenTextLength: spokenText.length,
-    responseFormat,
+    responseFormat: "mp3",
     diagnostics: openAiVoiceProviderDiagnostics({
       requestAttempted: true,
-      httpStatus: response.status,
+      httpStatus: 200,
       errorType: "none",
       finalResponseRoute: "openai-tts-audio",
       model
@@ -60879,7 +60839,7 @@ async function api(req, res, url) {
         audio = {
           audioDataUrl: null,
           provider: "openai-audio-error",
-          model: process.env.OPENAI_TTS_MODEL || "gpt-4o-mini-tts",
+          model: kyroSpeech.speechModel(process.env),
           voice: body.voice || process.env.OPENAI_TTS_VOICE || null,
           spokenText: text,
           spokenTextLength: text.length,
