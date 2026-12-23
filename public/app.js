@@ -11885,13 +11885,18 @@ function canonicalLanguageCode(value, options = {}) {
   return "en";
 }
 
+// (inside a Koach Learn lesson the screen and the voice follow the lesson's language, see public/kyro-classroom.js; the account's own setting is not changed)
+function classroomLanguage() {
+  return (typeof window !== "undefined" && window.kyroClassroomLanguage) || "";
+}
+
 function languageCode() {
-  return canonicalLanguageCode(data?.user?.language || localStorage.getItem("agrinexusLoginLanguage") || "en");
+  return canonicalLanguageCode(classroomLanguage() || data?.user?.language || localStorage.getItem("agrinexusLoginLanguage") || "en");
 }
 
 // The language the person chose (the same as languageCode() now that every language is a full one; kept as its own name for the voice code that calls it).
 function voiceLanguageCode() {
-  return canonicalLanguageCode(data?.user?.language || localStorage.getItem("agrinexusLoginLanguage") || "en", { allowPartial: true });
+  return canonicalLanguageCode(classroomLanguage() || data?.user?.language || localStorage.getItem("agrinexusLoginLanguage") || "en", { allowPartial: true });
 }
 
 // The language for Kyro's own screen pieces (answer cards, walkthroughs, forms, the composer, the media player...), whose words are in all ten languages (13 December 2026):

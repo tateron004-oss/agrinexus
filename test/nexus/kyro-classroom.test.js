@@ -69,6 +69,23 @@ test("the teacher's picture is served as a picture, kept for offline use, labell
   assert.ok(own.includes("kyroIsSpeaking"));
 });
 
+test("inside a lesson, the talk button and the voice follow the lesson's language, not the account's", () => {
+  // (seen 23 December: an Arabic lesson with an English talk button under it)
+  const app = read("public/app.js").replace(/\r\n/g, "\n");
+  const cut = name => app.match(new RegExp(`function ${name}\\([^\\n]*\\{\\n[\\s\\S]*?\\n\\}`))[0];
+  const run = new Function("window", "data", "localStorage", "canonicalLanguageCode", `${cut("classroomLanguage")}\n${cut("languageCode")}\n${cut("voiceLanguageCode")}\nreturn [languageCode(), voiceLanguageCode()];`);
+  const same = value => value;
+  const account = [{ user: { language: "en" } }, { getItem: () => "en" }, same];
+  assert.deepEqual(run({ kyroClassroomLanguage: "ar" }, ...account), ["ar", "ar"]);
+  assert.deepEqual(run({}, ...account), ["en", "en"], "outside the classroom the account's language stands");
+  assert.match(read("public/kyro-classroom.js"), /win\.kyroClassroomLanguage = lesson\.lang;/);
+  // every line the talk button can show is in all the languages
+  const shell = require("../../public/kyro-shell-words.js");
+  for (const lang of LANGUAGES.filter(code => code !== "en")) {
+    for (const line of ["Tap to talk to Kyro", "Kyro is listening", "Kyro can't hear you. Tap to reconnect", "Allow the microphone to talk to Kyro", "Connecting…"]) assert.ok(shell[lang]?.[line], `${lang}: ${line}`);
+  }
+});
+
 test("the classroom uses the page's own lesson, voice and microphone", () => {
   const app = read("public/app.js");
   const own = read("public/kyro-classroom.js");
