@@ -67,6 +67,7 @@ test("the teacher's picture is served as a picture, kept for offline use, labell
   for (const lang of LANGUAGES) assert.match(classroom.words(lang).teacher, /AI|IA|ذكاء|ኤአይ/, lang);
   assert.match(read("public/app.js"), /function kyroIsSpeaking\(/);
   assert.ok(own.includes("kyroIsSpeaking"));
+  assert.match(own, /\$\{TEACHER_NAME\} · \$\{T\.teacher\}/, "her name sits beside the words that say this is an AI teacher");
 });
 
 test("inside a lesson, the talk button and the voice follow the lesson's language, not the account's", () => {
