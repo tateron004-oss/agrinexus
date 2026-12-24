@@ -87,6 +87,20 @@ test("inside a lesson, the talk button and the voice follow the lesson's languag
   }
 });
 
+test("in a lesson the talk button says the teacher's name in every language; everywhere else it says Kyro", () => {
+  const app = read("public/app.js").replace(/\r\n/g, "\n");
+  const rename = new Function("window", `${app.match(/function nameOfWhoIsListening\([\s\S]*?\n\}/)[0]}\nreturn nameOfWhoIsListening;`);
+  const shell = require("../../public/kyro-shell-words.js");
+  for (const lang of LANGUAGES.filter(code => code !== "en")) {
+    for (const line of ["Tap to talk to Kyro", "Kyro is listening", "Kyro can't hear you. Tap to reconnect", "Allow the microphone to talk to Kyro"]) {
+      const shown = rename({ kyroClassroomTeacher: "Toni" })(shell[lang][line]);
+      assert.ok(shown.includes("Toni") && !shown.includes("Kyro"), `${lang}: ${line}`);
+    }
+  }
+  assert.equal(rename({})("Tap to talk to Kyro"), "Tap to talk to Kyro");
+  assert.match(read("public/kyro-classroom.js"), /win\.kyroClassroomTeacher = TEACHER_NAME;/);
+});
+
 test("the classroom uses the page's own lesson, voice and microphone", () => {
   const app = read("public/app.js");
   const own = read("public/kyro-classroom.js");

@@ -118,6 +118,7 @@
     } catch { return false; }
     const doc = win.document, T = words(lesson.lang), rtl = lesson.lang === "ar";
     doc.documentElement.classList.add("kyro-classroom");
+    win.kyroClassroomTeacher = TEACHER_NAME; // (the talk button under her picture says her name)
     win.kyroClassroomLanguage = lesson.lang; // (the talk button, its notes and the voice are in the lesson's language, whatever the account is set to)
     const style = doc.createElement("style");
     style.id = "kyroClassroomStyle"; style.textContent = CSS;

@@ -59052,19 +59052,26 @@ function setNexusPermanentMicrophoneState(state = "ready", message = "Tap the mi
     button.hidden = false;
     button.disabled = false;
     button.dataset.nexusPermanentMicrophoneState = state;
-    // (the button is the one thing the person sees about the microphone: one plain line, always the name Kyro)
+    // (the button is the one thing the person sees about the microphone: one plain line, the name Kyro; in a Koach Learn lesson, the teacher's name)
     if (state === "blocked") button.textContent = "Allow the microphone to talk to Kyro";
     else if (state === "connected") button.textContent = "Kyro is listening";
     else if (state === "unavailable") button.textContent = "Kyro can't hear you. Tap to reconnect";
     else if (state === "requesting") button.textContent = "Connecting…";
     else button.textContent = "Tap to talk to Kyro";
     if (typeof translateText === "function") button.textContent = translateText(button.textContent);
+    button.textContent = nameOfWhoIsListening(button.textContent);
     button.dataset.kyroMicMessage = message;
   }
   if (status) {
     status.hidden = false;
-    status.textContent = translateText(message);
+    status.textContent = nameOfWhoIsListening(translateText(message));
   }
+}
+
+// In a Koach Learn lesson the teacher on screen has a name (kyro-classroom.js), and the talk button uses it instead of "Kyro".
+function nameOfWhoIsListening(line) {
+  const teacher = typeof window !== "undefined" ? window.kyroClassroomTeacher : "";
+  return teacher ? String(line).replaceAll("Kyro", teacher) : line;
 }
 
 function verifyNexusPermanentMicrophoneStream(stream) {
