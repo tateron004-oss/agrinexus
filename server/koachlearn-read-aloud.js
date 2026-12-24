@@ -22,6 +22,11 @@ const modelFor = text => (/[\u1200-\u139f]/.test(String(text)) ? FULL_MODEL : MO
 const PRICES = { [MODEL]: [20, 2.4, 0.6], [FULL_MODEL]: [64, 24, 4] };
 const PART_MAX = 600; // characters: a part is ready in a few seconds
 const PART_MAX_FULL = 200; // the larger model is slower, so its parts are shorter (600 characters took half a minute)
+// Even the larger model repeated itself on 200 characters (heard on the live server, 23 December 2026), and not on single sentences.
+// So it is given one sentence at a time, and each is listened back to.
+const UNIT_MAX = 110;
+const LISTEN_MODEL = "gpt-transcribe";
+const LISTEN_USD_PER_SECOND = 0.0045 / 60; // (OpenAI's price list, 23 December 2026)
 const RATE = 24000;
 
 // ---- the words -------------------------------------------------------------------------------------------------------------------------
@@ -38,6 +43,32 @@ function partsOf(lesson, max = PART_MAX) {
     else parts.push(piece);
   }
   return parts;
+}
+
+// A part cut at line ends and sentence ends (and at Ethiopic commas where a sentence is still long), for a voice that is given one at a time.
+function unitsOf(text, max = UNIT_MAX) {
+  const cut = (piece, marks) => (piece.length <= max ? [piece] : piece.split(marks));
+  return String(text || "").split("\n").flatMap(line => cut(line.trim(), /(?<=[.!?؟።])\s+/)).flatMap(sentence => cut(sentence, /(?<=[፣፤])\s+/)).map(unit => unit.trim()).filter(Boolean);
+}
+
+// Words said again straight away, or far more heard than was written: what a listener hears as repeating.
+function stutters(text, heard) {
+  const words = value => String(value || "").replace(/\uFFFD+/g, "").toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || [];
+  const again = list => {
+    let found = 0;
+    for (let at = 0; at < list.length; at += 1) {
+      for (let size = 1; size <= 12 && at + size * 2 <= list.length; size += 1) {
+        const block = list.slice(at, at + size);
+        if ((size > 1 || block[0].length >= 3) && block.every((word, i) => word === list[at + size + i]) && !block.every(word => /^\p{N}+$/u.test(word))) { found += 1; at += size - 1; break; }
+      }
+    }
+    return found;
+  };
+  const size = String(text).length + 4 * (String(text).match(/\p{N}/gu) || []).length;
+  // (the listener sometimes writes Amharic in another alphabet, which spells each sound with two or three characters: vowels are not counted there)
+  const letters = String(heard || "").replace(/[\p{M}\uFFFD]+/gu, "");
+  const length = ((letters.match(/[\u1200-\u139f]/g) || []).length * 2 > letters.length ? letters : letters.replace(/[aeiou]/gi, "")).length;
+  return again(words(heard)) > again(words(text)) || length > 1.5 * size + 12;
 }
 
 // How much of the text was said, going by the voice's own transcript (0 to 1).
@@ -95,6 +126,20 @@ function speakWithKyro(text, instructions, { apiKey, voice = VOICE, model = MODE
   });
 }
 
+// What a listener would hear in a recording, written down.
+async function hearBack(pcm, { apiKey, fetchImpl = fetch }) {
+  const head = Buffer.alloc(44);
+  head.write("RIFF", 0); head.writeUInt32LE(36 + pcm.length, 4); head.write("WAVEfmt ", 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
+  head.writeUInt32LE(RATE, 24); head.writeUInt32LE(RATE * 2, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34); head.write("data", 36); head.writeUInt32LE(pcm.length, 40);
+  const form = new FormData();
+  form.append("file", new Blob([head, pcm], { type: "audio/wav" }), "part.wav");
+  form.append("model", LISTEN_MODEL);
+  form.append("prompt", "Amharic. አማርኛ።");
+  const response = await fetchImpl("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${apiKey}` }, body: form, signal: AbortSignal.timeout(20000) });
+  if (!response.ok) throw new Error("The recording could not be listened to.");
+  return String((await response.json()).text || "");
+}
+
 const readInstructions = language => `You are Kyro's speaking voice, a warm and patient teacher. The next message is the exact ${language} text on the learner's screen. Read it aloud word for word in ${language}, clearly and naturally. Do not translate it. Add nothing, explain nothing.`;
 
 const FRAME = 576;
@@ -112,7 +157,7 @@ async function encodeMp3(pcm) {
 }
 
 // ---- recordings, kept and used again -------------------------------------------------------------------------------------------------
-function createReadAloud({ env = process.env, fetchImpl = fetch, speak = speakWithKyro, encode = encodeMp3, directory, prices = [], now = Date.now, log = () => {} } = {}) {
+function createReadAloud({ env = process.env, fetchImpl = fetch, speak = speakWithKyro, encode = encodeMp3, hear = hearBack, directory, prices = [], now = Date.now, log = () => {} } = {}) {
   const folder = directory || env.KOACHLEARN_VOICE_DIR || (env.NEXUS_EXPORT_DIR ? path.join(path.dirname(env.NEXUS_EXPORT_DIR), "koachlearn-voice") : path.join(fs.existsSync("/var/data") ? "/var/data" : require("os").tmpdir(), "koachlearn-voice"));
   const dailyNew = Number(env.KOACHLEARN_VOICE_DAILY_NEW || 400);
   const maxBytes = Number(env.KOACHLEARN_VOICE_MAX_MB || 500) * 1024 * 1024;
@@ -164,8 +209,33 @@ function createReadAloud({ env = process.env, fetchImpl = fetch, speak = speakWi
     }
   }
 
+  // One piece of speech: a second try when words went missing, it ran long or it repeated (a third only while it still runs long or repeats).
+  async function take(text, instructions, { check, model, listen }) {
+    let best = null;
+    const rank = one => (one.pace === "runaway" ? 0 : (one.again ? 2 : 4) + (one.pace === "ok" ? 1 : 0));
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      if (best && best.pace === "ok" && !best.again && (best.score >= 0.9 || attempt === 2)) break;
+      const spoken = await speak(text, instructions, { apiKey: env.OPENAI_API_KEY, model });
+      await spend(costOf(spoken.usage, model));
+      const score = check ? fidelity(text, spoken.transcript) : 1;
+      const seconds = spoken.pcm.length / (RATE * 2);
+      const pace = check ? paceOf(text, seconds) : "ok";
+      let again = false;
+      if (listen) {
+        // The voice writes down what it meant to say; only listening to the sound shows a sentence said twice. If listening fails, the recording still plays.
+        const heard = await hear(spoken.pcm, { apiKey: env.OPENAI_API_KEY }).catch(() => null);
+        if (heard !== null) { again = stutters(text, heard); await spend(seconds * LISTEN_USD_PER_SECOND); }
+      }
+      log({ score, pace, again, model, usage: spoken.usage, seconds, characters: text.length });
+      const one = { ...spoken, score, pace, again, seconds };
+      if (!best || rank(one) > rank(best) || (rank(one) === rank(best) && (one.again ? one.seconds < best.seconds : one.score > best.score))) best = one;
+    }
+    return best;
+  }
+
   async function recording(text, instructions, { check, model = MODEL }) {
-    const file = path.join(folder, `${crypto.createHash("sha256").update([RECORDING_VERSION, VOICE, model, instructions, text].join("\n")).digest("hex").slice(0, 32)}.mp3`);
+    const bySentence = check && model === FULL_MODEL;
+    const file = path.join(folder, `${crypto.createHash("sha256").update([RECORDING_VERSION, VOICE, model, ...(bySentence ? ["by-sentence"] : []), instructions, text].join("\n")).digest("hex").slice(0, 32)}.mp3`);
     const kept = await fs.promises.readFile(file).catch(() => null);
     if (kept) return { audio: kept };
     if (making.has(file)) return making.get(file);
@@ -177,21 +247,16 @@ function createReadAloud({ env = process.env, fetchImpl = fetch, speak = speakWi
     if (made >= dailyNew || making.size >= 4) return { status: 429 };
     made += 1;
     const work = (async () => {
-      let best = null;
-      // A second try when words went missing or it ran long (a third only while it still runs long); a recording that says something else is not kept or played.
-      for (let attempt = 0; attempt < 3; attempt += 1) {
-        if (best && best.pace === "ok" && (best.score >= 0.9 || attempt === 2)) break;
-        const spoken = await speak(text, instructions, { apiKey: env.OPENAI_API_KEY, model });
-        await spend(costOf(spoken.usage, model));
-        const score = check ? fidelity(text, spoken.transcript) : 1;
-        const seconds = spoken.pcm.length / (RATE * 2);
-        const pace = check ? paceOf(text, seconds) : "ok";
-        log({ score, pace, model, usage: spoken.usage, seconds, characters: text.length });
-        const better = !best || (best.pace !== pace ? pace === "ok" || best.pace === "runaway" : score > best.score);
-        if (better) best = { ...spoken, score, pace };
-      }
-      if (best.score < 0.75 || best.pace === "runaway") return { status: 502 };
-      const audio = await encode(best.pcm);
+      const pieces = bySentence ? unitsOf(text) : [text];
+      const takes = [];
+      for (let at = 0; at < pieces.length; at += 4) takes.push(...await Promise.all(pieces.slice(at, at + 4).map(piece => take(piece, instructions, { check, model, listen: bySentence }))));
+      // A recording that says something else, or runs on and on, is not kept or played.
+      const said = takes.map(one => one.transcript).join(" ");
+      if (takes.some(one => one.pace === "runaway" || (takes.length > 1 && one.score < 0.5 && one.transcript.split(/\s+/).length > 3))) return { status: 502 };
+      if (check && fidelity(text, said) < 0.75) return { status: 502 };
+      const pause = Buffer.alloc(Math.round(RATE * 0.3) * 2); // between sentences
+      const pcm = Buffer.concat(takes.flatMap((one, i) => (i ? [pause, one.pcm] : [one.pcm])));
+      const audio = await encode(pcm);
       await fs.promises.mkdir(folder, { recursive: true });
       await fs.promises.writeFile(`${file}.part`, audio);
       await fs.promises.rename(`${file}.part`, file);
@@ -255,4 +320,4 @@ function sendReadAloud(req, res, result) {
   return res.end(result.audio);
 }
 
-module.exports = { costOf, paceOf, modelFor, FULL_MODEL, PART_MAX_FULL, createReadAloud, sendReadAloud, speakWithKyro, encodeMp3, readInstructions, partsOf, lessonsOf, fidelity, LANGUAGES, PART_MAX };
+module.exports = { costOf, paceOf, modelFor, FULL_MODEL, PART_MAX_FULL, createReadAloud, sendReadAloud, speakWithKyro, encodeMp3, readInstructions, partsOf, lessonsOf, fidelity, unitsOf, stutters, hearBack, LANGUAGES, PART_MAX };
