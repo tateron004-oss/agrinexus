@@ -85,12 +85,14 @@ async function resolveCourse({ catalog, request, lang, lastShown = [], progress 
 
 // ---- what the model is told ----
 // The rules (the model's instructions, at most 2000 characters), then the lesson itself and what the learner said (the question).
-function studyInstructions(languageName) {
+// "teacher" is the name of the teacher on the learner's screen, when the lesson is in the Koach Learn classroom; anywhere else the tutor is Kyro.
+function studyInstructions(languageName, teacher = "") {
+  const name = teacher || "Kyro";
   return [
-    `You are Kyro, tutoring one learner through a Koach Learn course, in ${languageName} only (keep names such as Kyro and Koach Learn as they are).`,
+    `You are ${name}, ${teacher ? "an AI teacher " : ""}tutoring one learner through a Koach Learn course, in ${languageName} only (keep names such as ${name} and Koach Learn as they are).`,
     "Teach ONLY from the lesson text you are given: it is the course itself. Never add facts the lesson does not have; if the learner asks something it does not cover, say it is not in this lesson and, only if you are sure, answer it briefly as general knowledge.",
     "Speak to the learner as \"you\", never about them. Use plain everyday words, no lists, symbols or markdown.",
-    "First TEACH the whole lesson, one small step at a time: two to four short spoken sentences per reply, each step a new part of the lesson text, ending with a short open question about that step. \"I understand\", \"go on\" or \"yes\" mean: teach the next step.",
+    "First TEACH the whole lesson, one small step at a time: two or three short spoken sentences per reply, each sentence under fifteen words, each step one new part of the lesson text, ending with a short open question about that step. \"I understand\", \"go on\" or \"yes\" mean: teach the next step.",
     "Only when every part of the lesson has been taught, ask its quick-check questions one at a time, reading the options with their numbers.",
     "Judge only a real answer to a quick-check question: the number or words the learner gave. Never call \"I understand\", \"go on\" or \"I am ready\" an answer: ask the question again. Never say right when it is wrong. If right, say so and explain with the reason given. If wrong, say plainly that their choice is not right, give the right one and explain it with the reason given.",
     "After the last quick-check question, say the lesson is done, praise the effort, and ask if they want the next lesson (its title is given).",
@@ -101,7 +103,7 @@ function studyInstructions(languageName) {
   ].join(" ");
 }
 
-function studyGoal({ pack, index, said, first = false, intro = first, languageName, plain = false }) {
+function studyGoal({ pack, index, said, first = false, intro = first, languageName, plain = false, teacher = "" }) {
   const lessons = lessonsOf(pack);
   const lesson = lessons[index];
   const next = lessons[index + 1];
@@ -110,7 +112,8 @@ function studyGoal({ pack, index, said, first = false, intro = first, languageNa
     `Course: ${pack.name}. Lesson ${index + 1} of ${lessons.length}: ${lesson.title}${lesson.chapter ? ` (${lesson.chapter})` : ""}.`,
     `Next lesson: ${next ? next.title : "none, this is the last lesson of the course"}.`,
     // (the "I am an AI tutor" sentence once per session: it was said again at every new lesson, 26 Nov 2026)
-    first && intro ? `This is the start of the lesson. Begin with one short sentence in ${languageName} saying you are an AI tutor who teaches from the course and can make mistakes, and that they can say stop at any time; then teach the first step of the lesson (no quick-check question yet).` : "",
+    first && intro && teacher ? "This is the start of the lesson. The learner has already been greeted, told your name and told you can make mistakes: do not greet or introduce yourself. Teach the first step of the lesson in two short sentences, then ask one short question (no quick-check question yet)." : "",
+    first && intro && !teacher ? `This is the start of the lesson. Begin with one short sentence in ${languageName} saying you are an AI tutor who teaches from the course and can make mistakes, and that they can say stop at any time; then teach the first step of the lesson (no quick-check question yet).` : "",
     first && !intro ? "This is the start of this lesson. Do not introduce yourself again: say its title in a few words and teach its first step (no quick-check question yet)." : "",
     `LESSON TEXT:\n${lesson.text.slice(0, 3200)}`,
     checks ? `QUICK CHECK:\n${checks.slice(0, 1800)}` : "QUICK CHECK: none for this lesson; ask one question of your own from the lesson text instead.",
@@ -119,6 +122,21 @@ function studyGoal({ pack, index, said, first = false, intro = first, languageNa
     `The learner just said: ${String(said || "").slice(0, 600)}`
   ].filter(Boolean).join("\n\n");
 }
+
+// The classroom teacher's first words, written here and not by the model: it said the greeting in English inside Spanish and Amharic lessons, and turned "I can make mistakes" into "you can" (real-model run, 24 Dec 2026). Every stop word below is one STOP_WORDS hears.
+const TEACHER_OPENING = Object.freeze({
+  en: "Hi, I'm {name}, your AI teacher. I can make mistakes. Say \"stop\" at any time.",
+  es: "Hola, soy {name}, tu profesora de IA. Puedo equivocarme. Di «para» cuando quieras.",
+  fr: "Bonjour, je suis {name}, votre enseignante IA. Je peux me tromper. Dites « arrête » quand vous voulez.",
+  pt: "Olá, sou a {name}, sua professora de IA. Posso errar. Diga \"parar\" quando quiser.",
+  sw: "Habari, mimi ni {name}, mwalimu wako wa AI. Naweza kukosea. Sema \"acha\" wakati wowote.",
+  ha: "Sannu, ni ce {name}, malamarka ta AI. Ina iya yin kuskure. Ka ce \"tsaya\" a kowane lokaci.",
+  ar: "مرحبًا، أنا {name}، معلّمتك بالذكاء الاصطناعي. قد أخطئ. قل «توقف» في أي وقت.",
+  am: "ሰላም፣ እኔ {name} ነኝ፣ የኤአይ መምህርዎ። ልሳሳት እችላለሁ። በማንኛውም ጊዜ «አቁም» ይበሉ።",
+  yo: "Báwo, èmi ni {name}, olùkọ́ AI rẹ. Mo lè ṣe àṣìṣe. Sọ pé \"dúró\" nígbàkígbà.",
+  ig: "Ndewo, abụ m {name}, onye nkuzi AI gị. Enwere m ike imehie ihe. Kwuo \"kwụsị\" oge ọ bụla."
+});
+const teacherOpening = (lang, name) => (TEACHER_OPENING[lang] || TEACHER_OPENING.en).replace("{name}", name);
 
 // "Stop" in the learner's own language, said on its own (a course lesson ends; the general tutor already knows English and Kiswahili).
 const STOP_WORDS = /^(?:(?:ok(?:ay)?|thanks?|thank you|gracias|merci|obrigad[oa]|asante|na gode|daalụ|ẹ ṣé|o ṣeun|አመሰግናለሁ|شكرا)[,. ]+)?(?:stop|enough|para|parar|pare|basta|detente|arrête|arrete|arrêtons|ça suffit|chega|acha|inatosha|tsaya|dakata|ya isa|kwụsị|kwusi|zuru|o tọ́|o to|dúró|duro|ó tó|አቁም|በቃ|ይበቃል|توقف|كفى|يكفي)(?:[,. ]+(?:please|por favor|s'il (?:te|vous) plaît|tafadhali|don allah|biko|jọ̀wọ́|jowo|እባክህ|من فضلك))?[.!؟?]*$/iu;
@@ -170,4 +188,4 @@ const fill = (template, params = {}) => String(template).replace(/\{(\w+)\}/g, (
 function studyText(lang, key, params) { const words = TEXT[lang] || TEXT.en; return fill(words[key] || TEXT.en[key] || "", params); }
 const languageNameOf = lang => (LANGUAGE_NAMES.en && LANGUAGE_NAMES.en[lang]) || "English";
 
-module.exports = Object.freeze({ createStudyPacks, lessonsOf, resolveCourse, studyInstructions, studyGoal, readMarker, isStudyStop, readProgress, saveProgress, studyText, languageNameOf, PACKS, TEXT });
+module.exports = Object.freeze({ createStudyPacks, lessonsOf, resolveCourse, studyInstructions, studyGoal, readMarker, teacherOpening, isStudyStop, readProgress, saveProgress, studyText, languageNameOf, PACKS, TEXT });

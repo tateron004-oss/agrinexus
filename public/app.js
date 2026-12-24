@@ -65487,7 +65487,9 @@ async function handleNexusUnifiedBrainRuntimeCommand(command = "", options = {})
         // Where the person is, so times like "7am" mean their own morning.
         timeZone: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined; } catch { return undefined; } })(),
         // Whether the voice is on: a spoken course lesson uses the learner's voice minutes (nexus/billing).
-        voiceOn: (() => { try { return typeof realtimeVoiceActive === "function" && realtimeVoiceActive() === true; } catch { return false; } })()
+        voiceOn: (() => { try { return typeof realtimeVoiceActive === "function" && realtimeVoiceActive() === true; } catch { return false; } })(),
+        // Inside a Koach Learn lesson (kyro-classroom.js), so the lesson is taught under the teacher's name.
+        lesson: Boolean(typeof window !== "undefined" && window.kyroClassroomTeacher)
       }
     }, 90000), () => setVoiceResponse("One moment, Kyro is being updated. I will try again.", true, { allowHandoff: false, command: text, source: "kyro-updating", turnToken: options.turnToken }));
     if (result?.schema !== "nexus.behavior-turn.v1" || result.authoritative !== true || result.legacyFallbackUsed !== false) {

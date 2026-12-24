@@ -124,3 +124,28 @@ test("in a lesson the voice goes by the teacher's name and says it is an AI; eve
   assert.match(server, /openAiAgentsRealtimeClientConfig\(user, language, process\.env, inLesson\)/, "the browser is given the same instructions");
   assert.match(read("public/app.js"), /lesson: Boolean\(typeof window !== "undefined" && window\.kyroClassroomTeacher\)/);
 });
+
+test("in a lesson she opens by saying her name and that she is an AI teacher, and every step is short", () => {
+  const study = require("../../nexus/knowledge/koachlearn-study.js");
+  const pack = { name: "Sample course", chapters: [{ name: "One", lessons: [{ title: "First", text: "A short lesson.", check: [] }] }] };
+  const opening = study.studyGoal({ pack, index: 0, said: "start", first: true, intro: true, languageName: "English", teacher: "Toni" });
+  assert.match(opening, /do not greet or introduce yourself/);
+  assert.equal(study.teacherOpening("en", "Toni"), 'Hi, I\'m Toni, your AI teacher. I can make mistakes. Say "stop" at any time.');
+  // every language has its own greeting, and the stop word in it is one the lesson hears
+  const stops = { en: "stop", es: "para", fr: "arrête", pt: "parar", sw: "acha", ha: "tsaya", ar: "توقف", am: "አቁም", yo: "dúró", ig: "kwụsị" };
+  for (const [lang, word] of Object.entries(stops)) {
+    const line = study.teacherOpening(lang, "Toni");
+    assert.ok(line.includes("Toni") && line.includes(word), lang);
+    if (lang !== "en") assert.notEqual(line, study.teacherOpening("en", "Toni"), lang);
+    assert.equal(study.isStudyStop(word), true, lang);
+  }
+  assert.doesNotMatch(opening, /saying you are an AI tutor/, "one opening, not two");
+  const rules = study.studyInstructions("English", "Toni");
+  assert.match(rules, /^You are Toni, an AI teacher tutoring/);
+  assert.ok(!rules.includes("Kyro"));
+  assert.match(rules, /two or three short spoken sentences per reply, each sentence under fifteen words/);
+  assert.ok(rules.length <= 2000, `${rules.length} characters`);
+  assert.match(study.studyInstructions("English"), /^You are Kyro, tutoring/);
+  assert.match(read("nexus/compat/server-runtime-adapter.js"), /body\.lesson === true \? Object\.freeze\(\{ \.\.\.voicedContext, lessonTeacher: "Toni" \}\)/);
+  assert.match(read("nexus/brain/planner.js"), /teacher: context\?\.lessonTeacher \|\| ""/);
+});

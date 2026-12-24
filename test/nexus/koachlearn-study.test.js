@@ -133,7 +133,7 @@ function setup() {
     upsertSingleton: async row => { const stored = { workspace_id: row.workspaceId, record_type: row.recordType, classification: row.classification, data: row.data }; saved.push(stored); return stored; } };
   const planner = new OpenEndedPlanner({ model, tools: { list: async () => [] }, applications: { list: () => [] }, memory: Object.assign(fakeMemory(), { search: async () => [] }),
     koachLearn: catalogStub(), studyPacks: kls.createStudyPacks({ dir: packs }), automationRecords: records, tutorSessions: require("../../nexus/tutor/tutor.js").createTutorSessions() });
-  const ask = (text, { locale = "en", user = "u1", deterministicOnly = false } = {}) => planner.plan({ command: { text, tenantId: "t1", actorId: user, locale }, context: { timeZone: "Africa/Lagos", deterministicOnly } });
+  const ask = (text, { locale = "en", user = "u1", deterministicOnly = false, lessonTeacher } = {}) => planner.plan({ command: { text, tenantId: "t1", actorId: user, locale }, context: { timeZone: "Africa/Lagos", deterministicOnly, lessonTeacher } });
   return { ask, asked, replies, saved };
 }
 
@@ -298,4 +298,18 @@ test("a course with a two-word name opens from the Koach Learn link", () => {
   assert.equal(study.studyRequest("Study course internet-basics en").slug, "internet-basics");
   assert.equal(study.studyRequest("Study course agri-soil-health sw").slug, "agri-soil-health");
   assert.equal(study.studyRequest("Study course farm-records").slug, null, "a hyphenated word someone says is not taken as a course name");
+});
+
+test("through the planner: inside a classroom lesson the writer is told her name; outside it the tutor stays Kyro", async () => {
+  const { ask, asked } = setup();
+  const first = await ask("Study course agri-farm-records en", { user: "c1", lessonTeacher: "Toni" });
+  assert.equal(first.response, `${kls.teacherOpening("en", "Toni")}\n\nTaught step 1.`);
+  assert.match(asked.at(-1).instructions, /^You are Toni, an AI teacher/);
+  assert.match(asked.at(-1).goal, /do not greet or introduce yourself/);
+  assert.equal((await ask("We write money in", { user: "c1", lessonTeacher: "Toni" })).response, "Taught step 2.", "greeted once");
+  assert.match(asked.at(-1).instructions, /^You are Toni/);
+  const hausa = await ask("Study course agri-farm-records ha", { user: "c3", locale: "ha", lessonTeacher: "Toni" });
+  assert.ok(hausa.response.startsWith(kls.teacherOpening("ha", "Toni")));
+  assert.doesNotMatch((await ask("Study course agri-farm-records en", { user: "c2" })).response, /Toni/);
+  assert.match(asked.at(-1).instructions, /^You are Kyro/);
 });
