@@ -67781,6 +67781,18 @@ async function startGuestUserSession(options) {
   }
 }
 
+// THE FRONT DOOR's "make an account" (kyro-front-door.js): the new account is signed in at once.
+async function kyroDoorSignUp(details) {
+  const account = await request("/api/auth/signup", { method: "POST", body: details });
+  localStorage.removeItem("agrinexusGuestDisplayName");
+  data = account;
+  resetNexusAuthoritativeIdentityContext(data?.user?.id || "");
+  await loadPublicMapConfig();
+  render();
+  startAskNexusAfterLogin();
+  toast(`Hello ${userFirstName()}`);
+}
+
 // THE FRONT DOOR's way in (kyro-front-door.js): the microphone it was given starts the voice, and Kyro speaks first.
 let kyroDoorGreeting = false;
 async function kyroDoorTalk(stream) {
@@ -70684,7 +70696,7 @@ function bindStatic() {
       const email = String($("#email")?.value || "").trim().toLowerCase();
       const password = String($("#password")?.value || "");
       if (!email || !password.trim()) {
-        $("#loginMessage").textContent = "Email and password are required.";
+        $("#loginMessage").textContent = $("#loginView")?.dataset.door === "account" ? window.KyroFrontDoor.words(loginLanguage).missing : "Email and password are required.";
         $("#password")?.focus();
         return;
       }
@@ -70698,7 +70710,7 @@ function bindStatic() {
       startAskNexusAfterLogin();
       toast("Signed in");
     } catch (error) {
-      $("#loginMessage").textContent = error.message;
+      $("#loginMessage").textContent = $("#loginView")?.dataset.door === "account" ? window.KyroFrontDoor.signInMessage(localStorage.getItem("agrinexusLoginLanguage") || "en", error) : error.message;
     }
   });
   const loginLanguageSelect = $("#loginLanguageSelect");
@@ -70714,7 +70726,8 @@ function bindStatic() {
     takeMicrophone: async () => (await acquirePermanentGenesisMicrophoneFromClick("front-door-tap-to-talk")).stream,
     microphoneRefused: async () => normalizeNexusMicrophonePermissionState(await chromeMicrophonePermissionState()) === "denied",
     enter: () => startGuestUserSession({ automatic: true }),
-    talk: kyroDoorTalk
+    talk: kyroDoorTalk,
+    signUp: kyroDoorSignUp
   });
 
   $("#logoutBtn").onclick = async () => {

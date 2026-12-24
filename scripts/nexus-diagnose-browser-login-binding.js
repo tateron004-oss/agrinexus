@@ -108,6 +108,9 @@ async function run(env = process.env) {
         window.__NEXUS_LOGIN_BINDING_DIAGNOSTIC__?.loginSubmitListenerRegistrations || 0,
       startupErrors: window.__NEXUS_LOGIN_BINDING_DIAGNOSTIC__?.startupErrors || []
     })).catch(() => null);
+    // (a signed-out visitor meets the front door first; the sign-in form is one tap away)
+    const account = page.locator("#doorAccountBtn");
+    if (await account.isVisible().catch(() => false)) await account.click();
     await page.getByLabel("Email", { exact: true }).fill(env.NEXUS_STANDARD_USER_EMAIL || "user@agrinexus.org");
     await page.getByLabel("Password", { exact: true }).fill(env.NEXUS_STANDARD_USER_PASSWORD || "User2026!");
     const responsePromise = page.waitForResponse(response => {
@@ -116,7 +119,7 @@ async function run(env = process.env) {
         return url.origin === base && url.pathname === "/api/login" && response.request().method() === "POST";
       } catch { return false; }
     }, { timeout: 10000 }).catch(() => null);
-    await page.getByRole("button", { name: "Enter platform", exact: true }).click();
+    await page.locator('#loginForm button[type="submit"]').click();
     const response = await responsePromise;
     await page.waitForTimeout(1000);
     const afterClick = await page.evaluate(() => {

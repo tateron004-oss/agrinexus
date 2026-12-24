@@ -17050,7 +17050,7 @@ html.in-koachlearn #loginProfiles { display: none !important; }
 .login-view[data-door="open"] .front-door { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; max-width: 420px; padding: 24px 16px 40px; color: #fff; }
 .door-orb { width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; font-size: 2.6rem; font-weight: 800; background: radial-gradient(circle at 34% 28%, #fff 0%, #5ee7ff 16%, #7b7cff 62%, #c46bff 100%); box-shadow: 0 0 44px rgba(94, 231, 255, .55); }
 .door-talk { width: 100%; min-height: 84px; border: 0; border-radius: 999px; background: #1f8a5b; color: #fff; font-size: 1.6rem; font-weight: 800; cursor: pointer; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
-.door-talk:disabled { opacity: .7; }
+.door-talk:disabled { opacity: .7; filter: grayscale(.85); cursor: progress; }
 .door-message { margin: 0; min-height: 1.4em; font-size: 1.1rem; text-align: center; }
 .door-help { text-align: center; font-size: 1.15rem; font-weight: 700; }
 .door-help svg { max-width: 100%; height: auto; }
@@ -17058,11 +17058,34 @@ html.in-koachlearn #loginProfiles { display: none !important; }
 .door-languages { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
 .door-languages button { min-height: 48px; border-radius: 12px; border: 2px solid rgba(255, 255, 255, .28); background: rgba(255, 255, 255, .08); color: #fff; font-size: 1.1rem; font-weight: 700; cursor: pointer; }
 .door-languages button[aria-pressed="true"] { border-color: #fff; background: #fff; color: #14233f; }
-.door-account { background: none; border: 0; color: #cfe3ff; text-decoration: underline; font-size: 1rem; padding: 12px; cursor: pointer; }
+.door-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.door-choices button { min-height: 56px; padding: 8px; border-radius: 12px; border: 2px solid #cfe3ff; background: transparent; color: #fff; font-size: 1.05rem; font-weight: 800; cursor: pointer; }
+.door-choices button:disabled { opacity: .5; cursor: progress; }
 .door-back { background: none; border: 0; padding: 0 0 8px; text-decoration: underline; font-size: 1rem; cursor: pointer; }
 .login-view:not([data-door]) .door-back { display: none; }
-/* (one button on the door: the floating microphone waits until the person is inside) */
-body:has(#loginView[data-door="open"]:not(.hidden)) #nexusPermanentMicrophoneDock { display: none !important; }
+/* make an account, and sign in: one white card on the same dark screen */
+.door-join { display: none; }
+.login-view[data-door="join"] { display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; padding: 16px; background: #14233f; }
+.login-view[data-door="join"].hidden { display: none; }
+.login-view[data-door="join"] .login-hero, .login-view[data-door="join"] .login-card { display: none; }
+.login-view[data-door="join"] .door-join { display: block; width: 100%; max-width: 420px; }
+.login-view[data-door="account"] { background: #14233f; }
+.login-view[data-door="account"] .login-card { width: 100%; max-width: 420px; margin: 0; align-self: flex-start; }
+.login-view[data-door="account"] .door-extra { display: none !important; }
+.door-card { display: flex; flex-direction: column; gap: 12px; padding: 24px; border-radius: 16px; background: var(--panel); }
+.door-card .door-back, .login-view[data-door="account"] .door-back { align-self: flex-start; }
+.door-picture { font-size: 3.4rem; line-height: 1; text-align: center; }
+.door-card label { display: block; margin-bottom: 10px; font-size: 1.5rem; font-weight: 800; text-align: center; }
+.door-card input, .login-view[data-door="account"] .login-card input { width: 100%; min-height: 56px; font-size: 1.25rem; }
+.door-hint { margin: 0; text-align: center; font-size: 1.05rem; }
+.door-problem { margin: 0; min-height: 1.4em; text-align: center; font-size: 1.1rem; font-weight: 800; color: #a4251f; }
+.door-show { align-self: center; min-height: 44px; padding: 6px 18px; border: 2px solid var(--line); border-radius: 10px; background: #fff; font-size: 1rem; font-weight: 700; cursor: pointer; }
+.door-next, .login-view[data-door="account"] #signInBtn { width: 100%; min-height: 64px; border: 0; border-radius: 999px; background: #1f8a5b; color: #fff; font-size: 1.35rem; font-weight: 800; cursor: pointer; }
+.door-next:disabled { opacity: .7; cursor: progress; }
+.login-view[data-door="account"] .login-card .door-show { display: block; margin: 0 auto 16px; }
+.door-card [hidden], .login-card [hidden] { display: none !important; }
+/* (one button per screen at the door: the floating microphone waits until the person is inside) */
+body:has(#loginView[data-door]:not(.hidden)) #nexusPermanentMicrophoneDock { display: none !important; }
 
 /* ===== A clean resting screen =====
    Status lines, hints and routing details are for people building and supporting Kyro, not for the person using it. They stay in the page (screen readers still read them) but are

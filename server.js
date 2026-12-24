@@ -6228,9 +6228,9 @@ function isInvestorUser(user) {
 // still contained a real, unredacted patient name and HIV status. Every
 // site that decides whether to redact PHI must use this shared check, not
 // isInvestorUser alone.
-// An account anyone can open for themselves on Koach Learn is a stranger's account: it is shown health records no more fully than a visitor is (older records carry no owner's name).
+// An account anyone can open for themselves (on Koach Learn, or on Kyro's front door) is a stranger's account: it is shown health records no more fully than a visitor is (older records carry no owner's name).
 function isRestrictedHealthViewer(user) {
-  return isInvestorUser(user) || user?.guest === true || user?.signedUpAt === "koachlearn";
+  return isInvestorUser(user) || user?.guest === true || Boolean(user?.signedUpAt);
 }
 
 function projectHealthRecordForUser(record, user, key = "") {
@@ -53716,8 +53716,9 @@ async function api(req, res, url) {
     }, { "set-cookie": cookies });
   }
 
-  // Koach Learn's own "create account" (server/koachlearn-site.js): a learner account in the default space, with the learner limits.
-  if (url.pathname === "/api/koachlearn/signup" && req.method === "POST") {
+  // "Make an account", from Kyro's front door (/api/auth/signup) and from Koach Learn's own screens (server/koachlearn-site.js): an account in the default space, with the learner limits.
+  const kyroSignUp = url.pathname === "/api/auth/signup";
+  if ((kyroSignUp || url.pathname === "/api/koachlearn/signup") && req.method === "POST") {
     if (businessSpaces.currentSpace() !== businessSpaces.DEFAULT_SPACE) return send(res, 409, { error: "That email already has an account.", code: "exists" });
     if (!authRateLimit(req, "koachlearn-signup", 30, 3_600_000) || !rateBucketCheck("auth:koachlearn-signup:all", 300, 3_600_000)) return send(res, 429, { error: "Too many tries. Wait a little and try again.", code: "busy" });
     const body = await readBody(req);
@@ -53734,7 +53735,7 @@ async function api(req, res, url) {
       id: crypto.randomUUID(), email, name, password: pgUsers.hashPassword(password), role: "Standard User",
       country: String(body.country || "").replace(/[^\p{L}\p{M} '.-]/gu, "").trim().slice(0, 60),
       language: /^(en|es|fr|ar|sw|ha|am|yo|ig|pt)$/.test(String(body.language || "")) ? body.language : "en",
-      restrictions: [...koachLearnSite.LEARNER_RESTRICTIONS], signedUpAt: "koachlearn", createdAt: now, lastUpdatedAt: now
+      restrictions: [...koachLearnSite.LEARNER_RESTRICTIONS], signedUpAt: kyroSignUp ? "kyro" : "koachlearn", createdAt: now, lastUpdatedAt: now
     };
     if (usingPostgresAuth()) await pgCreateUserHere({ email, displayName: name, password });
     db.users.push(account);
@@ -53742,7 +53743,7 @@ async function api(req, res, url) {
     const sid = crypto.randomBytes(24).toString("hex");
     await issueSession(sid, account.id, businessSpaces.currentSpace());
     const durableToken = issueDurableAuthToken(account.id, Date.now(), process.env, businessSpaces.currentSpace());
-    return send(res, 201, { ok: true, name }, { "set-cookie": [
+    return send(res, 201, kyroSignUp ? publicState(db, account) : { ok: true, name }, { "set-cookie": [
       setCookieHeader("agrinexus_sid", sid, { maxAge: 43_200, secure: secureCookieAttribute(req) }),
       ...(durableToken ? [setCookieHeader("agrinexus_auth", durableToken, { maxAge: 43_200, secure: secureCookieAttribute(req) })] : [])
     ] });
@@ -61471,7 +61472,7 @@ async function resolveRequestSpace(req, url) {
 }
 async function resolveRequestSpaceUnchecked(req, url) {
   // A sign-in or password reset names the business by its email, and that wins over any cookie left over from another business.
-  const byEmail = req.method === "POST" && ["/api/login", "/api/auth/password-reset", "/api/auth/password-reset/confirm", "/api/koachlearn/signin", "/api/koachlearn/signup", "/api/koachlearn/forgot", "/api/koachlearn/reset"].includes(url.pathname);
+  const byEmail = req.method === "POST" && ["/api/login", "/api/auth/signup", "/api/auth/password-reset", "/api/auth/password-reset/confirm", "/api/koachlearn/signin", "/api/koachlearn/signup", "/api/koachlearn/forgot", "/api/koachlearn/reset"].includes(url.pathname);
   const byNumber = req.method === "POST" && url.pathname.startsWith("/api/voice/phone/");
   // A payment callback (no sign-in) names its business inside the payment reference; the reference is only a pointer, the callback still has to pass its own signature or provider check.
   if (url.pathname.startsWith("/api/trade/payment-callback/")) {
@@ -61539,7 +61540,7 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname.startsWith("/exports/")) return await serveExport(req, res, url);
       return serveStatic(req, res, url);
     }, route.info);
-    return await (req.method === "POST" && (ADMIN_CHANGE_PATH.test(url.pathname) || url.pathname === "/api/koachlearn/signup") ? withSpaceChangeLock(route.space, handle) : handle());
+    return await (req.method === "POST" && (ADMIN_CHANGE_PATH.test(url.pathname) || url.pathname === "/api/koachlearn/signup" || url.pathname === "/api/auth/signup") ? withSpaceChangeLock(route.space, handle) : handle());
   } catch (error) {
     // Log the real error server-side but never return its raw message to the
     // client -- an unhandled exception here can originate from a DB driver,

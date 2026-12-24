@@ -558,12 +558,15 @@ async function run(env = process.env) {
       await permissionSession.detach();
     }
     await page.goto(`${base}/?nexusMapsLifecycleDiagnostic=${encodeURIComponent(releaseSha)}`, { waitUntil: "networkidle", timeout: 90000 });
+    // (a signed-out visitor meets the front door first; the sign-in form is one tap away)
+    const account = page.locator("#doorAccountBtn");
+    if (await account.isVisible().catch(() => false)) await account.click();
     await page.getByLabel("Email", { exact: true }).fill(env.NEXUS_STANDARD_USER_EMAIL || "user@agrinexus.org");
     await page.getByLabel("Password", { exact: true }).fill(env.NEXUS_STANDARD_USER_PASSWORD || "User2026!");
     const loginListener = await waitForCurrentLoginSubmitListener(page);
     loginLifecycle.beforeClick = await captureImmutablePreClickSnapshot(page, bootDebugger.events);
     const loginResponse = page.waitForResponse(response => sameOriginPath(response.url(), base) === "/api/login" && response.request().method() === "POST", { timeout: 30000 });
-    await page.getByRole("button", { name: "Enter platform", exact: true }).click();
+    await page.locator('#loginForm button[type="submit"]').click();
     const login = await loginResponse;
     if (!login.ok()) throw new Error(`Standard User login returned HTTP ${login.status()}.`);
     loginEvidence = {
