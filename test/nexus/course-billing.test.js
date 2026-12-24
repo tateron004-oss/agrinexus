@@ -42,15 +42,15 @@ test("where a person lives sets the level and the currency; the language sets wh
   assert.equal(plans.levelOf("Mexico"), 2); assert.equal(plans.levelOf("Egypt"), 2);
   assert.equal(plans.levelOf("United States"), 1); assert.equal(plans.levelOf(""), 1, "unknown: Level 1");
   const price = (country, lang, id = "course1") => { const list = plans.priceList({ country, lang }); const p = plans.planFrom(list, id); return plans.formatPrice(p.amount, p.currency); };
-  assert.equal(price("Nigeria", "en"), "₦11,400");
-  assert.equal(price("Nigeria", "ha"), "₦24,700");
-  assert.equal(price("Nigeria", "yo", "course10"), "₦229,000");
-  assert.equal(price("Kenya", "sw"), "KSh 1,090");
-  assert.equal(price("Ghana", "en"), "$9");
-  assert.equal(price("Mexico", "es"), "$9");
-  assert.equal(price("United States", "en"), "$19");
-  assert.equal(price("United States", "ha"), "$19", "Level 1 is the same price in every language");
-  assert.equal(price("United States", "en", "course10"), "$179");
+  assert.equal(price("Nigeria", "en"), "₦12,800");
+  assert.equal(price("Nigeria", "ha"), "₦26,100");
+  assert.equal(price("Nigeria", "yo", "course10"), "₦243,000");
+  assert.equal(price("Kenya", "sw"), "KSh 1,220");
+  assert.equal(price("Ghana", "en"), "$10");
+  assert.equal(price("Mexico", "es"), "$10");
+  assert.equal(price("United States", "en"), "$20");
+  assert.equal(price("United States", "ha"), "$20", "Level 1 is the same price in every language");
+  assert.equal(price("United States", "en", "course10"), "$189");
   const list = plans.priceList({ country: "Nigeria", lang: "en" });
   assert.deepEqual(list.plans.map(p => [p.id, p.voiceMinutes]), [["course1", 90], ["course3", 270], ["course10", 900], ["year", 900], ["voice", 30]]);
 });
@@ -118,7 +118,7 @@ test("Stripe takes dollars and Paystack takes naira and shillings; the price is 
   const form = new URLSearchParams(p.calls[0].body);
   assert.equal(form.get("mode"), "payment");
   assert.equal(form.get("managed_payments[enabled]"), "false", "Stripe's Managed Payments (+3.5% a sale) is off: the prices keep $3 a course on the normal card fee");
-  assert.equal(form.get("line_items[0][price_data][unit_amount]"), "17900");
+  assert.equal(form.get("line_items[0][price_data][unit_amount]"), "18900");
   assert.equal(form.get("metadata[userId]"), "u1");
   assert.equal(form.get("metadata[listKey]"), "1|any|USD");
   assert.match(form.get("success_url"), /^https:\/\/koachlearn\.com\/courses\/learn\.html\?koachlearn_paid=stripe&ref=\{CHECKOUT_SESSION_ID\}$/);
@@ -129,7 +129,7 @@ test("Stripe takes dollars and Paystack takes naira and shillings; the price is 
   const ng = await co.start({ tenantId: "t", userId: "u2", email: "learner@example.org", country: "Nigeria", lang: "ha", planId: "course1" });
   assert.equal(ng.provider, "paystack");
   const body = JSON.parse(p.calls.at(-1).body);
-  assert.deepEqual([body.amount, body.currency, body.reference, body.metadata.listKey], [2470000, "NGN", "kl_abc123def456", "3|full|NGN"]);
+  assert.deepEqual([body.amount, body.currency, body.reference, body.metadata.listKey], [2610000, "NGN", "kl_abc123def456", "3|full|NGN"]);
   assert.match(body.callback_url, /^https:\/\/koachlearn\.com\/courses\/learn\.html\?koachlearn_paid=paystack$/);
   assert.equal((await co.confirm({ provider: "paystack", reference: ng.reference })).purchase.voiceMinutes, 90);
   await assert.rejects(() => co.start({ tenantId: "t", userId: "u3", email: "", country: "Kenya", lang: "sw", planId: "course1" }), /email/, "Paystack needs an email for the receipt");
@@ -157,19 +157,19 @@ test("with Stripe only (no Paystack key), Nigeria and Kenya see dollar prices an
   const ng = await co.start({ tenantId: "t", userId: "u2", email: "", country: "Nigeria", lang: "en", planId: "course1" });
   assert.equal(ng.provider, "stripe");
   let form = new URLSearchParams(p.calls.at(-1).body);
-  assert.deepEqual([form.get("line_items[0][price_data][currency]"), form.get("line_items[0][price_data][unit_amount]"), form.get("metadata[listKey]")], ["usd", "900", "3|mini|USD"]);
+  assert.deepEqual([form.get("line_items[0][price_data][currency]"), form.get("line_items[0][price_data][unit_amount]"), form.get("metadata[listKey]")], ["usd", "1000", "3|mini|USD"]);
   assert.equal((await co.confirm({ provider: "stripe", reference: ng.reference })).paid, true);
   const ke = await co.start({ tenantId: "t", userId: "u3", email: "", country: "Kenya", lang: "sw", planId: "course3" });
   form = new URLSearchParams(p.calls.at(-1).body);
-  assert.deepEqual([ke.provider, form.get("line_items[0][price_data][unit_amount]")], ["stripe", "2500"]);
+  assert.deepEqual([ke.provider, form.get("line_items[0][price_data][unit_amount]")], ["stripe", "2800"]);
   const ha = await co.start({ tenantId: "t", userId: "u4", email: "", country: "Nigeria", lang: "ha", planId: "course1" });
   form = new URLSearchParams(p.calls.at(-1).body);
-  assert.deepEqual([ha.provider, form.get("line_items[0][price_data][unit_amount]"), form.get("metadata[listKey]")], ["stripe", "1900", "3|full|USD"]);
+  assert.deepEqual([ha.provider, form.get("line_items[0][price_data][unit_amount]"), form.get("metadata[listKey]")], ["stripe", "2000", "3|full|USD"]);
   // what Kyro says the price is matches what Stripe is asked for
   const billing = createCourseBilling({ env, checkout: co });
   const list = billing.prices({ country: "Nigeria", lang: "en" });
-  assert.equal(plans.formatPrice(plans.planFrom(list, "course1").amount, list.currency), "$9");
-  assert.equal(plans.formatPrice(plans.planFrom(billing.prices({ country: "Kenya", lang: "sw" }), "course1").amount, "USD"), "$9");
+  assert.equal(plans.formatPrice(plans.planFrom(list, "course1").amount, list.currency), "$10");
+  assert.equal(plans.formatPrice(plans.planFrom(billing.prices({ country: "Kenya", lang: "sw" }), "course1").amount, "USD"), "$10");
   // with a Paystack key, naira and shillings again
   const both = createCourseBilling({ env: ENV, checkout: createCourseCheckout({ env: ENV, fetchImpl: p.fetchImpl }) });
   assert.equal(both.prices({ country: "Nigeria", lang: "en" }).currency, "NGN");
@@ -178,14 +178,14 @@ test("with Stripe only (no Paystack key), Nigeria and Kenya see dollar prices an
 test("the Stripe webhook is taken only with a good signature and a fresh time", () => {
   const now = 1_800_000_000_000;
   const co = createCourseCheckout({ env: ENV, fetchImpl: async () => ({}), now: () => now });
-  const event = JSON.stringify({ id: "evt_1", type: "checkout.session.completed", data: { object: { id: "cs_test_9", payment_status: "paid", amount_total: 1900, currency: "usd",
+  const event = JSON.stringify({ id: "evt_1", type: "checkout.session.completed", data: { object: { id: "cs_test_9", payment_status: "paid", amount_total: 2000, currency: "usd",
     metadata: { kind: "koachlearn-courses", plan: "course1", listKey: "1|any|USD", userId: "u9", tenantId: "t" } } } });
   const sign = (t, body, secret = "whsec_test") => `t=${t},v1=${crypto.createHmac("sha256", secret).update(`${t}.${body}`).digest("hex")}`;
   const t = Math.floor(now / 1000);
   assert.equal(co.stripeWebhook(Buffer.from(event), sign(t, event)).userId, "u9");
   assert.throws(() => co.stripeWebhook(Buffer.from(event), sign(t, event, "whsec_wrong")), /signature/);
   assert.throws(() => co.stripeWebhook(Buffer.from(event), sign(t - 3600, event)), /signature/, "an old event is refused");
-  const tampered = event.replace("1900", "100");
+  const tampered = event.replace("2000", "100");
   assert.equal(co.stripeWebhook(Buffer.from(tampered), sign(t, tampered)), null, "signed, but not the price: nothing granted");
 });
 
@@ -221,18 +221,18 @@ test("through the planner: prices for where the learner lives, a course needs a 
   const { ask, providers, courseBilling } = setup();
   const prices = await ask("How much are the courses?");
   assert.equal(prices.knowledge, "koachlearn-billing:prices");
-  assert.match(prices.response, /^Courses with Kyro: 1 course ₦11,400, 3 courses ₦32,000, 10 courses ₦106,500, or every course for a year ₦106,500\. Each course includes 90 minutes of voice tutoring/);
+  assert.match(prices.response, /^Courses with Kyro: 1 course ₦12,800, 3 courses ₦36,200, 10 courses ₦120,500, or every course for a year ₦120,500\. Each course includes 90 minutes of voice tutoring/);
 
   const blocked = await ask("Study course agri-farm-records en");
   assert.equal(blocked.knowledge, "koachlearn-billing:need");
-  assert.match(blocked.response, /^To study Farm Records with Kyro, buy a course pack\. Courses with Kyro: 1 course ₦11,400/);
+  assert.match(blocked.response, /^To study Farm Records with Kyro, buy a course pack\. Courses with Kyro: 1 course ₦12,800/);
   assert.equal(blocked.tutor, undefined, "no lesson without a purchase");
 
   const buy = await ask("Buy one course");
   assert.equal(buy.knowledge, "koachlearn-billing:buy");
   assert.equal(buy.sources[0].publisher, "Paystack");
   assert.match(buy.sources[0].url, /^https:\/\/checkout\.paystack\.com\/kl_/);
-  assert.match(buy.response, /^Here is your secure payment page for 1 course, ₦11,400\./);
+  assert.match(buy.response, /^Here is your secure payment page for 1 course, ₦12,800\./);
   // back from paying: the provider says it is paid
   const reference = buy.checkout.reference;
   const confirmed = await courseBilling.confirm({ tenantId: "t", userId: "u1" }, { provider: "paystack", reference });
@@ -314,7 +314,7 @@ test("an organization's special (for every 50 learners, 10 more at half the one-
   // Organization orders of that size are invoiced (no card fee), so only the voice and the typed tutoring are counted.
   for (const [key, list] of Object.entries(plans.PRICE_LISTS)) {
     const usd = list.course1 / 100 / plans.FX_PER_USD[key.split("|")[2]];
-    const cost = plans.MINUTES_PER_COURSE * plans.VOICE_COST_PER_MINUTE[list.cost] + plans.TYPED_COST_PER_COURSE;
+    const cost = plans.MINUTES_PER_COURSE * (plans.VOICE_COST_PER_MINUTE[list.cost] + plans.FACE_COST_PER_MINUTE) + plans.TYPED_COST_PER_COURSE;
     const keptPerLearner = (50 * (usd - cost) + 10 * (usd / 2 - cost)) / 60;
     assert.ok(keptPerLearner >= plans.MIN_PROFIT_PER_COURSE, `${key}: ${keptPerLearner.toFixed(2)}`);
   }
@@ -328,7 +328,7 @@ test("a guest can ask what the courses cost in plain words (\"what are the price
     assert.match(plan.response, /₦\d/, say);
   }
   // (a bare question is answered in the language it was asked in: "¿Cuáles son los precios?" was answered in Hausa before the price words were added to the language cues)
-  assert.match((await g.ask("What are the prices?")).response, /^Courses with Kyro: 1 course ₦11,400/);
+  assert.match((await g.ask("What are the prices?")).response, /^Courses with Kyro: 1 course ₦12,800/);
   assert.match((await g.ask("¿Cuáles son los precios?")).response, /^Cursos con Kyro/);
   assert.match((await g.ask("Quels sont les prix ?")).response, /^Cours avec Kyro/);
   assert.match((await g.ask("Quais são os preços?")).response, /^Cursos com (?:o )?Kyro/);
