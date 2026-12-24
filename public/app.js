@@ -53064,6 +53064,7 @@ function handleOpenAiAgentsRealtimeEvent(eventName, payload = {}) {
     }
     if (eventType === "input_audio_buffer.speech_started") {
       try { kyroUserSpeechAt = Date.now(); } catch { /* noting it never blocks the turn */ }
+      try { window.KyroTeacherLive?.hush(); } catch { /* her face never blocks the turn */ }
       // The automatic reply being off with no interview running is never intended: put it right before this turn ends (see kyroEnsureAutoResponse).
       try { if (typeof kyroEnsureAutoResponse === "function") kyroEnsureAutoResponse("speech-started"); } catch { /* never block the turn */ }
       const turnId = nextRealtimeTurnId();
@@ -55343,6 +55344,7 @@ function kyroPageSay(text) {
       if (!url) continue;
       await new Promise(resolve => {
         const audio = new Audio(url); kyroPageVoice.audio = audio;
+        try { window.KyroTeacherLive?.hearClip(audio); } catch { /* it plays as it is */ }
         const done = () => { if (kyroPageVoice.audio === audio) kyroPageVoice.audio = null; resolve(); };
         audio.onended = done; audio.onerror = done; audio.onpause = done;
         try { updateNexusVoiceSession({ state: "realtime-speaking", assistantSpeaking: true, userSpeaking: false }, "kyro-page-voice-start"); } catch { /* the orb catches up */ }
@@ -58211,6 +58213,8 @@ async function startOpenAiAgentsRealtimeVoiceSession(status = {}, options = {}) 
       clientConfig: sessionPayload.clientConfig || {},
       // A clone: the SDK stops the track it is given when the session closes, and the page's own microphone must outlive the session (see kyroCloneMicrophoneForSdk).
       preverifiedMicrophoneStream: kyroCloneMicrophoneForSdk(options.preverifiedMicrophoneStream || null),
+      // (in a Koach Learn classroom the voice plays through the teacher's element, so her moving face can speak it)
+      audioElement: window.KyroTeacherLive?.voiceElement(),
       language: () => languageCode(),
       lastUserCommand: () => nexusOsVoiceRuntimeState.lastFinal || "",
       callNexusTool: kyroToolCallWithNames,
@@ -65487,7 +65491,9 @@ async function handleNexusUnifiedBrainRuntimeCommand(command = "", options = {})
         // Where the person is, so times like "7am" mean their own morning.
         timeZone: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined; } catch { return undefined; } })(),
         // Whether the voice is on: a spoken course lesson uses the learner's voice minutes (nexus/billing).
-        voiceOn: (() => { try { return typeof realtimeVoiceActive === "function" && realtimeVoiceActive() === true; } catch { return false; } })()
+        voiceOn: (() => { try { return typeof realtimeVoiceActive === "function" && realtimeVoiceActive() === true; } catch { return false; } })(),
+        // Inside a Koach Learn lesson (kyro-classroom.js), so the lesson is taught under the teacher's name.
+        lesson: Boolean(typeof window !== "undefined" && window.kyroClassroomTeacher)
       }
     }, 90000), () => setVoiceResponse("One moment, Kyro is being updated. I will try again.", true, { allowHandoff: false, command: text, source: "kyro-updating", turnToken: options.turnToken }));
     if (result?.schema !== "nexus.behavior-turn.v1" || result.authoritative !== true || result.legacyFallbackUsed !== false) {

@@ -299,7 +299,7 @@ test("wired: the runtime, the routes, the page", () => {
   assert.ok(adapter.includes('url.pathname === "/api/nexus/runtime/koachlearn/checkout/confirm"'));
   assert.ok(adapter.includes('url.pathname === "/api/nexus/runtime/koachlearn/webhooks/stripe"'));
   assert.ok(adapter.includes("const voicedContext = body.voiceOn === true ? Object.freeze({ ...turnContext, voiceOn: true }) : turnContext;"));
-  assert.ok(adapter.includes("locale: request.locale, text: body.text }, context: voicedContext });"));
+  assert.ok(adapter.includes("locale: request.locale, text: body.text }, context: classContext });"));
   assert.ok(adapter.includes('email: String(user.email || ""),'));
   const app = read("public/app.js");
   assert.ok(app.includes('voiceOn: (() => { try { return typeof realtimeVoiceActive === "function" && realtimeVoiceActive() === true; } catch { return false; } })()'));

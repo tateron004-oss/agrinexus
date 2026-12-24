@@ -657,11 +657,13 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
         const turnContext = typeof body.tutorLessonOpen === "boolean" ? Object.freeze({ ...zonedContext, tutorLessonOpen: body.tutorLessonOpen }) : zonedContext;
         // Whether the app's voice is on: a spoken course tutoring turn uses the learner's voice minutes (nexus/billing).
         const voicedContext = body.voiceOn === true ? Object.freeze({ ...turnContext, voiceOn: true }) : turnContext;
+        // Inside a Koach Learn lesson the teacher on screen is Toni (public/kyro-classroom.js). The app only says yes or no; the name is set here.
+        const classContext = body.lesson === true ? Object.freeze({ ...voicedContext, lessonTeacher: "Toni" }) : voicedContext;
         let result;
         try {
           result = await active.behavior.turn({ input: { correlationId: request.context.requestId,
             conversationId: body.conversationId, taskId: body.taskId, channel: request.channel,
-            locale: request.locale, text: body.text }, context: voicedContext });
+            locale: request.locale, text: body.text }, context: classContext });
         } catch (error) {
           // Found by the phrase sweep: "I have chest pain" is answered by a tool provider; when that call fails the person got an HTTP 503 and no words at all. The urgent answers that need no provider (the same sentences the
           // older route gives) are said instead; anything that is not urgent keeps its error exactly as before.

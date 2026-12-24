@@ -281,8 +281,8 @@ class OpenEndedPlanner {
     const study = session.course;
     const languageName = koachLearnStudy.languageNameOf(study.lang);
     const profile = createInteractionProfile({ locale: study.lang, userPreferences: context?.userPreferences || {}, channel: command.channel });
-    const ask = async (index, saidNow, isFirst, plainNow = false) => this.model.respond({ goal: koachLearnStudy.studyGoal({ pack: study.pack, index, said: saidNow, first: isFirst, intro: isFirst && !session.course.introduced, languageName, plain: plainNow }),
-      instructions: koachLearnStudy.studyInstructions(languageName), locale: study.lang, tenantId: command.tenantId, maxOutputTokens: 600, interactionProfile: profile,
+    const ask = async (index, saidNow, isFirst, plainNow = false) => this.model.respond({ goal: koachLearnStudy.studyGoal({ pack: study.pack, index, said: saidNow, first: isFirst, intro: isFirst && !session.course.introduced, languageName, plain: plainNow, teacher: context?.lessonTeacher || "" }),
+      instructions: koachLearnStudy.studyInstructions(languageName, context?.lessonTeacher || ""), locale: study.lang, tenantId: command.tenantId, maxOutputTokens: 600, interactionProfile: profile,
       conversationHistory: isFirst ? [] : session.turns.map(turn => ({ role: turn.role, content: turn.content })), memories: [], capabilities: [] }).catch(() => null);
     const freeOnly = Boolean(study.billing && study.billing.why === "free-lesson");
     if (freeOnly && study.lesson > 0) {
@@ -315,7 +315,9 @@ class OpenEndedPlanner {
         answer = koachLearnStudy.readMarker(readCourseCheck(await ask(target, said, true)).text);
       }
     }
-    const reply = answer.text;
+    // (in the classroom her greeting is ours, word for word, once a session; the model is told not to greet)
+    const greeting = first && !session.course.introduced && context?.lessonTeacher ? koachLearnStudy.teacherOpening(study.lang, context.lessonTeacher) : "";
+    const reply = answer.text && greeting ? `${greeting}\n\n${answer.text}` : answer.text;
     if (!reply) {
       if (first) { this.tutorSessions.end(command.tenantId, command.actorId); return this.studyPlan(command, koachLearnStudy.studyText(study.lang, "unavailable")); }
       return this.studyPlan(command, tutorMode.failedLine(session.lang), { tutor: Object.freeze({ active: true, subject: study.name, kind: "course", turn: session.count, step: session.count }) });
