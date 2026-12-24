@@ -64,7 +64,7 @@ test("maps lifecycle diagnostic captures immutable pre-click, direct boot progre
   assert.match(source, /phase: "sync-return"/);
   assert.match(source, /phase: "fulfilled"/);
   assert.match(source, /phase: "rejected"/);
-  assert.ok(source.indexOf("captureImmutablePreClickSnapshot(page") < source.indexOf("name: \"Enter platform\""));
+  assert.ok(source.indexOf("captureImmutablePreClickSnapshot(page") < source.indexOf("locator('#loginForm button[type=\"submit\"]')"));
 });
 test("maps lifecycle diagnostic records boundaries without secrets or response bodies", () => {
   assert.match(source, /\/api\/nexus\/runtime\/behavior\/turn/);

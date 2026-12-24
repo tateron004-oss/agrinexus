@@ -22,7 +22,7 @@ test("images are owned by the authoritative runtime", () => {
 test("production browser certification uses visible login and visible command ingress", () => {
   const probe = fs.readFileSync("scripts/nexus-run-browser-capability-probes.js", "utf8");
   assert.match(probe, /getByLabel\("Email"/);
-  assert.match(probe, /getByRole\("button", \{ name: "Enter platform"/);
+  assert.match(probe, /locator\('#loginForm button\[type="submit"\]'\)/);
   assert.ok(probe.includes('[data-nexus-primary-typed-entry="true"]:visible'));
   assert.match(probe, /await input\.fill\(text\)/);
   assert.ok(probe.includes('[data-nexus-primary-typed-submit="true"]:visible'));

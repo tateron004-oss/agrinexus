@@ -31,11 +31,38 @@
     <!-- the front door (kyro-front-door.js): one button, ten languages, and a way to the sign-in form below -->
     <div id="frontDoor" class="front-door" data-no-translate>
       <div class="door-orb" aria-hidden="true">K</div>
-      <button id="doorTalkBtn" class="door-talk" type="button" data-testid="tap-to-talk"><span aria-hidden="true">🎤</span> <span id="doorTalkWord">Tap to talk</span></button>
-      <p id="doorMessage" class="door-message" role="status" aria-live="polite"></p>
+      <button id="doorTalkBtn" class="door-talk" type="button" data-testid="tap-to-talk" disabled><span aria-hidden="true">🎤</span> <span id="doorTalkWord">Tap to talk</span></button>
+      <p id="doorMessage" class="door-message" role="status" aria-live="polite">Opening…</p>
       <div id="doorHelp" class="door-help" role="alert" hidden><div id="doorHelpPicture" aria-hidden="true"></div><p id="doorHelpWords"></p></div>
       <div id="doorLanguages" class="door-languages" role="group" aria-label="Language"></div>
-      <button id="doorAccountBtn" class="door-account" type="button">I have an account</button>
+      <div class="door-choices">
+        <button id="doorJoinBtn" disabled type="button">Make an account</button>
+        <button id="doorAccountBtn" disabled type="button">Sign in</button>
+      </div>
+    </div>
+    <!-- "Make an account": one thing per screen, in the language chosen on the front door (kyro-front-door.js) -->
+    <div id="doorJoin" class="door-join" data-no-translate>
+      <form id="joinForm" class="door-card" novalidate>
+        <button id="joinBackBtn" class="door-back" type="button">Back</button>
+        <div id="joinPicture" class="door-picture" aria-hidden="true">👤</div>
+        <div id="join-name-row">
+          <label id="join-name-question" for="join-name">What is your name?</label>
+          <input id="join-name" autocomplete="name" maxlength="80">
+        </div>
+        <div id="join-email-row" hidden>
+          <label id="join-email-question" for="join-email">What is your email?</label>
+          <input id="join-email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" dir="ltr" maxlength="254">
+        </div>
+        <div id="join-password-row" hidden>
+          <label id="join-password-question" for="join-password">Choose a password</label>
+          <input id="join-password" type="text" autocomplete="new-password" autocapitalize="none" spellcheck="false" dir="ltr" maxlength="200">
+        </div>
+        <p id="joinHint" class="door-hint" hidden></p>
+        <button id="joinShowBtn" class="door-show" type="button" hidden>Hide</button>
+        <p id="joinMessage" class="door-problem" role="alert"></p>
+        <button id="joinSignInBtn" class="door-show" type="button" hidden>Sign in</button>
+        <button id="joinNextBtn" class="door-next" type="submit">Next</button>
+      </form>
     </div>
     <div class="login-hero">
       <div class="brand-mark">NX</div>
@@ -50,8 +77,8 @@
     </div>
     <form id="loginForm" class="login-card">
       <button id="doorBackBtn" class="door-back" type="button" data-no-translate>Back</button>
-      <h2>Sign in</h2>
-      <label>Language
+      <h2 id="signInTitle">Sign in</h2>
+      <label class="door-extra">Language
         <select id="loginLanguageSelect" aria-label="Choose language before sign in">
           <option value="en">English</option>
           <option value="fr">Français</option>
@@ -65,16 +92,17 @@
           <option value="ig">Igbo</option>
         </select>
       </label>
-      <label>Email<input id="email" value="user@agrinexus.org" autocomplete="username"></label>
-      <label>Password<input id="password" type="password" autocomplete="current-password" placeholder="Type password"></label>
-      <div id="loginProfiles" class="login-profiles" aria-label="Demo user levels"></div>
-      <div class="guest-start" aria-label="Start without a login">
+      <label><span id="signInEmailWord">Email</span><input id="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr"></label>
+      <label><span id="signInPasswordWord">Password</span><input id="password" type="password" autocomplete="current-password" placeholder="Type password" dir="ltr"></label>
+      <button id="signInShowBtn" class="door-show" type="button" data-no-translate hidden>Show</button>
+      <div id="loginProfiles" class="login-profiles door-extra" aria-label="Demo user levels"></div>
+      <div class="guest-start door-extra" aria-label="Start without a login">
         <strong>No login yet?</strong>
         <label>Your name<input id="guestName" data-testid="guest-name-input" placeholder="Type your name"></label>
         <button id="guestStartBtn" type="button" class="primary" data-testid="start-standard-user">Start as User</button>
         <small>Nexus will greet you by name and keep the app simple.</small>
       </div>
-      <button class="primary" type="submit">Enter platform</button>
+      <button id="signInBtn" class="primary" type="submit">Sign in</button>
       <p id="loginMessage" class="message" role="alert" aria-live="assertive"></p>
     </form>
   </section>
@@ -2371,7 +2399,7 @@
   <script src="/kyro-media-player.js?v=kyro-media-player-3"></script>
   <script src="/kyro-shell-words.js?v=kyro-shell-words-2"></script>
   <script src="/kyro-card-words.js?v=kyro-card-words-1"></script>
-  <script src="/kyro-front-door.js?v=kyro-front-door-1"></script>
+  <script src="/kyro-front-door.js?v=kyro-front-door-3"></script>
   <script src="/app.js?v=__NEXUS_RELEASE_SHA__"></script>
   <script src="/nexus-voice-demo-shell.js?v=nexus-behavior-306"></script>
 </body>

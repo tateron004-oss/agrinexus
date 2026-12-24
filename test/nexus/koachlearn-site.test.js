@@ -81,6 +81,26 @@ test("a learner makes an account, signs out and signs in again; the account can 
   assert.match(back.cookie, /agrinexus_sid=/);
 });
 
+test("Kyro's front door makes the same kind of limited account, signs it in at once, and it sees no one else's health records", async () => {
+  const person = learner();
+  const made = await call("POST", "/api/auth/signup", person, { origin: "" });
+  assert.equal(made.status, 201);
+  assert.equal(made.json.user.email, person.email);
+  assert.equal(made.json.user.role, "Standard User");
+  assert.match(made.cookie, /agrinexus_sid=/);
+  const account = JSON.parse(fs.readFileSync(path.join(tmp, "db.json"), "utf8")).users.find(user => user.email === person.email);
+  assert.equal(account.signedUpAt, "kyro");
+  assert.deepEqual(account.restrictions, [...site.LEARNER_RESTRICTIONS]);
+  const state = await call("GET", "/api/state", null, { cookie: made.cookie, origin: "" });
+  const seen = JSON.stringify(state.json) + JSON.stringify(made.json);
+  assert.ok(!seen.includes("Quillon Exampleton") && !seen.includes("example chronic condition"));
+  assert.equal(made.json.admin, null);
+  const again = await call("POST", "/api/auth/signup", person, { origin: "" });
+  assert.deepEqual([again.status, again.json.code], [409, "exists"]);
+  assert.equal((await call("POST", "/api/auth/signup", { ...learner(), password: "short" }, { origin: "" })).json.code, "password");
+  assert.equal((await call("POST", "/api/login", { email: person.email, password: person.password }, { origin: "" })).status, 200);
+});
+
 test("a stranger who makes an account is shown no health records that are not theirs", async () => {
   const made = await call("POST", "/api/koachlearn/signup", learner());
   assert.equal(made.status, 201);

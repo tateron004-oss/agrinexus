@@ -180,7 +180,7 @@ async function attemptRegisteredStandardUserLoginClick(page, base, lifecycle, ph
       return false;
     }
   }, { timeout: 30000 });
-  const selectedButton = page.getByRole("button", { name: "Enter platform", exact: true });
+  const selectedButton = page.locator('#loginForm button[type="submit"]');
   await selectedButton.click();
   if (lifecycle) lifecycle[`afterClick${phaseLabel}`] = await page.evaluate(() =>
     window.__NEXUS_LOGIN_LIFECYCLE_CONTEXT__?.describeLogin?.("after-click") || null).catch(() => null);

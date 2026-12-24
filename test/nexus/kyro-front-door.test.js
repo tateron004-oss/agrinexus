@@ -17,7 +17,11 @@ function page({ inKoachLearn = false } = {}) {
     return node;
   };
   const nodes = {};
-  for (const id of ["#loginView", "#doorTalkBtn", "#doorTalkWord", "#doorAccountBtn", "#doorBackBtn", "#doorMessage", "#doorHelp", "#doorHelpPicture", "#doorHelpWords", "#doorLanguages"]) nodes[id] = element();
+  for (const id of ["#loginView", "#doorTalkBtn", "#doorTalkWord", "#doorJoinBtn", "#doorAccountBtn", "#doorBackBtn", "#doorMessage", "#doorHelp", "#doorHelpPicture", "#doorHelpWords", "#doorLanguages",
+    "#loginMessage", "#signInTitle", "#signInEmailWord", "#signInPasswordWord", "#signInBtn", "#signInShowBtn", "#email", "#password",
+    "#joinForm", "#joinBackBtn", "#joinPicture", "#joinHint", "#joinShowBtn", "#joinMessage", "#joinSignInBtn", "#joinNextBtn",
+    "#join-name", "#join-email", "#join-password", "#join-name-row", "#join-email-row", "#join-password-row", "#join-name-question", "#join-email-question", "#join-password-question"]) nodes[id] = element();
+  for (const id of ["#join-name", "#join-email", "#join-password", "#email", "#password"]) nodes[id].value = "";
   nodes["#loginView"].attributes["data-door"] = "open";
   return { nodes, documentElement: { classList: { contains: () => inKoachLearn } }, querySelector: id => nodes[id], createElement: element };
 }
@@ -90,7 +94,106 @@ test("the page carries the door, the old sign-in form, and Kyro greets first", (
   assert.match(index, /id="doorTalkBtn"/);
   assert.match(index, /data-testid="start-standard-user"/);
   assert.ok(index.indexOf("/kyro-front-door.js") < index.indexOf("/app.js?v="));
-  assert.match(fs.readFileSync("public/sw.js", "utf8"), /kyro-front-door\.js\?v=kyro-front-door-1/);
+  assert.match(fs.readFileSync("public/sw.js", "utf8"), /kyro-front-door\.js\?v=kyro-front-door-3/);
   assert.match(app, /kyroDoorGreet\(eventType\)/);
   assert.match(app, /never write two forms with a slash/);
+});
+
+test("the buttons look busy until the page can answer them, so no tap is silently lost", () => {
+  assert.match(index, /id="doorTalkBtn"[^>]* disabled>/);
+  assert.match(index, /id="doorAccountBtn" disabled/);
+  assert.match(index, /id="doorMessage"[^>]*>Opening…</);
+  const doc = page();
+  doc.nodes["#doorTalkBtn"].disabled = doc.nodes["#doorAccountBtn"].disabled = doc.nodes["#doorJoinBtn"].disabled = true;
+  doc.nodes["#doorMessage"].textContent = "Opening…";
+  door.install(doc, hooks().value);
+  assert.equal(doc.nodes["#doorTalkBtn"].disabled, false);
+  assert.equal(doc.nodes["#doorAccountBtn"].disabled, false);
+  assert.equal(doc.nodes["#doorJoinBtn"].disabled, false);
+  assert.equal(doc.nodes["#doorMessage"].textContent, "");
+});
+
+const type = (doc, id, value) => { doc.nodes[id].value = value; };
+const next = doc => doc.nodes["#joinForm"].listeners.submit({ preventDefault() {} });
+
+test("making an account asks one thing at a time, and says plainly what is wrong", async () => {
+  const sent = [];
+  const doc = page(), run = hooks({ signUp: async details => sent.push(details) });
+  door.install(doc, run.value);
+  await tap(doc, "#doorJoinBtn");
+  assert.equal(doc.nodes["#loginView"].attributes["data-door"], "join");
+  const showing = () => ["name", "email", "password"].filter(name => !doc.nodes[`#join-${name}-row`].hidden);
+  assert.deepEqual(showing(), ["name"]);
+  await next(doc);
+  assert.equal(doc.nodes["#joinMessage"].textContent, door.WORDS.en.badName);
+  type(doc, "#join-name", "Amina Bello"); await next(doc);
+  assert.deepEqual(showing(), ["email"]);
+  type(doc, "#join-email", "not-an-email"); await next(doc);
+  assert.equal(doc.nodes["#joinMessage"].textContent, door.WORDS.en.badEmail);
+  type(doc, "#join-email", "amina@example.com"); await next(doc);
+  assert.deepEqual(showing(), ["password"]);
+  assert.equal(doc.nodes["#join-password"].type, "text"); // (seen while typing: there is no second box to catch a slip)
+  assert.equal(doc.nodes["#joinNextBtn"].textContent, door.WORDS.en.finish);
+  type(doc, "#join-password", "short"); await next(doc);
+  assert.equal(doc.nodes["#joinMessage"].textContent, door.WORDS.en.badPassword);
+  assert.deepEqual(sent, []);
+  type(doc, "#join-password", "a-long-one-42"); await next(doc);
+  assert.deepEqual(sent, [{ name: "Amina Bello", email: "amina@example.com", password: "a-long-one-42", language: "en" }]);
+  assert.equal(doc.nodes["#join-password"].value, "");
+});
+
+test("Back goes one step at a time, then to the front door", async () => {
+  const doc = page(), run = hooks();
+  door.install(doc, run.value);
+  await tap(doc, "#doorJoinBtn");
+  type(doc, "#join-name", "Amina"); await next(doc);
+  await tap(doc, "#joinBackBtn");
+  assert.equal(doc.nodes["#join-name-row"].hidden, false);
+  assert.equal(doc.nodes["#join-name"].value, "Amina");
+  await tap(doc, "#joinBackBtn");
+  assert.equal(doc.nodes["#loginView"].attributes["data-door"], "open");
+});
+
+test("an email that already has an account offers signing in, with the email already there", async () => {
+  const doc = page(), run = hooks({ signUp: async () => { throw Object.assign(new Error("taken"), { status: 409, code: "exists" }); } });
+  door.install(doc, run.value);
+  await tap(doc, "#doorJoinBtn");
+  for (const [id, value] of [["#join-name", "Amina"], ["#join-email", "amina@example.com"], ["#join-password", "a-long-one-42"]]) { type(doc, id, value); await next(doc); }
+  assert.equal(doc.nodes["#joinMessage"].textContent, door.WORDS.en.exists);
+  assert.equal(doc.nodes["#joinSignInBtn"].hidden, false);
+  await tap(doc, "#joinSignInBtn");
+  assert.equal(doc.nodes["#loginView"].attributes["data-door"], "account");
+  assert.equal(doc.nodes["#email"].value, "amina@example.com");
+});
+
+test("the sign-in screen is in the chosen language and says why it was refused", async () => {
+  const doc = page(), run = hooks();
+  door.install(doc, run.value);
+  doc.nodes["#doorLanguages"].children.find(button => button.dataset.language === "ha").click();
+  await tap(doc, "#doorAccountBtn");
+  assert.equal(doc.nodes["#signInTitle"].textContent, door.WORDS.ha.signIn);
+  assert.equal(doc.nodes["#signInEmailWord"].textContent, door.WORDS.ha.email);
+  assert.equal(doc.nodes["#password"].type, "password");
+  await tap(doc, "#signInShowBtn");
+  assert.equal(doc.nodes["#password"].type, "text");
+  assert.equal(door.signInMessage("ha", { status: 401 }), door.WORDS.ha.wrong);
+  assert.equal(door.signInMessage("ha", { status: 429 }), door.WORDS.ha.busy);
+  assert.equal(door.signInMessage("en", { status: 403, message: "This account has been switched off." }), "This account has been switched off.");
+  assert.equal(door.signInMessage("en", {}), door.WORDS.en.failed);
+});
+
+test("the door's sign-in screen shows only email, password and one button; a lesson keeps its own way in", () => {
+  const css = fs.readFileSync("public/styles.css", "utf8");
+  assert.match(css, /\[data-door="account"\] \.door-extra \{ display: none !important; \}/);
+  for (const piece of [/<label class="door-extra">Language/, /id="loginProfiles" class="login-profiles door-extra"/, /class="guest-start door-extra"/]) assert.match(index, piece);
+  assert.doesNotMatch(index, /id="email" value=/); // (no sample address typed in for them)
+  // (only one field each may be called "Email" and "Password": the release scripts find the sign-in boxes by those words)
+  assert.doesNotMatch(index, /<label[^>]*for="join-[a-z]+">(Email|Password)</);
+});
+
+test("every release script that fills in the sign-in form opens it from the front door first", () => {
+  for (const file of ["nexus-diagnose-browser-login-binding", "nexus-diagnose-maps-outcome-lifecycle", "nexus-run-browser-capability-probes"]) {
+    const source = fs.readFileSync(`scripts/${file}.js`, "utf8");
+    assert.ok(source.indexOf("#doorAccountBtn") > 0 && source.indexOf("#doorAccountBtn") < source.lastIndexOf('getByLabel("Email"'), file);
+  }
 });
