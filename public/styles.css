@@ -17040,6 +17040,30 @@ body.user-mode.kyro-task-stage.user-map-full-open #map .user-real-map {
 html.in-koachlearn #loginView .login-hero,
 html.in-koachlearn #loginProfiles { display: none !important; }
 
+/* ===== The front door (kyro-front-door.js): one big button, ten languages, sign-in one tap away ===== */
+.front-door { display: none; }
+.login-view[data-door="open"] { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; min-height: 100vh; padding: 0; background: #14233f; }
+.login-view[data-door="open"].hidden { display: none; }
+.login-view[data-door="open"] .login-hero, .login-view[data-door="open"] .login-card, .login-view[data-door="account"] .login-hero { display: none; }
+.login-view[data-door="account"] { display: flex; justify-content: center; align-items: flex-start; padding: 16px; }
+.login-view[data-door="account"].hidden { display: none; }
+.login-view[data-door="open"] .front-door { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; max-width: 420px; padding: 24px 16px 40px; color: #fff; }
+.door-orb { width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; font-size: 2.6rem; font-weight: 800; background: radial-gradient(circle at 34% 28%, #fff 0%, #5ee7ff 16%, #7b7cff 62%, #c46bff 100%); box-shadow: 0 0 44px rgba(94, 231, 255, .55); }
+.door-talk { width: 100%; min-height: 84px; border: 0; border-radius: 999px; background: #1f8a5b; color: #fff; font-size: 1.6rem; font-weight: 800; cursor: pointer; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
+.door-talk:disabled { opacity: .7; }
+.door-message { margin: 0; min-height: 1.4em; font-size: 1.1rem; text-align: center; }
+.door-help { text-align: center; font-size: 1.15rem; font-weight: 700; }
+.door-help svg { max-width: 100%; height: auto; }
+.login-view .door-help p { margin: 8px 0 0; color: #fff; }
+.door-languages { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.door-languages button { min-height: 48px; border-radius: 12px; border: 2px solid rgba(255, 255, 255, .28); background: rgba(255, 255, 255, .08); color: #fff; font-size: 1.1rem; font-weight: 700; cursor: pointer; }
+.door-languages button[aria-pressed="true"] { border-color: #fff; background: #fff; color: #14233f; }
+.door-account { background: none; border: 0; color: #cfe3ff; text-decoration: underline; font-size: 1rem; padding: 12px; cursor: pointer; }
+.door-back { background: none; border: 0; padding: 0 0 8px; text-decoration: underline; font-size: 1rem; cursor: pointer; }
+.login-view:not([data-door]) .door-back { display: none; }
+/* (one button on the door: the floating microphone waits until the person is inside) */
+body:has(#loginView[data-door="open"]:not(.hidden)) #nexusPermanentMicrophoneDock { display: none !important; }
+
 /* ===== A clean resting screen =====
    Status lines, hints and routing details are for people building and supporting Kyro, not for the person using it. They stay in the page (screen readers still read them) but are
    not drawn. The microphone's own button is the one plain line about listening; its live status text is announced, not drawn twice. */

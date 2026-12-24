@@ -27,7 +27,16 @@
 </head>
 <body>
   <a class="skip-link" href="#mainContent">Skip to main content</a>
-  <section id="loginView" class="login-view" aria-labelledby="loginTitle">
+  <section id="loginView" class="login-view" aria-labelledby="loginTitle" data-door="open">
+    <!-- the front door (kyro-front-door.js): one button, ten languages, and a way to the sign-in form below -->
+    <div id="frontDoor" class="front-door" data-no-translate>
+      <div class="door-orb" aria-hidden="true">K</div>
+      <button id="doorTalkBtn" class="door-talk" type="button" data-testid="tap-to-talk"><span aria-hidden="true">🎤</span> <span id="doorTalkWord">Tap to talk</span></button>
+      <p id="doorMessage" class="door-message" role="status" aria-live="polite"></p>
+      <div id="doorHelp" class="door-help" role="alert" hidden><div id="doorHelpPicture" aria-hidden="true"></div><p id="doorHelpWords"></p></div>
+      <div id="doorLanguages" class="door-languages" role="group" aria-label="Language"></div>
+      <button id="doorAccountBtn" class="door-account" type="button">I have an account</button>
+    </div>
     <div class="login-hero">
       <div class="brand-mark">NX</div>
       <h1 id="loginTitle">Kyro Genesis | AgriNexus</h1>
@@ -40,6 +49,7 @@
       </div>
     </div>
     <form id="loginForm" class="login-card">
+      <button id="doorBackBtn" class="door-back" type="button" data-no-translate>Back</button>
       <h2>Sign in</h2>
       <label>Language
         <select id="loginLanguageSelect" aria-label="Choose language before sign in">
@@ -2361,6 +2371,7 @@
   <script src="/kyro-media-player.js?v=kyro-media-player-3"></script>
   <script src="/kyro-shell-words.js?v=kyro-shell-words-2"></script>
   <script src="/kyro-card-words.js?v=kyro-card-words-1"></script>
+  <script src="/kyro-front-door.js?v=kyro-front-door-1"></script>
   <script src="/app.js?v=__NEXUS_RELEASE_SHA__"></script>
   <script src="/nexus-voice-demo-shell.js?v=nexus-behavior-306"></script>
 </body>

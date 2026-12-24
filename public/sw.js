@@ -69,6 +69,7 @@ const APP_SHELL = [
   `/kyro-answer-card.js?v=kyro-answer-card-3`,
   `/kyro-result-screen.js?v=kyro-result-screen-11`,
   `/kyro-live-transcript.js?v=kyro-live-transcript-5`,
+  `/kyro-front-door.js?v=kyro-front-door-1`,
   `/kyro-walkthrough.js?v=kyro-walkthrough-5`,
   `/kyro-media-player.js?v=kyro-media-player-3`
 ];
