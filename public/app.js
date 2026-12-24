@@ -53080,7 +53080,9 @@ function handleOpenAiAgentsRealtimeEvent(eventName, payload = {}) {
       && String(payload.item?.role || payload.role || "").toLowerCase() === "user";
     if (eventType === "conversation.item.input_audio_transcription.completed" || finalizedUserAudioItem) {
       const content = Array.isArray(payload.item?.content) ? payload.item.content : [];
-      const transcript = String(payload.acceptanceText || payload.transcript || payload.text || content.map(part => part.transcript || part.text || "").join(" ") || "").trim();
+      const heard = String(payload.acceptanceText || payload.transcript || payload.text || content.map(part => part.transcript || part.text || "").join(" ") || "").trim();
+      // (a stuck transcriber writes the same phrase over and over: written once before anything acts on it)
+      const transcript = window.KyroLiveTranscript?.collapseRepeats ? window.KyroLiveTranscript.collapseRepeats(heard) : heard;
       const kyroUtteranceId = payload.item_id || payload.item?.id || payload.transcript_id || "";
       const echoed = typeof kyroIsHintEcho === "function" && kyroIsHintEcho(transcript);
       if (!echoed && !routeKyroVoiceIntakeTranscript({ transcript, utteranceId: kyroUtteranceId, source: "realtime-transport" })) {

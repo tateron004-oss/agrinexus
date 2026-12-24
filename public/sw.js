@@ -68,7 +68,7 @@ const APP_SHELL = [
   `/kyro-teacher.webp?v=1`,
   `/kyro-answer-card.js?v=kyro-answer-card-3`,
   `/kyro-result-screen.js?v=kyro-result-screen-11`,
-  `/kyro-live-transcript.js?v=kyro-live-transcript-4`,
+  `/kyro-live-transcript.js?v=kyro-live-transcript-5`,
   `/kyro-walkthrough.js?v=kyro-walkthrough-5`,
   `/kyro-media-player.js?v=kyro-media-player-3`
 ];
