@@ -48291,7 +48291,8 @@ async function startNexusOpenAiRealtimeGenesisSession(options = {}) {
     throw new Error("Nexus Realtime requires one preverified microphone stream.");
   }
   const transport = new OpenAIRealtimeWebRTC({
-    mediaStream: preverifiedMicrophoneStream
+    mediaStream: preverifiedMicrophoneStream,
+    audioElement: options.audioElement
   });
   const session = new RealtimeSession(agent, {
     transport,

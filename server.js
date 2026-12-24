@@ -21,6 +21,7 @@ const { applySecurityHeaders } = require("./server/security-headers.js");
 const koachLearnSite = require("./server/koachlearn-site.js");
 const koachLearnReadAloud = require("./server/koachlearn-read-aloud.js");
 const kyroSpeech = require("./server/kyro-speech.js");
+const kyroTeacherFace = require("./server/kyro-teacher-face.js").createTeacherFace(); // (Toni moving in the classroom: the face service's key stays here)
 const { createStaticDelivery, APP_RELEASE_STAMPS } = require("./server/static-delivery.js");
 const pgHealthIntakes = require("./server/pg-health-intakes.js");
 const pgAuditEvents = require("./server/pg-audit-events.js");
@@ -60438,6 +60439,20 @@ async function api(req, res, url) {
     }, {
       "cache-control": "no-store, no-cache, must-revalidate, private"
     });
+  }
+
+  // Toni's moving face in a Koach Learn lesson (server/kyro-teacher-face.js): signed-in learners only, counted by the minute.
+  if ((url.pathname === "/api/teacher/face" || url.pathname === "/api/teacher/face/end") && req.method === "POST") {
+    if (!accountableUser(user)) return send(res, 401, { ok: false, reason: "sign-in" });
+    if (!perUserRateLimit(req, user, "teacher-face", 30, 60_000, 10)) return send(res, 429, { ok: false, reason: "busy" });
+    if (!nexusGenesisVoiceOriginAllowed(req)) return send(res, 403, { ok: false, reason: "origin" });
+    if (!kyroTeacherFace.on()) return send(res, 200, { ok: false, reason: "off" }, { "cache-control": "no-store" });
+    const body = await readBody(req);
+    const result = url.pathname.endsWith("/end") ? kyroTeacherFace.end(db, user.id, body.id) : await kyroTeacherFace.start(db, user.id);
+    if (result.detail) console.warn("[teacher-face]", result.detail);
+    await writeDb(db);
+    const { detail, ...answer } = result;
+    return send(res, 200, answer, { "cache-control": "no-store" });
   }
 
   if (url.pathname === "/api/voice/realtime/session" && req.method === "POST") {

@@ -1,8 +1,8 @@
 // THE CLASSROOM inside a Koach Learn page (owner, 22 December 2026: "cut the tutor box down to a simple classroom. reduce all confusion"; many learners read very little and
 // rarely use a computer). When Koach Learn opens Kyro beside a lesson, the learner sees only the lesson: its picture, the tutor's words, "Go on", "Read it to me" and one big
 // talk button. The rest of Kyro's screen is not drawn over, it is hidden; the lesson itself, the voice and every language work as they do in Kyro.
-// THE TEACHER (owner, 24 December 2026): a still photo of Toni, used with her approval, labelled with her name and as an AI teacher, with a ring while Kyro talks.
-// It stays a still picture: her face is never animated or altered to say things.
+// THE TEACHER (owner, 24 December 2026): Toni, used with her approval, labelled with her name and as an AI teacher, with a ring while she talks. Her picture stands as it
+// is until the voice is on; then she moves and her lips follow the lesson voice (public/kyro-teacher-live.js). If that cannot be had, the still picture stays.
 (function (root, factory) {
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -25,8 +25,9 @@
   // What "Go on" says to the tutor: the lesson rules teach the next step on it, and never take it for a quiz answer (nexus/knowledge/koachlearn-study.js).
   const GO_ON = "I understand";
   const KEY = "kyroClassroom";
-  const TEACHER = "/kyro-teacher.webp?v=2";
+  const TEACHER = "/kyro-teacher.webp?v=3";
   const TEACHER_NAME = "Toni";
+  const TEACHER_LIVE = "/kyro-teacher-live.js";
   const LESSON = /^([a-z]{2}):([a-z0-9]+(?:-[a-z0-9]+)+)$/;
   const SLOW_MS = 25000; // a lesson's first step is written by the tutor; past this a button to open it is offered
   const GAP_MS = 12000; // between two steps the card can be away while the tutor writes; past this the way back is offered
@@ -74,11 +75,13 @@
   html.kyro-classroom [data-kyro-lesson-media] > div:first-child { max-height: 22vh; }
   html.kyro-classroom [data-kyro-result] > .klc-teacher { order: 2; }
   .klc-teacher { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0; }
-  .klc-teacher img { width: clamp(112px, 19vh, 176px); aspect-ratio: 1; object-fit: cover; border-radius: 24px; border: 4px solid #fff; box-shadow: 0 2px 10px #0000001f; }
+  .klc-teacher img, .klc-teacher video { width: clamp(112px, 19vh, 176px); aspect-ratio: 1; object-fit: cover; border-radius: 24px; border: 4px solid #fff; box-shadow: 0 2px 10px #0000001f; }
+  .klc-teacher img[hidden] { display: none; }
+  .klc-teacher video { width: clamp(180px, 34vh, 320px); } /* (moving, she is the lesson: bigger) */
   .klc-teacher figcaption { font-size: .85rem; color: #5c5c66; }
-  .klc-teacher.klc-talking img { border-color: #c81e1e; animation: klc-talk 1.1s ease-in-out infinite; }
+  .klc-teacher.klc-talking img, .klc-teacher.klc-talking video { border-color: #c81e1e; animation: klc-talk 1.1s ease-in-out infinite; }
   @keyframes klc-talk { 0%, 100% { box-shadow: 0 0 0 0 #c81e1e55; } 50% { box-shadow: 0 0 0 9px #c81e1e00; } }
-  @media (prefers-reduced-motion: reduce) { .klc-teacher.klc-talking img { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .klc-teacher.klc-talking img, .klc-teacher.klc-talking video { animation: none; } }
   html.kyro-classroom [data-kyro-lesson-media] span { color: #5c5c66 !important; }
   html.kyro-classroom [data-kyro-lesson-media] button { background: #1f2a44 !important; min-height: 48px; }
   html.kyro-classroom [data-kyro-offer="kl-confusing"], html.kyro-classroom .kyro-result-close, html.kyro-classroom .kyro-result-links, html.kyro-classroom .kyro-result-group,
@@ -149,6 +152,9 @@
       const wait = win.setInterval(() => { tries += 1; if ((voiceOn() && say()) || tries > 30) win.clearInterval(wait); }, 500);
     }
 
+    // Toni moving (only in a classroom; without it, her picture and the plain voice)
+    try { void import(TEACHER_LIVE).then(module => { win.KyroTeacherLive = module.createTeacherLive(win); }).catch(() => {}); } catch { /* an old browser: the picture */ }
+
     const panel = make("div"); panel.id = "kyroClassroom"; panel.dir = rtl ? "rtl" : "ltr"; panel.setAttribute("role", "status");
     let seen = Date.now(); // when the lesson card was last on the screen (or when this page opened)
     let shown = "";
@@ -182,7 +188,7 @@
       let figure = card.querySelector(":scope > .klc-teacher");
       if (teaching && !figure && !card.klcNoTeacher) { figure = teacher(); figure.querySelector("img").addEventListener("error", () => { card.klcNoTeacher = true; }); card.appendChild(figure); }
       if (!teaching && figure) { figure.remove(); figure = null; }
-      if (figure) figure.classList.toggle("klc-talking", talking());
+      if (figure) { figure.classList.toggle("klc-talking", talking()); win.KyroTeacherLive?.mount(figure); }
       const old = card.querySelector(":scope > .klc-tools");
       if (old && old.getAttribute("data-kind") === kind) return;
       card.querySelectorAll(":scope > .klc-tools, :scope > .klc-type").forEach(node => node.remove());
