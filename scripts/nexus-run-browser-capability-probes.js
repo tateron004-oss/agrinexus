@@ -918,6 +918,9 @@ async function run(env = process.env) {
   await page.goto(`${base}/?nexusProductionEvidence=${encodeURIComponent(releaseSha)}`, { waitUntil: "networkidle", timeout: 90000 });
   const standardUserCredentials = { email: env.NEXUS_STANDARD_USER_EMAIL || "user@agrinexus.org",
     password: env.NEXUS_STANDARD_USER_PASSWORD || "User2026!" };
+  // (a signed-out visitor meets the front door first; the sign-in form is one tap away)
+  const account = page.locator("#doorAccountBtn");
+  if (await account.isVisible().catch(() => false)) await account.click();
   await page.getByLabel("Email", { exact: true }).fill(standardUserCredentials.email);
   loginLifecycle.afterEmailFill = await page.evaluate(() =>
     window.__NEXUS_LOGIN_LIFECYCLE_CONTEXT__?.describeLogin?.("after-email-fill") || null).catch(() => null);

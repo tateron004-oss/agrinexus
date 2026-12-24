@@ -14651,7 +14651,7 @@ function applyContentTranslations() {
     if (!root) return;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     const nodes = [];
-    while (walker.nextNode()) nodes.push(walker.currentNode);
+    while (walker.nextNode()) if (!walker.currentNode.parentElement?.closest("[data-no-translate]")) nodes.push(walker.currentNode);
     nodes.forEach(node => {
       if (!originalTextNodes.has(node)) originalTextNodes.set(node, node.nodeValue);
       const text = originalTextNodes.get(node);
@@ -14703,6 +14703,8 @@ function setLoginLanguage(language) {
   if (selector) selector.value = language;
   document.documentElement.setAttribute("lang", language);
   document.documentElement.setAttribute("dir", language === "ar" ? "rtl" : "ltr");
+  // (the page body carries its own direction once it has been Arabic: left alone, English stayed right-to-left)
+  document.body?.setAttribute("dir", language === "ar" ? "rtl" : "ltr");
   applyContentTranslations();
 }
 
@@ -53035,6 +53037,7 @@ function handleOpenAiAgentsRealtimeEvent(eventName, payload = {}) {
     try { kyroWatchForRefusal(eventType, payload); } catch { /* watching never breaks the session */ }
     try { kyroNoteReplyEvent(eventType); } catch { /* noting never breaks the session */ }
     try { kyroLiveTranscriptNote(eventType, payload); } catch { /* the strip never breaks the session */ }
+    try { kyroDoorGreet(eventType); } catch { /* the greeting never breaks the session */ }
     try { if (typeof kyroPageVoiceEvent === "function") kyroPageVoiceEvent(eventType, payload); } catch { /* the page's own voice never breaks the session */ }
     if (realtimeVoiceSession) {
       realtimeVoiceSession.lastModelEvent = eventType || realtimeVoiceSession.lastModelEvent || "";
@@ -67751,7 +67754,7 @@ async function startGuestUserSession(options) {
   if (!guestName) {
     $("#loginMessage").textContent = translateText("Please type your name so Nexus can greet you.");
     $("#guestName")?.focus();
-    return;
+    return false;
   }
   $("#loginMessage").textContent = `${translateText("Hello")} ${guestName.split(/\s+/)[0]}. ${translateText("Nexus is opening your workspace.")}`;
   try {
@@ -67771,9 +67774,35 @@ async function startGuestUserSession(options) {
     render();
     startAskNexusAfterLogin();
     toast(`Hello ${userFirstName()}`);
+    return true;
   } catch (error) {
     $("#loginMessage").textContent = error.message;
+    return false;
   }
+}
+
+// THE FRONT DOOR's way in (kyro-front-door.js): the microphone it was given starts the voice, and Kyro speaks first.
+let kyroDoorGreeting = false;
+async function kyroDoorTalk(stream) {
+  kyroDoorGreeting = true;
+  setTimeout(() => { kyroDoorGreeting = false; }, 45000); // (a connection that took longer is not greeted out of nowhere)
+  const start = () => startVoiceListening({ source: "permanent-html-microphone-button", preverifiedMicrophoneStream: stream });
+  const result = await start();
+  if (!result?.ok && result !== true && verifyNexusPermanentMicrophoneStream(stream).ok) {
+    await new Promise(resolve => window.setTimeout(resolve, 450));
+    await start();
+  }
+}
+
+function kyroDoorGreet(eventType) {
+  if (!kyroDoorGreeting || eventType !== "session.updated") return;
+  kyroDoorGreeting = false;
+  const language = voiceLanguageName();
+  const greet = tries => {
+    if (sendKyroRealtimeEvent({ type: "response.create", response: { instructions: `Say hello warmly in ${language} and ask the person their name. Two short sentences in simple everyday words, then stop and listen. You do not know if they are a man or a woman: use the one respectful form that suits anyone, and never write two forms with a slash.` } })) return;
+    if (tries > 0) setTimeout(() => greet(tries - 1), 300);
+  };
+  setTimeout(() => greet(20), 300);
 }
 
 async function runVoiceTextCommand() {
@@ -70679,6 +70708,14 @@ function bindStatic() {
   }
   const guestStartBtn = $("#guestStartBtn");
   if (guestStartBtn) guestStartBtn.onclick = startGuestUserSession;
+  window.KyroFrontDoor?.install(document, {
+    language: () => localStorage.getItem("agrinexusLoginLanguage") || "en",
+    setLanguage: setLoginLanguage,
+    takeMicrophone: async () => (await acquirePermanentGenesisMicrophoneFromClick("front-door-tap-to-talk")).stream,
+    microphoneRefused: async () => normalizeNexusMicrophonePermissionState(await chromeMicrophonePermissionState()) === "denied",
+    enter: () => startGuestUserSession({ automatic: true }),
+    talk: kyroDoorTalk
+  });
 
   $("#logoutBtn").onclick = async () => {
     localStorage.removeItem("agrinexusGuestDisplayName");
