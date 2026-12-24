@@ -111,3 +111,16 @@ test("the classroom uses the page's own lesson, voice and microphone", () => {
   for (const mark of ["data-kyro-tutor-box", "data-kyro-test-answer", "data-kyro-certificate", "data-kyro-lesson-media", "data-kyro-slide-next"]) assert.ok(app.includes(mark), mark);
   assert.ok(read("public/index.html").includes("nexusPermanentMicrophoneBtn"));
 });
+
+test("in a lesson the voice goes by the teacher's name and says it is an AI; everywhere else it is Kyro", () => {
+  const server = read("server.js").replace(/\r\n/g, "\n");
+  const lesson = new Function(`${server.match(/function lessonTeacherInstructions\([\s\S]*?\n\}/)[0]}\nreturn lessonTeacherInstructions;`)();
+  const said = lesson("You are Kyro, the live voice companion inside AgriNexus. If asked your name, say Kyro.");
+  assert.ok(!said.includes("Kyro"));
+  assert.match(said, /You are Toni, the AI teacher for this Koach Learn lesson/);
+  assert.match(said, /say you are Toni, their AI teacher/);
+  assert.match(said, /You are an AI, not a real person/);
+  assert.match(server, /inLesson: body\.lesson === true/, "the page only says yes or no; it cannot choose the name");
+  assert.match(server, /openAiAgentsRealtimeClientConfig\(user, language, process\.env, inLesson\)/, "the browser is given the same instructions");
+  assert.match(read("public/app.js"), /lesson: Boolean\(typeof window !== "undefined" && window\.kyroClassroomTeacher\)/);
+});

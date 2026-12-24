@@ -52642,7 +52642,8 @@ async function requestNexusOpenAiRealtimeSession(status = {}) {
         body: JSON.stringify({
           language: languageCode(),
           model: status.model || "",
-          transport: "agents-sdk-webrtc"
+          transport: "agents-sdk-webrtc",
+          lesson: Boolean(typeof window !== "undefined" && window.kyroClassroomTeacher) // (in a lesson the voice answers to the teacher's name)
         })
       }, 15000);
     } catch (error) {

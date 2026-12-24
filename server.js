@@ -20978,6 +20978,12 @@ function openAiRealtimeLanguageInstruction(language = "en") {
   return `${base}${readAloud} ${OPENAI_NATIVE_MEANING_NOTES[code] || ""} Kyro's tools read English, not ${name}: whenever you call a tool, write command and query in English with the person's meaning (for example "I want to learn about farming", "show tomorrow's weather in Kano"), never their ${name} words as they are, because a ${name} word can mean something quite different in English. Keep it short and plain. When they want to learn about something or want courses or lessons, ask for Koach Learn's courses in ${name}: "find Koach Learn courses about farming in ${name}". Then answer the person in ${name}.${paperwork}${features}`;
 }
 
+// In a Koach Learn lesson the teacher on screen is Toni (public/kyro-classroom.js), so the voice there goes by that name. It never claims to be a person.
+function lessonTeacherInstructions(instructions) {
+  const own = String(instructions).replace("the live voice companion inside AgriNexus", "the AI teacher for this Koach Learn lesson").replace(/\bKyro\b/g, "Toni");
+  return `${own} In this Koach Learn lesson you are Toni, the learner's AI teacher. Asked your name or what you are, say you are Toni, their AI teacher -- never a companion or an assistant. Offer help with the lesson, not company. You are an AI, not a real person, and if asked you say so plainly.`;
+}
+
 function openAiRealtimeInstructions(user, language = "en") {
   if (process.env.OPENAI_REALTIME_INSTRUCTIONS) return `${process.env.OPENAI_REALTIME_INSTRUCTIONS} ${typeof openAiRealtimeLanguageInstruction === "function" ? openAiRealtimeLanguageInstruction(language) : ""}`;
   return [
@@ -21163,7 +21169,7 @@ function openAiRealtimeTranscription(language = "en", env = process.env) {
   return { model, language: openAiRealtimeTranscriptionLanguage(language), prompt };
 }
 
-function openAiRealtimeSessionConfig(user, language = "en", env = process.env) {
+function openAiRealtimeSessionConfig(user, language = "en", env = process.env, inLesson = false) {
   // Hausa, Amharic, Yoruba and Igbo keep the semantic detector at "low" (below). A second of silence instead (server_vad) was tried on 26 Nov 2026: the second sentence of
   // "Sannu Kyro. Ina so in koyi game da noma." (Hello Kyro. I want to learn about farming.) was then lost altogether, in Hausa and in Yoruba, and no courses were looked for. The
   // answers said twice were the stall watchdog's doing (public/app.js, KYRO_SLOW_VOICE_LANGUAGES), not the split. OPENAI_REALTIME_NATIVE_TURN_DETECTION=server_vad still chooses it.
@@ -21208,12 +21214,13 @@ function openAiRealtimeSessionConfig(user, language = "en", env = process.env) {
     output_modalities: openAiRealtimeOutputModalities(language),
     instructions: openAiRealtimeInstructions(user, language),
     tools: nexusRealtimeCallableToolSchemas().map(({ metadata, strict, ...tool }) => tool),
-    tool_choice: "auto"
+    tool_choice: "auto",
+    ...(inLesson ? { instructions: lessonTeacherInstructions(openAiRealtimeInstructions(user, language)) } : {}) // (in a lesson the voice is the teacher on screen)
   };
 }
 
-function openAiAgentsRealtimeClientConfig(user, language = "en", env = process.env) {
-  const session = openAiRealtimeSessionConfig(user, language, env);
+function openAiAgentsRealtimeClientConfig(user, language = "en", env = process.env, inLesson = false) {
+  const session = openAiRealtimeSessionConfig(user, language, env, inLesson);
   return {
     model: session.model,
     instructions: session.instructions,
@@ -21260,9 +21267,9 @@ function phoneRealtimeWebSocketSessionConfig(user, language = "en", env = proces
   };
 }
 
-async function openAiRealtimeClientSecret({ user, language = "en" }) {
+async function openAiRealtimeClientSecret({ user, language = "en", inLesson = false }) {
   if (!genesisRealtimeConfigured(process.env)) throw new Error("OPENAI_API_KEY is required for OpenAI Realtime voice.");
-  const session = openAiRealtimeSessionConfig(user, language, process.env);
+  const session = openAiRealtimeSessionConfig(user, language, process.env, inLesson);
   const clientSecretsEndpoint = String(process.env.OPENAI_REALTIME_CLIENT_SECRETS_URL || "https://api.openai.com/v1/realtime/client_secrets").trim();
   const safetyId = crypto
     .createHash("sha256")
@@ -21300,7 +21307,7 @@ async function openAiRealtimeClientSecret({ user, language = "en" }) {
     voice: session.audio.output.voice,
     transport: "agents-sdk-webrtc",
     runtimeVersion: NEXUS_GENESIS_REALTIME_RUNTIME_VERSION,
-    clientConfig: openAiAgentsRealtimeClientConfig(user, language, process.env),
+    clientConfig: openAiAgentsRealtimeClientConfig(user, language, process.env, inLesson),
     toolNames: nexusRealtimeCallableToolSchemas().map(tool => tool.name),
     noPermanentKeyInBrowser: true,
     noSecretValuesReturned: true
@@ -60489,7 +60496,7 @@ async function api(req, res, url) {
       const language = body.language || url.searchParams.get("language") || authContext.user.language || "en";
       // (how long OpenAI took to issue the browser's voice key, written down when it is slow: when "hello" took ninety seconds nothing said where the time went)
       const mintStartedAt = Date.now();
-      const session = await openAiRealtimeClientSecret({ user: authContext.user, language });
+      const session = await openAiRealtimeClientSecret({ user: authContext.user, language, inLesson: body.lesson === true }); // (only a yes or no from the page: the name itself is ours)
       const mintMs = Date.now() - mintStartedAt;
       if (mintMs > 4000) console.warn("[voice-session-slow]", JSON.stringify({ phase: "client-secret", ms: mintMs, at: new Date().toISOString() }));
       // Every save writes the whole stored document (about 5 MB, half a second), and a voice start used to pay that for a one-line audit entry. A signed-in person's session is still written down; an anonymous voice guest's
