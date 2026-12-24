@@ -27,6 +27,34 @@
   const LABEL = { es: { you: "Usted", kyro: "Kyro", name: "Conversación", hide: "Ocultar" }, fr: { you: "Vous", kyro: "Kyro", name: "Conversation", hide: "Cacher" }, pt: { you: "Você", kyro: "Kyro", name: "Conversa", hide: "Esconder" }, ar: { you: "أنت", kyro: "Kyro", name: "المحادثة", hide: "إخفاء" }, en: { you: "You", kyro: "Kyro", name: "Conversation", hide: "Hide" }, sw: { you: "Wewe", kyro: "Kyro", name: "Mazungumzo", hide: "Ficha" }, ha: {"you":"Kai","kyro":"Kyro","name":"Tattaunawa","hide":"Ɓoye"}, am: {"you":"እርስዎ","kyro":"Kyro","name":"ውይይት","hide":"ደብቅ"}, yo: {"you":"Ìwọ","kyro":"Kyro","name":"Ìjíròrò","hide":"Fi pamọ́"}, ig: {"you":"Gị","kyro":"Kyro","name":"Mkparịta ụka","hide":"Zoo"} };
 
   const clean = value => String(value == null ? "" : value).replace(/\uFFFD+/g, "").replace(/\s+/g, " ").trim();
+  // The speech-to-text model sometimes gets stuck and writes the same words over and over (Amharic, 23 December 2026: two words written hundreds of times).
+  // A phrase said three times or more in a row is written once. One word alone needs six, since people do say "no, no, no". Numbers are left as they are.
+  function collapseRepeats(value) {
+    const original = String(value == null ? "" : value);
+    const words = original.split(/\s+/).filter(Boolean);
+    const keys = words.map(word => word.toLowerCase().replace(/[\p{P}\p{S}]+/gu, "") || word);
+    const same = (a, b, size) => { for (let i = 0; i < size; i += 1) if (keys[a + i] !== keys[b + i]) return false; return true; };
+    const out = [];
+    let changed = false;
+    for (let at = 0; at < words.length;) {
+      let size = 0, times = 0;
+      for (let n = 1; n <= 40 && at + n * (n === 1 ? 6 : 3) <= words.length; n += 1) {
+        let count = 1;
+        while (at + (count + 1) * n <= words.length && same(at, at + count * n, n)) count += 1;
+        if (count >= (n === 1 ? 6 : 3) && !keys.slice(at, at + n).every(key => /^\p{N}+$/u.test(key))) { size = n; times = count; break; }
+      }
+      if (!size) { out.push(words[at]); at += 1; continue; }
+      out.push(...words.slice(at, at + size));
+      changed = true;
+      const block = at;
+      at += size * times;
+      // the last time round is often cut off part way: that tail is the same loop
+      const rest = words.length - at;
+      if (rest > 0 && rest <= size && same(block, at, rest - 1) && keys[block + rest - 1].startsWith(keys[words.length - 1])) at = words.length;
+    }
+    return changed ? out.join(" ") : original;
+  }
+
   const cut = value => { const text = String(value || ""); return text.length > MAX_TEXT ? `…${text.slice(text.length - MAX_TEXT + 1)}` : text; };
 
   function createLog({ max = MAX_TURNS } = {}) {
@@ -55,11 +83,11 @@
         if (turn.final) return false;
         // pieces arrive with their own spacing ("Show", " me", " a map"): joined as they come
         turn.raw = `${turn.raw || ""}${piece}`;
-        turn.text = cut(clean(turn.raw));
+        turn.text = cut(collapseRepeats(clean(turn.raw)));
         return true;
       }
       if (/^conversation\.item\.input_audio_transcription\.completed$/.test(kind)) {
-        const text = clean(whole || piece);
+        const text = collapseRepeats(clean(whole || piece));
         if (!text) return false;
         const turn = touch("you", id, now);
         turn.text = cut(text); turn.raw = text; turn.final = true;
@@ -159,5 +187,5 @@
     return { noteEvent, show: () => { box.hidden = false; schedule(); }, hide: () => { box.hidden = true; }, element: box, log };
   }
 
-  return Object.freeze({ createLog, create, MAX_TURNS, HIDE_AFTER_MS });
+  return Object.freeze({ createLog, create, collapseRepeats, MAX_TURNS, HIDE_AFTER_MS });
 });

@@ -20191,7 +20191,7 @@ async function openAiTranscribeAudio({ audioBase64, mimeType = "audio/webm", fil
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.error?.message || `OpenAI transcription failed: ${response.status}`);
   return {
-    transcript: String(payload.text || "").replace(/\uFFFD+/g, ""),
+    transcript: kyroSpeech.collapseRepeats(String(payload.text || "").replace(/\uFFFD+/g, "")),
     provider: "openai-audio-transcriptions",
     model: used
   };

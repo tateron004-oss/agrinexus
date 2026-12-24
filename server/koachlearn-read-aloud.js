@@ -15,20 +15,26 @@ const LANGUAGES = { en: "English", es: "Spanish", fr: "French", pt: "Portuguese"
 const SITE = "https://koachlearn.com/courses";
 const VOICE = "marin"; // the voice Kyro speaks with
 const MODEL = "gpt-realtime-2.1-mini";
+// Amharic is said by the larger model of the same voice. The smaller one said sentences twice, ran on for minutes or stopped part way (measured 23 December 2026).
+const FULL_MODEL = "gpt-realtime-2.1";
+const modelFor = text => (/[\u1200-\u139f]/.test(String(text)) ? FULL_MODEL : MODEL);
+// US dollars per million: sound made, words written, words read (OpenAI's price list, 23 December 2026).
+const PRICES = { [MODEL]: [20, 2.4, 0.6], [FULL_MODEL]: [64, 24, 4] };
 const PART_MAX = 600; // characters: a part is ready in a few seconds
+const PART_MAX_FULL = 200; // the larger model is slower, so its parts are shorter (600 characters took half a minute)
 const RATE = 24000;
 
 // ---- the words -------------------------------------------------------------------------------------------------------------------------
 const lessonsOf = pack => (Array.isArray(pack?.chapters) ? pack.chapters.flatMap(chapter => chapter.lessons || []) : []);
 
 // The lesson's title and text, cut at line ends (and at sentence ends where a line is very long) into parts of at most PART_MAX characters.
-function partsOf(lesson) {
+function partsOf(lesson, max = PART_MAX) {
   const lines = [lesson?.title, ...String(lesson?.text || "").split("\n")].map(line => String(line || "").replace(/^[-•]\s*/, "").trim()).filter(Boolean);
-  const pieces = lines.flatMap(line => (line.length <= PART_MAX ? [line] : line.split(/(?<=[.!?؟።])\s+/)));
+  const pieces = lines.flatMap(line => (line.length <= max ? [line] : line.split(/(?<=[.!?؟።])\s+/)));
   const parts = [];
   for (const piece of pieces) {
     const last = parts[parts.length - 1];
-    if (last !== undefined && last.length + piece.length + 1 <= PART_MAX) parts[parts.length - 1] = `${last}\n${piece}`;
+    if (last !== undefined && last.length + piece.length + 1 <= max) parts[parts.length - 1] = `${last}\n${piece}`;
     else parts.push(piece);
   }
   return parts;
@@ -46,9 +52,17 @@ function fidelity(text, transcript) {
   return found / wanted.length;
 }
 
-// What one recording cost, in US dollars, from what the voice reports using (OpenAI's price list for ${MODEL}, 23 December 2026).
-function costOf(usage) {
-  return ((usage?.output_token_details?.audio_tokens || 0) * 20 + (usage?.output_token_details?.text_tokens || 0) * 2.4 + (usage?.input_tokens || 0) * 0.6) / 1e6;
+// What one recording cost, in US dollars, from what the voice reports using.
+function costOf(usage, model = MODEL) {
+  const [sound, written, read] = PRICES[model] || PRICES[FULL_MODEL];
+  return ((usage?.output_token_details?.audio_tokens || 0) * sound + (usage?.output_token_details?.text_tokens || 0) * written + (usage?.input_tokens || 0) * read) / 1e6;
+}
+
+// Whether a recording's length fits its words. The voice's own transcript does not show a sentence said twice, so the clock is what tells:
+// "ok", "long" (tried again), or "runaway" (never played). A figure takes longer to say than to write.
+function paceOf(text, seconds) {
+  const size = String(text).length + 4 * (String(text).match(/\p{N}/gu) || []).length;
+  return seconds > 4 + 0.3 * size ? "runaway" : seconds > 3 + 0.2 * size ? "long" : "ok";
 }
 
 // ---- the voice -------------------------------------------------------------------------------------------------------------------------
@@ -150,8 +164,8 @@ function createReadAloud({ env = process.env, fetchImpl = fetch, speak = speakWi
     }
   }
 
-  async function recording(text, instructions, { check }) {
-    const file = path.join(folder, `${crypto.createHash("sha256").update([RECORDING_VERSION, VOICE, MODEL, instructions, text].join("\n")).digest("hex").slice(0, 32)}.mp3`);
+  async function recording(text, instructions, { check, model = MODEL }) {
+    const file = path.join(folder, `${crypto.createHash("sha256").update([RECORDING_VERSION, VOICE, model, instructions, text].join("\n")).digest("hex").slice(0, 32)}.mp3`);
     const kept = await fs.promises.readFile(file).catch(() => null);
     if (kept) return { audio: kept };
     if (making.has(file)) return making.get(file);
@@ -164,15 +178,19 @@ function createReadAloud({ env = process.env, fetchImpl = fetch, speak = speakWi
     made += 1;
     const work = (async () => {
       let best = null;
-      // A second try when words went missing; a recording that says something else is not kept or played.
-      for (let attempt = 0; attempt < 2 && !(best && best.score >= 0.9); attempt += 1) {
-        const spoken = await speak(text, instructions, { apiKey: env.OPENAI_API_KEY });
-        await spend(costOf(spoken.usage));
+      // A second try when words went missing or it ran long (a third only while it still runs long); a recording that says something else is not kept or played.
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        if (best && best.pace === "ok" && (best.score >= 0.9 || attempt === 2)) break;
+        const spoken = await speak(text, instructions, { apiKey: env.OPENAI_API_KEY, model });
+        await spend(costOf(spoken.usage, model));
         const score = check ? fidelity(text, spoken.transcript) : 1;
-        log({ score, usage: spoken.usage, seconds: spoken.pcm.length / (RATE * 2), characters: text.length });
-        if (!best || score > best.score) best = { ...spoken, score };
+        const seconds = spoken.pcm.length / (RATE * 2);
+        const pace = check ? paceOf(text, seconds) : "ok";
+        log({ score, pace, model, usage: spoken.usage, seconds, characters: text.length });
+        const better = !best || (best.pace !== pace ? pace === "ok" || best.pace === "runaway" : score > best.score);
+        if (better) best = { ...spoken, score, pace };
       }
-      if (best.score < 0.75) return { status: 502 };
+      if (best.score < 0.75 || best.pace === "runaway") return { status: 502 };
       const audio = await encode(best.pcm);
       await fs.promises.mkdir(folder, { recursive: true });
       await fs.promises.writeFile(`${file}.part`, audio);
@@ -193,7 +211,7 @@ function createReadAloud({ env = process.env, fetchImpl = fetch, speak = speakWi
     if (audioWanted && query.price !== undefined) {
       const price = String(query.price);
       if (!prices.includes(price)) return { status: 404, json: { error: "Unknown price." } };
-      return recording(price, `${readInstructions(LANGUAGES[lang])} The text is a price: say the amount and the money's name, in ${LANGUAGES[lang]}.`, { check: false });
+      return recording(price, `${readInstructions(LANGUAGES[lang])} The text is a price: say the amount and the money's name, in ${LANGUAGES[lang]}.`, { check: false, model: lang === "am" ? FULL_MODEL : MODEL });
     }
 
     const course = String(query.course || "");
@@ -202,13 +220,14 @@ function createReadAloud({ env = process.env, fetchImpl = fetch, speak = speakWi
     const found = await pack(lang, course).catch(() => null);
     const lesson = lessonsOf(found)[at];
     if (!lesson) return { status: 404, json: { error: "Unknown lesson." } };
-    const parts = partsOf(lesson);
+    const parts = partsOf(lesson, lang === "am" ? PART_MAX_FULL : PART_MAX);
     if (!audioWanted) return { status: 200, json: { parts: parts.length } };
     const part = Number(query.part);
     if (!Number.isInteger(part) || part < 0 || part >= parts.length) return { status: 404, json: { error: "Unknown part." } };
-    const answer = await recording(parts[part], readInstructions(LANGUAGES[lang]), { check: true });
+    const how = { check: true, model: lang === "am" ? FULL_MODEL : MODEL };
+    const answer = await recording(parts[part], readInstructions(LANGUAGES[lang]), how);
     // The next part is made while this one plays, so there is no silence between them.
-    if (answer.audio && part + 1 < parts.length) void Promise.resolve(recording(parts[part + 1], readInstructions(LANGUAGES[lang]), { check: true })).catch(() => {});
+    if (answer.audio && part + 1 < parts.length) void Promise.resolve(recording(parts[part + 1], readInstructions(LANGUAGES[lang]), how)).catch(() => {});
     return answer;
   }
 
@@ -236,4 +255,4 @@ function sendReadAloud(req, res, result) {
   return res.end(result.audio);
 }
 
-module.exports = { costOf, createReadAloud, sendReadAloud, speakWithKyro, encodeMp3, readInstructions, partsOf, lessonsOf, fidelity, LANGUAGES, PART_MAX };
+module.exports = { costOf, paceOf, modelFor, FULL_MODEL, PART_MAX_FULL, createReadAloud, sendReadAloud, speakWithKyro, encodeMp3, readInstructions, partsOf, lessonsOf, fidelity, LANGUAGES, PART_MAX };

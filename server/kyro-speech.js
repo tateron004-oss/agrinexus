@@ -2,6 +2,7 @@
 // Says a piece of text aloud with Kyro's own voice and model, and gives back an MP3: for Kyro's spoken read-back and for phone calls.
 // (OpenAI shuts off the older speech models, gpt-4o-mini-tts and tts-1, on 6 January 2027; the named replacement is the realtime model.)
 const readAloud = require("./koachlearn-read-aloud.js");
+const { collapseRepeats } = require("../public/kyro-live-transcript.js");
 
 const DEFAULT_MODEL = "gpt-realtime-2.1-mini";
 // A setting still naming an old speech model is passed over: it would stop answering.
@@ -25,19 +26,26 @@ const worthAnotherTry = error => !error.status || error.status === 429 || error.
 
 async function onePart(text, options) {
   let best = null;
+  const full = readAloud.modelFor(text) === readAloud.FULL_MODEL;
+  const model = full ? readAloud.FULL_MODEL : options.model;
+  // (the larger model is slower: it is given longer to answer)
+  const timeoutMs = full ? Math.max(options.timeoutMs, 30000) : options.timeoutMs;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const spoken = await options.speak(text, options.instructions, options);
+      const spoken = await options.speak(text, options.instructions, { ...options, model, timeoutMs });
       const added = addedWords(text, spoken.transcript);
       const score = added ? 0 : readAloud.fidelity(text, spoken.transcript);
-      if (!best || score > best.score) best = { ...spoken, score, added };
-      if (score >= 0.85) break;
+      // (a sentence said twice does not show in the voice's own transcript: the length of the sound does)
+      const pace = readAloud.paceOf(text, spoken.pcm.length / 48000);
+      const better = !best || (best.pace !== pace ? pace === "ok" || best.pace === "runaway" : score > best.score);
+      if (better) best = { ...spoken, score, added, pace };
+      if (score >= 0.85 && pace === "ok") break;
     } catch (error) {
       if (attempt === 1 || !worthAnotherTry(error)) { if (best) break; throw error; }
     }
   }
   // Something else was said: better silence (and the caller's own fallback) than words Kyro never wrote. Short lines of figures are written out differently and are let through.
-  if (best.added || (count(text) >= 8 && best.score < 0.5)) throw Object.assign(new Error("The voice did not say what was written."), { status: 502 });
+  if (best.added || best.pace === "runaway" || (count(text) >= 8 && best.score < 0.5)) throw Object.assign(new Error("The voice did not say what was written."), { status: 502 });
   return best.pcm;
 }
 
@@ -45,10 +53,10 @@ async function onePart(text, options) {
 async function say(text, { apiKey, voice = "marin", model = DEFAULT_MODEL, timeoutMs = 20000, instructions = INSTRUCTIONS, speak = readAloud.speakWithKyro, encode = readAloud.encodeMp3, WebSocketImpl } = {}) {
   const options = { apiKey, voice, model, timeoutMs, instructions, speak, ...(WebSocketImpl ? { WebSocketImpl } : {}) };
   // A long answer is said in pieces, a few at a time, so it is ready in about the time of one piece.
-  const parts = readAloud.partsOf({ text });
+  const parts = readAloud.partsOf({ text }, readAloud.modelFor(text) === readAloud.FULL_MODEL ? readAloud.PART_MAX_FULL : readAloud.PART_MAX);
   const pcm = [];
   for (let at = 0; at < parts.length; at += 4) pcm.push(...await Promise.all(parts.slice(at, at + 4).map(part => onePart(part, options))));
-  return { audio: await encode(Buffer.concat(pcm)), model, voice };
+  return { audio: await encode(Buffer.concat(pcm)), model: readAloud.modelFor(text) === readAloud.FULL_MODEL ? readAloud.FULL_MODEL : model, voice };
 }
 
-module.exports = { say, speechModel, transcribeModel, takesKeywords, addedWords, INSTRUCTIONS, DEFAULT_MODEL };
+module.exports = { say, speechModel, transcribeModel, takesKeywords, collapseRepeats, addedWords, INSTRUCTIONS, DEFAULT_MODEL };
