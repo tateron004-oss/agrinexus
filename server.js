@@ -43284,6 +43284,13 @@ function normalizeNexusEmailProvider(provider = "", env = process.env) {
   return raw === "smtp" || !raw ? "smtp" : raw;
 }
 
+// Where the "choose a new password" link in Kyro's own email points. Only our own addresses: the address a request claims to have come to is never trusted with the code.
+function kyroResetPage(req, env = process.env) {
+  const host = String(req.headers.host || "").toLowerCase();
+  if (host === "learn.koachlearn.com" || host === "nexus-genesis-certified.onrender.com") return `https://${host}/`;
+  return `${String(env.PUBLIC_BASE_URL || "").trim().replace(/\/+$/, "") || "https://learn.koachlearn.com"}/`;
+}
+
 function nexusEmailProviderStatus(env = process.env) {
   env = senderOverride.resolve(env); // inside a business, its own sender (see server/businessSender.js)
   const selectedProvider = normalizeNexusEmailProvider("", env);
@@ -43610,9 +43617,29 @@ function buildNexusPasswordResetEmailBody({ resetToken, expiresAt }) {
   ].join("\n");
 }
 
+// Password mail can also go through Resend (the live service is set to it). Other email keeps to nexusEmailProviderStatus above.
+function nexusResendForPasswordMail(env = process.env) {
+  const from = String(env.NEXUS_EMAIL_FROM || env.EMAIL_FROM || "").trim();
+  return normalizeNexusEmailProvider("", env) === "resend" && String(env.RESEND_API_KEY || "").trim() && from ? { from, key: String(env.RESEND_API_KEY).trim() } : null;
+}
+function nexusPasswordMailStatus(env = process.env) {
+  return nexusResendForPasswordMail(env) ? { provider: "resend", configured: true, missingEnv: [] } : nexusEmailProviderStatus(env);
+}
+async function sendNexusResendEmail({ to, subject, text }, env = process.env) {
+  const { from, key } = nexusResendForPasswordMail(env);
+  const response = await fetchWithTimeout("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify({ from, to: [to], subject, text })
+  }, Number(env.NEXUS_EMAIL_TIMEOUT_MS || 12000));
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(nexusKnowledgeProviderErrorMessage(payload, response.statusText));
+  return { executed: true, messageId: sanitizePilotText(payload.id || crypto.randomUUID(), 180), providerResponse: `resend:${response.status}` };
+}
+
 async function sendNexusPasswordResetEmail(db, { to, resetToken, expiresAt, ownerId = null, message = null }, env = process.env) {
   env = { ...env }; // a copy, so the business-sender swap does not apply: a password reset code is system mail, sent as the platform
-  const status = nexusEmailProviderStatus(env);
+  const status = nexusPasswordMailStatus(env);
   const subject = message ? message.subject : "Your Nexus password reset code";
   const text = message ? message.text : buildNexusPasswordResetEmailBody({ resetToken, expiresAt });
   if (!status.configured) {
@@ -43626,9 +43653,11 @@ async function sendNexusPasswordResetEmail(db, { to, resetToken, expiresAt, owne
     return { ok: true, provider: status.provider, configured: false, executed: false, missingEnv: status.missingEnv, localQueueItem: queueItem, noExternalDelivery: true };
   }
   try {
-    const providerResult = status.provider === "sendgrid"
-      ? await sendNexusSendGridEmail({ to, subject, text }, env)
-      : await sendNexusSmtpEmail({ to, subject, text }, env);
+    const providerResult = status.provider === "resend"
+      ? await sendNexusResendEmail({ to, subject, text }, env)
+      : status.provider === "sendgrid"
+        ? await sendNexusSendGridEmail({ to, subject, text }, env)
+        : await sendNexusSmtpEmail({ to, subject, text }, env);
     addNexusPilotAuditEvent(db, "password_reset_email_sent_by_provider", {
       relatedRecordId: to,
       mode: "auth-password-reset",
@@ -53881,7 +53910,7 @@ async function api(req, res, url) {
     const email = String(body.email || "").trim().toLowerCase();
     if (!email) return send(res, 400, { error: "Email is required" });
     if (!rateBucketCheck(`auth:password-reset:email:${email.slice(0, 254)}`, 5, 3_600_000)) {
-      return send(res, 200, { ok: true, status: nexusEmailProviderStatus().configured ? "sent" : "queued-needs-provider" });
+      return send(res, 200, { ok: true, status: nexusPasswordMailStatus().configured ? "sent" : "queued-needs-provider" });
     }
     const rawToken = crypto.randomBytes(24).toString("hex");
     const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
@@ -53906,8 +53935,9 @@ async function api(req, res, url) {
     // targetUserId (the account BEING reset, not the anonymous requester) is
     // threaded through as the local-fallback queue item's owner -- see the
     // IDOR fix at queueNexusEmailFallback/GET /api/nexus/offline-queue.
-    if (accountExists) await sendNexusPasswordResetEmail(db, { to: email, resetToken: rawToken, expiresAt, ownerId: targetUserId, message: koachLearnForgot ? koachLearnSite.resetEmail({ email, token: rawToken, lang: String(body.language || "en") }) : null });
-    const providerConfigured = nexusEmailProviderStatus().configured;
+    if (accountExists) await sendNexusPasswordResetEmail(db, { to: email, resetToken: rawToken, expiresAt, ownerId: targetUserId, message: koachLearnForgot ? koachLearnSite.resetEmail({ email, token: rawToken, lang: String(body.language || "en") })
+      : body.link === true ? koachLearnSite.kyroResetEmail({ email, token: rawToken, lang: String(body.language || "en"), page: kyroResetPage(req) }) : null });
+    const providerConfigured = nexusPasswordMailStatus().configured;
     addActivity(db.profile, `Password reset requested for ${email}.`);
     await writeDb(db);
     // Always respond identically whether or not the email is registered, so this endpoint
@@ -53924,7 +53954,7 @@ async function api(req, res, url) {
     const token = String(body.token || "").trim();
     const newPassword = String(body.newPassword || "");
     if (!email || !token || !newPassword.trim()) return send(res, 400, { error: "Email, token, and newPassword are required" });
-    if (url.pathname === "/api/koachlearn/reset" && newPassword.length < koachLearnSite.MIN_PASSWORD) return send(res, 400, { error: "Use 8 or more letters or numbers.", code: "password" });
+    if ((url.pathname === "/api/koachlearn/reset" || body.link === true) && newPassword.length < koachLearnSite.MIN_PASSWORD) return send(res, 400, { error: "Use 8 or more letters or numbers.", code: "password" });
     // Found live (push/auth/call-screening follow-up audit): neither path
     // below touched the victim's live session or durable "remember me"
     // cookie -- unlike /api/logout, which stamps authTokensRevokedAt and

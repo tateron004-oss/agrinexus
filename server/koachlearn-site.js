@@ -61,4 +61,12 @@ function resetEmail({ email, token, lang = "en" }) {
   return { subject, text: [press, "", link, "", ignore].join("\n") };
 }
 
-module.exports = Object.freeze({ handleSiteOrigin, isSitePath, resetEmail, SITE_ORIGINS, LEARNER_RESTRICTIONS, MIN_PASSWORD, RESET_PAGE });
+// The same letter for someone who pressed "Forgot password?" on Kyro's own front door: Kyro's name, and a link back to Kyro.
+function kyroResetEmail({ email, token, lang = "en", page }) {
+  const code = Object.prototype.hasOwnProperty.call(RESET_WORDS, lang) ? lang : "en";
+  const [subject, press, ignore] = RESET_WORDS[code];
+  const link = `${page}#lang=${code}&reset=${encodeURIComponent(token)}&email=${encodeURIComponent(email)}`;
+  return { subject: subject.replace("Koach Learn", "Kyro"), text: [press, "", link, "", ignore].join("\n") };
+}
+
+module.exports = Object.freeze({ handleSiteOrigin, isSitePath, resetEmail, kyroResetEmail, SITE_ORIGINS, LEARNER_RESTRICTIONS, MIN_PASSWORD, RESET_PAGE });

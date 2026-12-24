@@ -67781,9 +67781,16 @@ async function startGuestUserSession(options) {
   }
 }
 
-// THE FRONT DOOR's "make an account" (kyro-front-door.js): the new account is signed in at once.
+// THE FRONT DOOR's "make an account" (kyro-front-door.js): the new account is signed in at once. So is a person who has just saved a new password.
 async function kyroDoorSignUp(details) {
-  const account = await request("/api/auth/signup", { method: "POST", body: details });
+  await kyroDoorEnter(await request("/api/auth/signup", { method: "POST", body: details }));
+}
+
+async function kyroDoorSignIn({ email, password }) {
+  await kyroDoorEnter(await request("/api/login", { method: "POST", body: { email, password } }));
+}
+
+async function kyroDoorEnter(account) {
   localStorage.removeItem("agrinexusGuestDisplayName");
   data = account;
   resetNexusAuthoritativeIdentityContext(data?.user?.id || "");
@@ -70727,7 +70734,11 @@ function bindStatic() {
     microphoneRefused: async () => normalizeNexusMicrophonePermissionState(await chromeMicrophonePermissionState()) === "denied",
     enter: () => startGuestUserSession({ automatic: true }),
     talk: kyroDoorTalk,
-    signUp: kyroDoorSignUp
+    signUp: kyroDoorSignUp,
+    signIn: kyroDoorSignIn,
+    forgot: ({ email, language }) => request("/api/auth/password-reset", { method: "POST", body: { email, language, link: true } }),
+    reset: ({ email, token, newPassword }) => request("/api/auth/password-reset/confirm", { method: "POST", body: { email, token, newPassword, link: true } }),
+    resetArrival: window.KyroFrontDoor.resetArrival
   });
 
   $("#logoutBtn").onclick = async () => {
@@ -71357,6 +71368,8 @@ async function boot() {
   bindNexusPermanentMicrophoneControl();
   setLoginLanguage(localStorage.getItem("agrinexusLoginLanguage") || "en");
   try {
+    // (someone arriving from a "new password" email is shown that screen, even if this phone is still signed in as a visitor)
+    if (window.KyroFrontDoor?.resetArrival && !document.documentElement.classList.contains("in-koachlearn")) throw new Error("new password");
     data = await request("/api/state");
     await publicMapConfigPromise;
     render();
