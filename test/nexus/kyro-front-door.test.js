@@ -20,8 +20,10 @@ function page({ inKoachLearn = false } = {}) {
   for (const id of ["#loginView", "#doorTalkBtn", "#doorTalkWord", "#doorJoinBtn", "#doorAccountBtn", "#doorBackBtn", "#doorMessage", "#doorHelp", "#doorHelpPicture", "#doorHelpWords", "#doorLanguages",
     "#loginMessage", "#signInTitle", "#signInEmailWord", "#signInPasswordWord", "#signInBtn", "#signInShowBtn", "#email", "#password",
     "#joinForm", "#joinBackBtn", "#joinPicture", "#joinHint", "#joinShowBtn", "#joinMessage", "#joinSignInBtn", "#joinNextBtn",
-    "#join-name", "#join-email", "#join-password", "#join-name-row", "#join-email-row", "#join-password-row", "#join-name-question", "#join-email-question", "#join-password-question"]) nodes[id] = element();
-  for (const id of ["#join-name", "#join-email", "#join-password", "#email", "#password"]) nodes[id].value = "";
+    "#join-name", "#join-email", "#join-password", "#join-name-row", "#join-email-row", "#join-password-row", "#join-name-question", "#join-email-question", "#join-password-question",
+    "#signInForgotBtn", "#forgotForm", "#forgotBackBtn", "#forgotPicture", "#forgot-email", "#forgot-password", "#forgot-email-row", "#forgot-password-row", "#forgot-email-question", "#forgot-password-question",
+    "#forgotWords", "#forgotHint", "#forgotShowBtn", "#forgotMessage", "#forgotNextBtn"]) nodes[id] = element();
+  for (const id of ["#join-name", "#join-email", "#join-password", "#email", "#password", "#forgot-email", "#forgot-password"]) nodes[id].value = "";
   nodes["#loginView"].attributes["data-door"] = "open";
   return { nodes, documentElement: { classList: { contains: () => inKoachLearn } }, querySelector: id => nodes[id], createElement: element };
 }
@@ -94,7 +96,7 @@ test("the page carries the door, the old sign-in form, and Kyro greets first", (
   assert.match(index, /id="doorTalkBtn"/);
   assert.match(index, /data-testid="start-standard-user"/);
   assert.ok(index.indexOf("/kyro-front-door.js") < index.indexOf("/app.js?v="));
-  assert.match(fs.readFileSync("public/sw.js", "utf8"), /kyro-front-door\.js\?v=kyro-front-door-3/);
+  assert.match(fs.readFileSync("public/sw.js", "utf8"), /kyro-front-door\.js\?v=kyro-front-door-4/);
   assert.match(app, /kyroDoorGreet\(eventType\)/);
   assert.match(app, /never write two forms with a slash/);
 });
@@ -180,6 +182,51 @@ test("the sign-in screen is in the chosen language and says why it was refused",
   assert.equal(door.signInMessage("ha", { status: 429 }), door.WORDS.ha.busy);
   assert.equal(door.signInMessage("en", { status: 403, message: "This account has been switched off." }), "This account has been switched off.");
   assert.equal(door.signInMessage("en", {}), door.WORDS.en.failed);
+});
+
+const forgotNext = doc => doc.nodes["#forgotForm"].listeners.submit({ preventDefault() {} });
+
+test("forgot password: the email is asked for, and only a sent letter is called sent", async () => {
+  for (const [status, words] of [["sent", "checkEmail"], ["queued-needs-provider", "cannotSend"]]) {
+    const asked = [];
+    const doc = page(), run = hooks({ forgot: async details => { asked.push(details); return { status }; } });
+    door.install(doc, run.value);
+    await tap(doc, "#doorAccountBtn");
+    doc.nodes["#email"].value = "amina@example.com";
+    await tap(doc, "#signInForgotBtn");
+    assert.equal(doc.nodes["#loginView"].attributes["data-door"], "forgot");
+    assert.equal(doc.nodes["#forgot-email"].value, "amina@example.com"); // (not typed twice)
+    await forgotNext(doc);
+    assert.deepEqual(asked, [{ email: "amina@example.com", language: "en" }]);
+    const shown = status === "sent" ? doc.nodes["#forgotWords"] : doc.nodes["#forgotMessage"];
+    assert.equal(shown.textContent, door.WORDS.en[words]);
+    assert.equal(doc.nodes["#forgot-email-row"].hidden, status === "sent");
+  }
+});
+
+test("the link in the email opens a new-password box, and saving it goes straight in", async () => {
+  const done = [];
+  const arrival = door.resetLink("#lang=sw&reset=abc123&email=amina%40example.com");
+  assert.deepEqual(arrival, { token: "abc123", email: "amina@example.com", language: "sw" });
+  assert.equal(door.resetLink("#learning"), null);
+  const doc = page(), run = hooks({ resetArrival: arrival, reset: async details => done.push(["reset", details]), signIn: async details => done.push(["signIn", details]) });
+  door.install(doc, run.value);
+  assert.equal(doc.nodes["#loginView"].attributes["data-door"], "forgot");
+  assert.equal(doc.nodes["#forgot-password-question"].textContent, door.WORDS.sw.newPassword);
+  doc.nodes["#forgot-password"].value = "short"; await forgotNext(doc);
+  assert.equal(doc.nodes["#forgotMessage"].textContent, door.WORDS.sw.badPassword);
+  doc.nodes["#forgot-password"].value = "a-new-long-one"; await forgotNext(doc);
+  assert.deepEqual(done, [["reset", { email: "amina@example.com", token: "abc123", newPassword: "a-new-long-one" }], ["signIn", { email: "amina@example.com", password: "a-new-long-one" }]]);
+});
+
+test("an old link says so and offers a new one", async () => {
+  const doc = page(), run = hooks({ resetArrival: { token: "old", email: "amina@example.com", language: "en" }, reset: async () => { throw Object.assign(new Error("Invalid or expired reset code"), { status: 400 }); } });
+  door.install(doc, run.value);
+  doc.nodes["#forgot-password"].value = "a-new-long-one"; await forgotNext(doc);
+  assert.equal(doc.nodes["#forgotWords"].textContent, door.WORDS.en.oldLink);
+  await forgotNext(doc);
+  assert.equal(doc.nodes["#forgot-email-row"].hidden, false);
+  assert.equal(doc.nodes["#forgot-email"].value, "amina@example.com");
 });
 
 test("the door's sign-in screen shows only email, password and one button; a lesson keeps its own way in", () => {

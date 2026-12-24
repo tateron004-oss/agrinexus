@@ -64,6 +64,26 @@
         <button id="joinNextBtn" class="door-next" type="submit">Next</button>
       </form>
     </div>
+    <!-- "Forgot password?": the email, then (from the link in the email) one box for a new password (kyro-front-door.js) -->
+    <div id="doorForgot" class="door-join door-forgot-screen" data-no-translate>
+      <form id="forgotForm" class="door-card" novalidate>
+        <button id="forgotBackBtn" class="door-back" type="button">Back</button>
+        <div id="forgotPicture" class="door-picture" aria-hidden="true">✉️</div>
+        <div id="forgot-email-row">
+          <label id="forgot-email-question" for="forgot-email">What is your email?</label>
+          <input id="forgot-email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" dir="ltr" maxlength="254">
+        </div>
+        <div id="forgot-password-row" hidden>
+          <label id="forgot-password-question" for="forgot-password">Choose a new password</label>
+          <input id="forgot-password" type="text" autocomplete="new-password" autocapitalize="none" spellcheck="false" dir="ltr" maxlength="200">
+        </div>
+        <p id="forgotWords" class="door-words" role="status" hidden></p>
+        <p id="forgotHint" class="door-hint" hidden></p>
+        <button id="forgotShowBtn" class="door-show" type="button" hidden>Hide</button>
+        <p id="forgotMessage" class="door-problem" role="alert"></p>
+        <button id="forgotNextBtn" class="door-next" type="submit">Send it</button>
+      </form>
+    </div>
     <div class="login-hero">
       <div class="brand-mark">NX</div>
       <h1 id="loginTitle">Kyro Genesis | AgriNexus</h1>
@@ -103,6 +123,7 @@
         <small>Nexus will greet you by name and keep the app simple.</small>
       </div>
       <button id="signInBtn" class="primary" type="submit">Sign in</button>
+      <button id="signInForgotBtn" class="door-forgot" type="button" data-no-translate hidden>Forgot password?</button>
       <p id="loginMessage" class="message" role="alert" aria-live="assertive"></p>
     </form>
   </section>
@@ -2399,7 +2420,7 @@
   <script src="/kyro-media-player.js?v=kyro-media-player-3"></script>
   <script src="/kyro-shell-words.js?v=kyro-shell-words-2"></script>
   <script src="/kyro-card-words.js?v=kyro-card-words-1"></script>
-  <script src="/kyro-front-door.js?v=kyro-front-door-3"></script>
+  <script src="/kyro-front-door.js?v=kyro-front-door-4"></script>
   <script src="/app.js?v=__NEXUS_RELEASE_SHA__"></script>
   <script src="/nexus-voice-demo-shell.js?v=nexus-behavior-306"></script>
 </body>
