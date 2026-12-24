@@ -53,7 +53,8 @@ async function onePart(text, options) {
 async function say(text, { apiKey, voice = "marin", model = DEFAULT_MODEL, timeoutMs = 20000, instructions = INSTRUCTIONS, speak = readAloud.speakWithKyro, encode = readAloud.encodeMp3, WebSocketImpl } = {}) {
   const options = { apiKey, voice, model, timeoutMs, instructions, speak, ...(WebSocketImpl ? { WebSocketImpl } : {}) };
   // A long answer is said in pieces, a few at a time, so it is ready in about the time of one piece.
-  const parts = readAloud.partsOf({ text }, readAloud.modelFor(text) === readAloud.FULL_MODEL ? readAloud.PART_MAX_FULL : readAloud.PART_MAX);
+  // (Amharic is given to the voice one sentence at a time: on longer pieces it repeated itself)
+  const parts = readAloud.modelFor(text) === readAloud.FULL_MODEL ? readAloud.partsOf({ text }, readAloud.PART_MAX_FULL).flatMap(part => readAloud.unitsOf(part)) : readAloud.partsOf({ text });
   const pcm = [];
   for (let at = 0; at < parts.length; at += 4) pcm.push(...await Promise.all(parts.slice(at, at + 4).map(part => onePart(part, options))));
   return { audio: await encode(Buffer.concat(pcm)), model: readAloud.modelFor(text) === readAloud.FULL_MODEL ? readAloud.FULL_MODEL : model, voice };
