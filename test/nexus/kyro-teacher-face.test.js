@@ -73,6 +73,13 @@ test("when the service refuses, nothing is charged", async () => {
   assert.equal(db.teacherFace.users.learner, 0);
 });
 
+test("the video library the classroom asks for is installed with the site, at a fixed version", () => {
+  const asked = read("public/kyro-teacher-live.js").match(/const VIDEO_LIBRARY = "([^"]+)"/)[1];
+  assert.ok(read("server.js").includes(`"${asked}": path.join(ROOT, "node_modules", "livekit-client", "dist", "livekit-client.esm.mjs")`), "served at the address the page asks for");
+  assert.match(JSON.parse(read("package.json")).dependencies["livekit-client"], /^\d+\.\d+\.\d+$/, "a needed library (not a development one), pinned");
+  assert.ok(fs.existsSync(path.join(root, "node_modules", "livekit-client", "dist", "livekit-client.esm.mjs")), "installed");
+});
+
 test("the classroom only ever adds her face: the plain voice is what plays until she can be seen and heard", () => {
   const live = read("public/kyro-teacher-live.js");
   assert.match(live, /state !== "ready" \|\| context\?\.state !== "running" \|\| speaker\.paused/, "switched to only when she can be heard");
