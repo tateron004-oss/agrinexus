@@ -1,7 +1,8 @@
 // THE CLASSROOM inside a Koach Learn page (owner, 22 December 2026: "cut the tutor box down to a simple classroom. reduce all confusion"; many learners read very little and
 // rarely use a computer). When Koach Learn opens Kyro beside a lesson, the learner sees only the lesson: its picture, the tutor's words, "Go on", "Read it to me" and one big
 // talk button. The rest of Kyro's screen is not drawn over, it is hidden; the lesson itself, the voice and every language work as they do in Kyro.
-// THE TEACHER (owner, 23 December 2026: "lets go with the teacher in the navy blazer"): a picture of a made-up teacher, labelled as an AI teacher, with a ring while Kyro talks.
+// THE TEACHER (owner, 24 December 2026): a still photo of Toni, used with her approval, labelled with her name and as an AI teacher, with a ring while Kyro talks.
+// It stays a still picture: her face is never animated or altered to say things.
 (function (root, factory) {
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -24,7 +25,8 @@
   // What "Go on" says to the tutor: the lesson rules teach the next step on it, and never take it for a quiz answer (nexus/knowledge/koachlearn-study.js).
   const GO_ON = "I understand";
   const KEY = "kyroClassroom";
-  const TEACHER = "/kyro-teacher.webp?v=1";
+  const TEACHER = "/kyro-teacher.webp?v=2";
+  const TEACHER_NAME = "Toni";
   const LESSON = /^([a-z]{2}):([a-z0-9]+(?:-[a-z0-9]+)+)$/;
   const SLOW_MS = 25000; // a lesson's first step is written by the tutor; past this a button to open it is offered
   const GAP_MS = 12000; // between two steps the card can be away while the tutor writes; past this the way back is offered
@@ -131,7 +133,7 @@
     function teacher() {
       const figure = make("figure", "klc-teacher"), picture = make("img");
       picture.src = TEACHER; picture.alt = ""; picture.addEventListener("error", () => figure.remove());
-      figure.append(picture, make("figcaption", "", T.teacher));
+      figure.append(picture, make("figcaption", "", `${TEACHER_NAME} · ${T.teacher}`));
       return figure;
     }
 
