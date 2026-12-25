@@ -190,10 +190,11 @@ test("she is never a still picture: a moving loop underneath, on the start scree
   assert.ok(!/make\("img"/.test(lesson), "no still picture on the start screen");
   assert.match(html, /<video id="loop" autoplay loop playsinline muted/);
   assert.match(lesson, /\/toni-listening\.mp4/);
-  // her lips move for every learner at no cost per minute: a loop of her talking, shown while her voice sounds
-  assert.match(lesson, /\/toni-talking\.mp4/);
+  // her lips follow her words for every learner at no cost per minute (public/toni-mouth.js)
   assert.match(lesson, /rest = moveLips\(url\);/);
-  assert.ok(fs.statSync(path.join(root, "toni-talking.mp4")).size < 400000, "small enough for a phone");
+  assert.ok(html.indexOf("/toni-mouth.js") > 0 && html.indexOf("/toni-mouth.js") < html.indexOf("/toni-lesson.js"));
+  assert.match(html, /<canvas id="lips"/);
+  assert.ok(fs.statSync(path.join(root, "toni-mouths.json")).size + fs.statSync(path.join(root, "toni-mouths.jpg")).size < 300000, "small enough for a phone");
   const loop = fs.readFileSync(path.join(root, "toni-listening.mp4"));
   assert.equal(loop.subarray(4, 8).toString("latin1"), "ftyp");
 });

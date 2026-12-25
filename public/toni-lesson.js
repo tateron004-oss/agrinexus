@@ -127,51 +127,16 @@
     return clips.get(url);
   }
   async function clip(extra) {
-    const sound = () => fetched("audio", extra, 6);
+    const sound = () => fetched("audio", extra, 6).then(url => { if (url) void lips?.listenTo(url); return url; });
     const video = extra.said === undefined ? await fetched("video", extra, 1) : null;
     return video || (await sound()) ? { video, sound } : null;
   }
   async function fetchAhead(list) { const mine = lesson; for (const get of list) { if (lesson !== mine) return; await get(); } }
   function stopVoice() { turn += 1; player.pause(); talkVideo.pause(); frame.classList.remove("filmed"); toni?.hush(); face.classList.remove("talking"); }
-  // HER FACE AT NO COST PER LEARNER (owner, 25 December 2026: thousands of learners, no limits and no rising costs). A short loop of her really talking is shown on the phone
-  // while her voice is sounding, and put away in its pauses. Nothing is paid per minute and any number of learners can watch. The lips follow her speech, not each word.
-  let talkingLoop = null;
-  void fetch("/toni-talking.mp4").then(response => (response.ok ? response.blob() : null)).then(blob => { if (blob) talkingLoop = URL.createObjectURL(blob); }).catch(() => {});
-  const LOOKS = 20; // times a second
-  const loudness = new Map();
-  function soundOf(url) {
-    if (!loudness.has(url)) {
-      loudness.set(url, (async () => {
-        const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-        const sound = await new Offline(1, 1, 24000).decodeAudioData(await (await fetch(url)).arrayBuffer());
-        const data = sound.getChannelData(0), size = Math.floor(sound.sampleRate / LOOKS), out = [];
-        for (let at = 0; at < data.length; at += size) {
-          let sum = 0, count = 0;
-          for (let n = at; n < Math.min(at + size, data.length); n += 4) { sum += data[n] * data[n]; count += 1; }
-          out.push(Math.sqrt(sum / count) > 0.02);
-        }
-        return out;
-      })().catch(() => null)); // (not readable: her lips simply move for the whole line)
-    }
-    return loudness.get(url);
-  }
-  // -> call what it returns when the line is over
-  function moveLips(url) {
-    if (toni?.here() || !talkingLoop) return () => {};
-    let loud = null, quiet = 0;
-    void soundOf(url).then(list => { loud = list; });
-    talkVideo.muted = true; talkVideo.loop = true;
-    if (talkVideo.src !== talkingLoop) talkVideo.src = talkingLoop;
-    talkVideo.play().catch(() => {});
-    const timer = setInterval(() => {
-      const at = Math.floor(player.currentTime * LOOKS);
-      const sounding = !player.paused && player.currentTime > 0 && (!loud || Boolean(loud[at] || loud[at + 1]));
-      quiet = sounding ? 0 : quiet + 1;
-      if (sounding) { if (talkVideo.paused) talkVideo.play().catch(() => {}); frame.classList.add("filmed"); }
-      else if (quiet >= 5) { talkVideo.pause(); frame.classList.remove("filmed"); } // (a quarter of a second of quiet: her mouth rests)
-    }, 50);
-    return () => { clearInterval(timer); talkVideo.pause(); talkVideo.loop = false; frame.classList.remove("filmed"); };
-  }
+  // HER FACE AT NO COST PER LEARNER (owner, 25 December 2026: thousands of learners, and her lips must match what she says). public/toni-mouth.js listens to the line on
+  // the phone and lays the right mouth on her listening loop as it is said. Nothing is paid per minute and any number of learners can watch.
+  const lips = window.createToniMouth?.({ canvas: $("lips"), loop: loopVideo, frame });
+  const moveLips = url => (lips && !toni?.here() ? lips.speak(url, player) : () => {}); // -> call what it returns when the line is over
   function playUrl(url, mine) {
     return new Promise(resolve => {
       let last = -1, stuck = 0, rest = () => {};

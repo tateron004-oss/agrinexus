@@ -26,12 +26,13 @@
   .face { display: flex; align-items: center; gap: 12px; padding: 4px 16px 8px; }
   /* big enough to see her lips. Three layers of the same picture, always moving: her listening loop, her live face over it, and a filmed line on top */
   .frame { position: relative; width: 156px; height: 156px; flex: none; border-radius: 22px; overflow: hidden; border: 4px solid #fff; box-shadow: 0 1px 8px #0000002a; background: #c9c2b4; }
-  .frame video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.45); transform-origin: 50% 36%; }
+  .frame video, .frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.45); transform-origin: 50% 36%; }
   .frame .over { opacity: 0; transition: opacity .15s; }
   .frame.moving #live, .frame.filmed #talk { opacity: 1; }
+  .frame.lips #lips { opacity: 1; transition: none; }
   .frame.big { width: 208px; height: 208px; margin: 0 auto; border-radius: 28px; }
   .face.talking .frame { border-color: #c81e1e; }
-  .face.talking .frame:not(.moving):not(.filmed) { animation: talk 1.1s ease-in-out infinite; }
+  .face.talking .frame:not(.moving):not(.filmed):not(.lips) { animation: talk 1.1s ease-in-out infinite; }
   .face.hearing .frame { border-color: #1f7a3a; }
   @media (max-height: 700px) { .frame { width: 112px; height: 112px; } }
   .face p { margin: 0; font-size: .95rem; color: #5c5c66; }
@@ -59,10 +60,10 @@
     <div id="bar"><i></i></div>
   </header>
   <main id="screen"></main>
-  <div class="face" id="face" hidden><div class="frame"><video id="loop" autoplay loop playsinline muted poster="/kyro-teacher.webp" aria-hidden="true"></video><video id="live" class="over" autoplay playsinline muted aria-hidden="true"></video><video id="talk" class="over" playsinline preload="auto" aria-hidden="true"></video></div><p id="state" aria-live="polite"></p></div>
+  <div class="face" id="face" hidden><div class="frame"><video id="loop" autoplay loop playsinline muted poster="/kyro-teacher.webp" aria-hidden="true"></video><canvas id="lips" class="over" aria-hidden="true"></canvas><video id="live" class="over" autoplay playsinline muted aria-hidden="true"></video><video id="talk" class="over" playsinline preload="auto" aria-hidden="true"></video></div><p id="state" aria-live="polite"></p></div>
   <footer id="controls" hidden></footer>
 </div>
-<script src="/toni-face.js"></script>
+<script src="/toni-mouth.js"></script><script src="/toni-face.js"></script>
 <script src="/toni-lesson.js"></script>
 </body>
 </html>
