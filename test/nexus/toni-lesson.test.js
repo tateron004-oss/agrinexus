@@ -280,3 +280,15 @@ test("her videos take about a third of the disk, and never more than 2 GB", () =
   assert.equal(roomFor(os.tmpdir(), () => { throw new Error("unknown"); }), 300);
   assert.ok(roomFor(os.tmpdir()) >= 100);
 });
+
+test("someone not signed in is told so in their own language, in a learner's words", () => {
+  const lesson = fs.readFileSync(path.join(__dirname, "..", "..", "public", "toni-lesson.js"), "utf8");
+  assert.equal(lesson.match(/ signInFirst: "/g).length, 10);
+  assert.match(lesson, /error\.status === 401 \? T\.signInFirst/);
+});
+
+test("an unanswered microphone question does not hold the lesson", () => {
+  const lesson = fs.readFileSync(path.join(__dirname, "..", "..", "public", "toni-lesson.js"), "utf8");
+  assert.equal(lesson.match(/ allowMic: "/g).length, 10);
+  assert.match(lesson, /await Promise\.race\(\[openEars\(\), wait\(12000\)\]\);/);
+});
