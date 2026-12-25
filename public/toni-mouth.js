@@ -132,6 +132,8 @@
       const draw = () => {
         if (!going) return;
         requestAnimationFrame(draw);
+        // (held to hear the learner: her mouth closes)
+        if (shown && player.paused) { shown = false; frame.classList.remove("lips"); }
         if (!mouths || player.paused || !player.currentTime || loop.readyState < 2) return;
         const mouth = mouths[Math.min(mouths.length - 1, Math.floor(player.currentTime * (RATE / HOP)))] || 0;
         const [dx, dy] = model.head[Math.floor(loop.currentTime * (RATE / HOP)) % model.head.length] || [0, 0];

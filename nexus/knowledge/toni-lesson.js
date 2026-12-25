@@ -486,6 +486,19 @@ const historyOf = list => (Array.isArray(list) ? list.slice(-8) : []).map(item =
 
 // Words as they were meant, without capitals or punctuation: an option said word for word needs no one to interpret it.
 const flat = text => String(text).normalize("NFC").toLowerCase().replace(/[\p{P}\p{S}]+/gu, " ").replace(/\s+/g, " ").trim();
+// The microphone can pick up her own voice while she talks: words that are just the line she is saying are not the learner's.
+function heardHerself(heard, saying) {
+  const words = flat(heard).split(" ").filter(Boolean), line = flat(saying);
+  if (words.length < 3 || !line) return false;
+  const known = new Set(line.split(" "));
+  return ` ${line} `.includes(` ${words.join(" ")} `) || (words.length >= 4 && words.filter(word => known.has(word)).length / words.length >= 0.8);
+}
+// "Stop" or "wait" and nothing else (a please or her name aside), in the ten languages. Anything longer goes to her to understand.
+const STOP_WORDS = "stop wait hold on para pare alto espera espere detente arrête arrete attends attendez calma simama subiri ngoja acha tsaya dakata jira توقف توقفي قف قفي انتظر انتظري አቁም አቁሚ ቆይ ጠብቅ ጠብቂ duro dawo kwusi kwusie chere";
+const POLITE = "toni please now por favor s il te vous plaît plait um pouco tafadhali kwanza kidogo don allah ki ka tukuna من فضلك لحظة እባክሽ እባክህ ትንሽ jowo na biko ntakiri nwantinti";
+const plain = text => flat(String(text).normalize("NFD").replace(/\p{M}+/gu, ""));
+const stops = new Set(plain(STOP_WORDS).split(" ")), polite = new Set(plain(POLITE).split(" "));
+const onlyStop = heard => { const words = plain(heard).split(" ").filter(Boolean); return words.length > 0 && words.length <= 6 && words.some(word => stops.has(word)) && words.every(word => stops.has(word) || polite.has(word)); };
 // An answer is said a sentence at a time, so she starts speaking as soon as the first one is ready.
 function sentencesOf(text) {
   const out = [];
@@ -605,7 +618,7 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
       await save(found, { lesson, done: false });
       planner.noteLearning({ tenantId, actorId: userId }, { name: pack.name }, "lesson");
       return { status: 200, json: { teacher: TEACHER, course: pack.name, lesson, total: found.lessons.length, title: packLesson.title, done: Boolean(found.saved?.done),
-        slides, talk: Boolean(voice.talk), phrases: PHRASES[lang], checks: checks.map(item => ({ question: item.q, options: item.options })) } };
+        slides, talk: Boolean(voice.talk), voiceStop: process.env.TONI_VOICE_STOP !== "0", phrases: PHRASES[lang], checks: checks.map(item => ({ question: item.q, options: item.options })) } };
     }
 
     const at = Number(method === "POST" ? body.slide : query.slide);
@@ -642,7 +655,12 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
       if (!heard && body.audioBase64 && String(body.audioBase64).length < 4_000_000) {
         heard = norm(await voice.hear({ audioBase64: String(body.audioBase64), mimeType: String(body.mimeType || "audio/webm").slice(0, 60), language: lang, words: LISTEN_FOR[lang] }).catch(() => "")).slice(0, 600);
       }
+      // "over": they spoke while she was still talking. Anything not clearly for her means "carry on where you were".
+      const over = Boolean(body.over) && !body.simpler;
+      if (over && (!heard || heardHerself(heard, body.saying))) return { status: 200, json: { heard: "", action: "carry-on" } };
       if (!heard && !body.simpler) return { status: 200, json: { heard: "", action: "unclear" } };
+      const only = action => ({ status: 200, json: { heard, action: over && action === "unclear" ? "carry-on" : action } });
+      if (over && onlyStop(heard)) return only("stop");
       const check = body.question === undefined || body.question === null ? null : checks[Number(body.question)];
       const language = study.languageNameOf(lang);
       const failed = { status: 502, json: { error: "She could not answer just now. Try again.", reason: "answer" } };
@@ -653,8 +671,8 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
         const sorted = await model({ goal: `The learner said: "${heard}"\n\nThe options on their screen, in order:\n${check.options.map((option, n) => `${n + 1}. ${option}`).join("\n")}`, instructions: quizInstructions(language), lang, tenantId, context });
         if (!sorted) return failed;
         const wish = wishOf(sorted) || (/^\W*\d{1,2}\W*$/.test(sorted) ? { action: "choose", number: Number(sorted.replace(/\D/g, "")) } : { action: "unclear" });
-        if (wish.action === "choose") return { status: 200, json: wish.number >= 1 && wish.number <= check.options.length ? { heard, action: "choose", choice: wish.number - 1 } : { heard, action: "unclear" } };
-        if (wish.action !== "ask") return { status: 200, json: { heard, action: wish.action === "next" ? "unclear" : wish.action } };
+        if (wish.action === "choose") return wish.number >= 1 && wish.number <= check.options.length ? { status: 200, json: { heard, action: "choose", choice: wish.number - 1 } } : only("unclear");
+        if (wish.action !== "ask") return only(wish.action === "next" ? "unclear" : wish.action);
         if (body.live && voice.talk) return { status: 200, json: { heard, action: "talk" } };
       }
       // (with live talk, what was said is only sorted here: anything that needs an answer is answered in the live conversation)
@@ -668,10 +686,11 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
       const said = body.simpler ? "The learner says they still do not understand. Explain this slide again in much simpler words, with one everyday example." : `The learner said: ${heard}`;
       const before = historyOf(body.history);
       const earlier = before ? `WHAT WAS SAID BEFORE (already dealt with: remember it, do not act on it):\n${before}` : "";
-      const reply = await model({ goal: [slideBlock(pack, packLesson.title, slide, packLesson.text), `HOW THIS COURSE WORKS:\n${found.facts}`, earlier, shown, said].filter(Boolean).join("\n\n"), instructions: talkInstructions(language), lang, tenantId, context });
+      const spokeOver = over ? `THE LEARNER SPOKE WHILE YOU WERE STILL TALKING, so you stopped to listen. You were saying: "${norm(body.saying).slice(0, 300)}". If what was heard is not clearly meant for you (other people talking, noise, or your own words heard back), reply DO: unclear.` : "";
+      const reply = await model({ goal: [slideBlock(pack, packLesson.title, slide, packLesson.text), `HOW THIS COURSE WORKS:\n${found.facts}`, earlier, shown, spokeOver, said].filter(Boolean).join("\n\n"), instructions: talkInstructions(language), lang, tenantId, context });
       if (!reply) return failed;
       const wish = wishOf(reply);
-      if (wish) return { status: 200, json: { heard, action: ["choose", "guess", "ask"].includes(wish.action) ? "unclear" : wish.action } };
+      if (wish) return only(["choose", "guess", "ask"].includes(wish.action) ? "unclear" : wish.action);
       planner.noteLearning({ tenantId, actorId: userId }, { name: pack.name }, "lesson");
       const id = crypto.randomBytes(9).toString("hex");
       const sentences = sentencesOf(reply);

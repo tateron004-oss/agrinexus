@@ -81,15 +81,15 @@
       };
       const watch = setInterval(() => {
         if (mine !== turn) return finish(true);
-        stuck = talkVideo.currentTime === last ? stuck + 1 : 0;
+        stuck = !held && talkVideo.currentTime === last ? stuck + 1 : 0;
         last = talkVideo.currentTime;
         if (stuck >= (seen ? 10 : 4)) finish(seen);
       }, 1000);
-      talkVideo.onplaying = () => { if (mine !== turn) return; seen = true; frame.classList.add("filmed"); };
+      talkVideo.onplaying = () => { if (mine !== turn) return; seen = true; frame.classList.add("filmed"); voice = talkVideo; void hearOver(); };
       talkVideo.onended = () => finish(true);
       talkVideo.onerror = () => finish(false);
       // (the phone itself stopped it, a call or an alarm: she stops, and "Go on" picks up the same line)
-      talkVideo.onpause = () => { if (mine !== turn) return finish(true); if (!talkVideo.ended) { pause(); finish(true); } };
+      talkVideo.onpause = () => { if (mine !== turn) return finish(true); if (held === talkVideo) return; if (!talkVideo.ended) { pause(); finish(true); } };
       talkVideo.muted = false;
       talkVideo.src = url;
       talkVideo.play().catch(() => finish(false));
@@ -132,7 +132,7 @@
     return video || (await sound()) ? { video, sound } : null;
   }
   async function fetchAhead(list) { const mine = lesson; for (const get of list) { if (lesson !== mine) return; await get(); } }
-  function stopVoice() { turn += 1; player.pause(); talkVideo.pause(); frame.classList.remove("filmed"); toni?.hush(); face.classList.remove("talking"); }
+  function stopVoice() { turn += 1; held = null; player.pause(); talkVideo.pause(); frame.classList.remove("filmed"); toni?.hush(); face.classList.remove("talking"); }
   // HER FACE AT NO COST PER LEARNER (owner, 25 December 2026: thousands of learners, and her lips must match what she says). public/toni-mouth.js listens to the line on
   // the phone and lays the right mouth on her listening loop as it is said. Nothing is paid per minute and any number of learners can watch.
   const lips = window.createToniMouth?.({ canvas: $("lips"), loop: loopVideo, frame });
@@ -142,10 +142,10 @@
       let last = -1, stuck = 0, rest = () => {};
       const finish = () => { rest(); clearInterval(watch); player.removeEventListener("ended", finish); player.removeEventListener("error", finish); player.removeEventListener("pause", paused); resolve(); };
       // (the phone itself stopped the sound, a call or an alarm: she stops, and "Go on" picks up the same line)
-      const paused = () => { if (mine !== turn) return finish(); if (player.paused && !player.ended) { pause(); finish(); } };
+      const paused = () => { if (mine !== turn) return finish(); if (held === player) return; if (player.paused && !player.ended) { pause(); finish(); } };
       const watch = setInterval(() => {
         if (mine !== turn) return finish();
-        stuck = player.currentTime === last ? stuck + 1 : 0;
+        stuck = !held && player.currentTime === last ? stuck + 1 : 0;
         last = player.currentTime;
         if (stuck >= 10) finish();
       }, 1000);
@@ -154,7 +154,8 @@
       player.addEventListener("pause", paused);
       player.src = url;
       rest = moveLips(url);
-      player.play().catch(finish);
+      voice = player;
+      player.play().then(() => { if (mine === turn) void hearOver(); }).catch(finish);
     });
   }
   // Says the items in order from `from`, lighting each one up. -> true when all were said, false when stopped part way.
@@ -170,7 +171,7 @@
       if (item.node) { item.node.classList.add("on"); item.node.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
       const said = await item.clip();
       if (mine !== turn) { if (item.node) item.node.classList.remove("on"); return false; }
-      if (said) { face.classList.add("talking"); $("state").textContent = T.talking; await speak(said, mine); }
+      if (said) { face.classList.add("talking"); $("state").textContent = T.talking; saying = item.node ? item.node.textContent : $("course").textContent; await speak(said, mine); }
       else { silent += 1; $("state").textContent = T.noVoice; await wait(Math.min(1200 + (item.node?.textContent.length || 20) * 55, 7000)); }
       face.classList.remove("talking");
       if (item.node) item.node.classList.remove("on");
@@ -228,6 +229,7 @@
   // -> the recording, or null when nothing was said
   async function record() {
     stopListening(false);
+    overClose();
     const mine = talk;
     let stream;
     try {
@@ -276,6 +278,103 @@
       recording = { finish };
       recorder.start();
     });
+  }
+
+  // ---- speaking over her ----------------------------------------------------------------------------------------------------------------
+  // (owner, 25 December 2026: "can i use my voice to tell her to stop?") While her voice sounds the microphone stays open, with the phone's echo cancelling. When the
+  // learner speaks she pauses where she is; if it turns out to be nothing (a noise, or her own voice coming back) she carries on from that spot.
+  let voice = null;     // what her voice is coming from
+  let held = null;      // paused there to hear the learner
+  let saying = "";      // the words she is on
+  let openMic = null;   // the microphone that is open while she talks
+  let falseAlarms = 0;  // noises in a row: after three she stops listening over herself until the next slide
+  const overClose = () => { const was = openMic; openMic = null; was?.close?.(); };
+
+  async function hearOver() {
+    if (openMic || !mayListen || !ears || !window.MediaRecorder || lesson?.voiceStop === false || falseAlarms >= 3 || asking !== "idle") return;
+    const me = openMic = {};
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+    catch { if (openMic === me) openMic = null; return; }
+    if (openMic !== me) { stream.getTracks().forEach(track => track.stop()); return; }
+    let meter, source;
+    try { void ears.resume(); meter = ears.createAnalyser(); meter.fftSize = 2048; source = ears.createMediaStreamSource(stream); source.connect(meter); }
+    catch { stream.getTracks().forEach(track => track.stop()); openMic = null; return; }
+    const samples = new Uint8Array(meter.fftSize);
+    const level = () => { meter.getByteTimeDomainData(samples); return samples.reduce((top, value) => Math.max(top, Math.abs(value - 128)), 0); };
+    const type = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find(name => MediaRecorder.isTypeSupported?.(name)) || "";
+    let recorder = null, pieces = [], age = 0;
+    const begin = () => {
+      const mine = pieces = [];
+      recorder = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+      recorder.addEventListener("dataavailable", event => { if (event.data.size) mine.push(event.data); });
+      recorder.start(); age = 0;
+    };
+    const shut = () => { clearInterval(timer); stream.getTracks().forEach(track => track.stop()); source.disconnect(); };
+    me.close = () => { shut(); try { if (recorder.state !== "inactive") recorder.stop(); } catch { /* already stopped */ } };
+    let passed = 0, room = 0, hits = 0, spoke = false, quiet = 0, lasted = 0;
+    const finish = send => {
+      if (recording?.finish !== finish) return;
+      recording = null;
+      clearInterval(timer);
+      if (openMic === me) openMic = null;
+      if (!send) return me.close();
+      recorder.addEventListener("stop", () => { shut(); void saidOver(new Blob(pieces, { type: recorder.mimeType || type })); }, { once: true });
+      recorder.stop();
+    };
+    const timer = setInterval(() => {
+      if (openMic !== me && recording?.finish !== finish) return me.close();
+      const now = level();
+      passed += 50; age += 50;
+      // (her own voice left over in the microphone, and the room, set how loud the learner must be)
+      const loud = Math.min(Math.max(room * 2, 14) * (1 + falseAlarms * 0.4), 48);
+      if (spoke) {
+        lasted += 50;
+        quiet = now > loud * 0.7 ? 0 : quiet + 50;
+        if (quiet >= 1200 || lasted >= 15000) finish(true);
+        return;
+      }
+      if (passed <= 560) { room = Math.max(room, Math.min(now, 24)); return; }
+      hits = now > loud ? hits + 1 : Math.max(hits - 0.34, 0);
+      const sounding = voice && !voice.paused && !voice.ended;
+      if (hits >= 3 && sounding) {
+        spoke = true;
+        held = voice; held.pause();
+        frame.classList.remove("filmed");
+        face.classList.remove("talking");
+        recording = { finish };
+        status(T.yourTurn);
+        setAsking("listening");
+      } else if (age >= 4000 && now <= loud) { try { recorder.stop(); begin(); } catch { /* keeps the one it has */ } }
+    }, 50);
+    begin();
+  }
+
+  function goOnSpeaking() {
+    const where = held; held = null;
+    if (!where) return;
+    face.classList.add("talking");
+    status(T.talking);
+    buttons();
+    where.play().then(() => hearOver()).catch(() => pause());
+  }
+
+  async function saidOver(blob) {
+    const mine = talk;
+    setAsking("thinking");
+    status(T.thinking);
+    let reply = null;
+    try {
+      reply = await post("ask", { lesson: lesson.lesson, slide: place === "slide" ? at : lesson.slides.length - 1, ...(place === "check" ? { question: quiz, answered } : {}), text: "", over: true, saying, history: said.slice(-6),
+        audioBase64: await base64(blob), mimeType: blob.type });
+    } catch { /* not understood this time: she carries on */ }
+    if (mine !== talk || !held) return;
+    setAsking("idle");
+    if (!reply || reply.action === "carry-on") { falseAlarms += 1; return goOnSpeaking(); }
+    falseAlarms = 0;
+    interrupt();
+    buttons();
+    return act(reply);
   }
 
   // ---- talking like Kyro ----------------------------------------------------------------------------------------------------------------
@@ -455,6 +554,7 @@
   // Whatever was going on stops: her voice, the microphone and any answer on its way.
   function interrupt() {
     talk += 1;
+    overClose();
     endLive();
     stopVoice();
     stopListening(false);
@@ -471,7 +571,7 @@
     status(text);
     const said = await clip({ lesson: lesson.lesson, phrase: key });
     if (mine !== talk) return false;
-    if (said) { stopVoice(); const own = turn; face.classList.add("talking"); await speak(said, own); face.classList.remove("talking"); if (own !== turn) return false; }
+    if (said) { stopVoice(); const own = turn; face.classList.add("talking"); saying = text; await speak(said, own); face.classList.remove("talking"); if (own !== turn) return false; }
     else await wait(900);
     return mine === talk;
   }
@@ -500,6 +600,7 @@
   // What the learner said (or typed) goes to her; what she understood is done here.
   async function understand({ blob = null, text = "", simpler = false }, misses = 0) {
     const mine = ++talk;
+    overClose();
     stopVoice();
     if (blob?.long || text || simpler) void toni?.connect();
     status(T.thinking);
@@ -526,11 +627,17 @@
     }
     if (mine !== talk) return;
     setAsking("idle");
+    return act(reply, misses);
+  }
+
+  // What she understood, done.
+  async function act(reply, misses = 0) {
+    const mine = talk;
     switch (reply.action) {
       case "next": if (place === "check") { if (answered) return nextQuestion(); return listen(misses); } if (place === "end") return onward?.click(); return finished ? forward() : carryOn();
       case "again": return place === "check" ? openCheck(quiz) : replay();
       case "back": return place === "slide" ? openSlide(Math.max(at - 1, 0)) : openSlide(lesson.slides.length - 1);
-      case "stop": status(T.stopped); return;
+      case "stop": status(T.stopped); buttons(); return;
       case "choose": return choose?.(reply.choice);
       case "guess": if (await teacherSays("guess")) return listen(misses); return;
       case "answer": return answerAloud(reply);
@@ -591,7 +698,7 @@
   // ---- the slides ----------------------------------------------------------------------------------------------------------------------
   function openSlide(index, { speak = true } = {}) {
     interrupt();
-    place = "slide"; at = index; line = -1; finished = false;
+    place = "slide"; at = index; line = -1; finished = false; falseAlarms = 0;
     const slide = lesson.slides[at];
     const card = make("div", "card");
     const title = make("h2", "", slide.title);
@@ -659,7 +766,7 @@
 
   async function openCheck(index) {
     interrupt();
-    place = "check"; quiz = index; answered = false;
+    place = "check"; quiz = index; answered = false; falseAlarms = 0;
     const item = lesson.checks[index];
     const card = make("div", "card");
     const question = make("h2", "", item.question);

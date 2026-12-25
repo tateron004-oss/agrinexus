@@ -397,3 +397,27 @@ test("no new video is ordered or paid for unless filming is switched on", async 
   await films.settled();
   assert.equal(asked, 0);
 });
+
+// (owner, 25 December 2026: "can i use my voice to tell her to stop?")
+test("a learner can speak over her: stop is taken at once in every language, and noise or her own voice carries on", async () => {
+  let line = "A router sends the signal.";
+  const { post, asked } = screen({ reply: () => line });
+  const over = async (text, extra = {}) => (await post("ask", { lesson: 0, slide: 1, over: true, saying: "A router is the box that sends the signal around your home.", text, ...extra })).json.action;
+  for (const word of ["Stop.", "Para, por favor.", "Arrête, s'il te plaît.", "Pare, por favor.", "Simama kwanza, tafadhali.", "Ki tsaya tukuna.", "توقفي من فضلك.", "እባክሽ ትንሽ አቁሚ።", "Jọ̀wọ́ dúró ná.", "Biko kwụsị ntakịrị."]) assert.equal(await over(word), "stop", word);
+  assert.equal(await over("sends the signal around your home"), "carry-on", "her own words coming back");
+  assert.equal(await over("", { audioBase64: undefined }), "carry-on", "nothing was said");
+  assert.equal(asked.length, 0, "none of those needed the model");
+  assert.equal(await over("what is a router"), "answer");
+  assert.match(asked[0].goal, /SPOKE WHILE YOU WERE STILL TALKING/);
+  line = "DO: unclear";
+  assert.equal(await over("did you feed the goats"), "carry-on", "talk that is not for her");
+  assert.equal((await post("ask", { lesson: 0, slide: 1, text: "did you feed the goats" })).json.action, "unclear", "asked on purpose, it is answered as before");
+});
+
+test("the microphone stays open while she talks, with echo cancelled, and can be switched off", () => {
+  const lesson = fs.readFileSync(path.join(__dirname, "..", "..", "public", "toni-lesson.js"), "utf8");
+  assert.match(lesson, /async function hearOver\(\)/);
+  assert.match(lesson, /lesson\?\.voiceStop === false/);
+  assert.match(lesson, /echoCancellation: true/);
+  assert.match(lesson, /if \(held === player\) return;/);
+});
