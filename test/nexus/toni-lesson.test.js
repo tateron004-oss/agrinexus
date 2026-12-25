@@ -328,3 +328,58 @@ test("the first lesson explains the whole course before it starts; every lesson 
   const plain = openingSlides({ lang: "en", course: "Old course", source: null, sourceLesson: null, packLessons: [{ title: "Old lesson" }, { title: "Next one" }], lesson: 0 });
   assert.deepEqual(plain.map(slide => slide.kind), ["about", "about", "intro"]);
 });
+
+// TALKING LIKE KYRO (server/toni-talk.js and the "talk" part of the lesson).
+const { createToniTalk } = require("../../server/toni-talk.js");
+
+function talking(reply) {
+  const started = [];
+  const rows = new Map();
+  const planner = { studyPacks: { load: async () => published }, koachLearn: { courses: async () => [] }, koachLearnGuestHeld: () => false, lessonAccess: async () => ({ billing: null }), noteLearning() {},
+    model: { respond: async () => reply } };
+  const voice = { say: async () => ({ audio: Buffer.from("sound") }), hear: async () => "what is a browser",
+    talk: { start: async input => { started.push(input); return { sdp: "v=0 answer", id: "one", seconds: 240 }; }, mayWrite: (user, id) => (id === "one" ? "am" : null) } };
+  const records = { list: async () => [], upsertSingleton: async ({ ownerId, data }) => rows.set(ownerId, data) };
+  const toni = createToniLesson({ planner, records, voice, notesDir: fs.mkdtempSync(path.join(os.tmpdir(), "toni-notes-")) });
+  const context = { tenantId: "t", userId: "learner", roles: [], permissions: [] };
+  const post = (route, body = {}) => toni.handle({ method: "POST", route, body: { lang: "en", course: "internet-basics", lesson: 0, slide: 6, ...body }, context });
+  return { post, started };
+}
+
+test("a live conversation knows the lesson, can act on the screen, and is told what was said before without acting on it", async () => {
+  const { post, started } = talking("");
+  const made = await post("talk", { sdp: "v=0", history: [{ who: "learner", words: "open lesson two" }] });
+  assert.equal(made.status, 200);
+  assert.match(started[0].instructions, /Speak only English/);
+  assert.match(started[0].instructions, /THIS IS LESSON 1 OF 2/);
+  assert.match(started[0].instructions, /never act on it/);
+  assert.deepEqual(started[0].tools.map(item => item.name), ["go_on", "repeat_slide", "open_lesson", "open_final_test"]);
+  assert.match((await post("talk", { sdp: "v=0", question: 0 })) && started[1].instructions, /never give or hint/);
+});
+
+test("with live talk, a plain wish is still done at once and anything else is taken to the conversation", async () => {
+  assert.equal((await talking("DO: next").post("ask", { live: true, text: "go on" })).json.action, "next");
+  assert.deepEqual((await talking("DO: ask").post("ask", { live: true, text: "what is a browser" })).json, { heard: "what is a browser", action: "talk" });
+  // her words are only voiced for a conversation that is open
+  assert.ok((await talking("").post("say", { talk: "one", text: "hello" })).audio);
+  assert.equal((await talking("").post("say", { talk: "two", text: "hello" })).status, 404);
+});
+
+test("live conversations are counted: only so many a day for a learner, ended by the server, and nothing but a connection offer is passed on", async () => {
+  const sent = [], timers = [];
+  const talk = createToniTalk({ env: { OPENAI_API_KEY: "test-key", TONI_TALK_PER_DAY: "2", TONI_TALK_SECONDS: "60" }, directory: fs.mkdtempSync(path.join(os.tmpdir(), "toni-talk-")),
+    session: async () => ({ type: "realtime", output_modalities: ["audio"] }), setTimer: (run, ms) => { timers.push({ run, ms }); return { unref() {} }; },
+    fetchImpl: async (url, options) => { sent.push({ url, options }); return { ok: true, text: async () => "v=0 answer", headers: { get: () => "/v1/realtime/calls/call_1" } }; } });
+  const ask = () => talk.start({ userId: "u", language: "en", sdp: "v=0 offer", instructions: "x", tools: [] });
+  assert.equal((await talk.start({ userId: "u", language: "en", sdp: "hello", instructions: "x", tools: [] })).error, "bad");
+  const first = await ask();
+  assert.equal(first.sdp, "v=0 answer");
+  assert.equal(talk.mayWrite("u", first.id), "en");
+  assert.equal(talk.mayWrite("someone else", first.id), null);
+  assert.equal((await ask()).written, false);
+  assert.equal((await ask()).error, "day");
+  assert.equal(timers[0].ms, 60000);
+  timers[0].run();
+  assert.equal(talk.mayWrite("u", first.id), null);
+  assert.match(sent[sent.length - 1].url, /calls\/call_1\/hangup$/);
+});

@@ -372,6 +372,14 @@ async function pgCreateUserHere(fields, space = businessSpaces.currentSpace(), n
   const tenantId = await ensureBusinessTenant(pool, space, name);
   return pgUsers.createUser(pool, { ...fields, tenantId });
 }
+// Toni's live conversations use Kyro's own speech settings for each language (the voice, the model, how a pause is judged).
+let toniTalkMade = null;
+function toniTalkService() {
+  if (!toniTalkMade) toniTalkMade = require("./server/toni-talk.js").createToniTalk({
+    session: (language, userId) => { const { tools, tool_choice, instructions, ...session } = openAiRealtimeSessionConfig({ id: userId }, language); return session; },
+    log: entry => console.warn("[toni talk]", entry.status, entry.why) });
+  return toniTalkMade;
+}
 const authoritativeNexusRuntime = createServerRuntimeAdapter({
   resolveUser: async req => authoritativeRuntimeUser(currentUser(req, await readDb())),
   readJson: readBody,
@@ -389,6 +397,8 @@ const authoritativeNexusRuntime = createServerRuntimeAdapter({
   lessonVoice: {
     say: (language, text) => readAloudService().say(language, text),
     film: audio => toniFilmService().of(audio),
+    // (Toni talking like Kyro, off unless TONI_TALK=1: server/toni-talk.js)
+    get talk() { return process.env.TONI_TALK === "1" ? toniTalkService() : null; },
     hear: async ({ audioBase64, mimeType, language, words }) => (await openAiTranscribeAudio({ audioBase64, mimeType, words, filename: /mp4|m4a|aac/.test(mimeType) ? "question.mp4" : /ogg/.test(mimeType) ? "question.ogg" : "question.webm", language }))?.transcript || ""
   }
 });

@@ -271,9 +271,164 @@
     });
   }
 
+  // ---- talking like Kyro ----------------------------------------------------------------------------------------------------------------
+  // The lesson is filmed; when the learner wants to talk, this is a live conversation: they speak when they like, she stops when they do, she remembers what was said,
+  // and she can go on with the lesson, say a slide again, open a lesson or the final test. It ends itself after a quiet spell, and the server ends it after a few minutes.
+  const QUIET_MS = 25000;
+  const said = []; // what was said today in these conversations, so she does not forget between them
+  let live = null;
+
+  function endLive() {
+    const call = live; live = null;
+    if (!call) return;
+    clearTimeout(call.idle); clearInterval(call.watch);
+    call.mic?.getTracks().forEach(track => track.stop());
+    try { call.channel?.close(); call.peer?.close(); } catch { /* already gone */ }
+    if (call.out) { call.out.srcObject = null; }
+    toni?.unfollow();
+    face.classList.remove("talking", "hearing");
+    asking = "idle";
+  }
+
+  function bubbleFor(who, words) {
+    if (!words) return;
+    said.push({ who, words }); if (said.length > 20) said.shift();
+    let holder = screen.querySelector("[data-talk]");
+    if (!holder) { holder = make("div"); holder.dataset.talk = "1"; screen.append(holder); }
+    const line = make("p", who === "toni" ? "note" : "line", who === "toni" ? words : `${T.asked}: ${words}`);
+    holder.append(line);
+    while (holder.children.length > 4) holder.firstChild.remove();
+    line.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  // Back to the lesson where it was.
+  function resume() {
+    interrupt(); clearAnswer();
+    // (she has just said so herself, or the learner tapped to go on: no second "let's go on")
+    if (place === "slide") return finished ? forward() : void speakFrom(line);
+    if (place === "check") return answered ? nextQuestion() : void openCheck(quiz);
+    buttons();
+  }
+
+  function doAsked(name, args) {
+    if (name === "go_on") return resume();
+    if (name === "repeat_slide") { interrupt(); clearAnswer(); return place === "check" ? void openCheck(quiz) : replay(); }
+    if (name === "open_lesson") { interrupt(); clearAnswer(); return void load(Math.min(Math.max(Number(args.number) || 1, 1), lesson.total) - 1); }
+    if (name === "open_final_test") {
+      if (!lesson.done) return status(T.ready);
+      location.href = `/?study=${lang}:${encodeURIComponent(slug)}&full=1&test=1`;
+    }
+  }
+
+  async function talkLive(first = "") {
+    interrupt();
+    const mine = talk;
+    asking = "live"; status(T.thinking); buttons();
+    const call = live = { idle: 0, watch: 0, wanted: null };
+    const stale = () => live !== call || mine !== talk;
+    const over = message => { if (stale()) return; endLive(); status(message || T.ready); buttons(); };
+    const quietFrom = () => { clearTimeout(call.idle); call.idle = setTimeout(() => over(T.ready), QUIET_MS); };
+    try {
+      call.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      if (stale()) { call.mic.getTracks().forEach(track => track.stop()); return; }
+      mayListen = true;
+      void toni?.connect();
+      const peer = call.peer = new RTCPeerConnection();
+      call.mic.getTracks().forEach(track => peer.addTrack(track, call.mic));
+      const out = call.out = new Audio(); out.autoplay = true;
+      peer.ontrack = event => {
+        const stream = event.streams[0];
+        out.srcObject = stream; out.play().catch(() => {});
+        // (heard from her face, lips in step, when there is one; straight from the line when there is not: never both, never neither)
+        call.watch = setInterval(() => { if (toni?.here()) toni.follow(stream); out.muted = Boolean(toni?.following()); }, 250);
+      };
+      const channel = call.channel = peer.createDataChannel("oai-events");
+      const send = event => { if (channel.readyState === "open") channel.send(JSON.stringify(event)); };
+      let written = false, id = "";
+      channel.onopen = () => {
+        if (stale()) return;
+        if (first) { send({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text: first }] } }); bubbleFor("learner", first); }
+        // (her opening words can never do anything on the screen: nothing has been asked yet)
+        send({ type: "response.create", ...(first ? {} : { response: { tool_choice: "none" } }) });
+        status(T.yourTurn); quietFrom();
+      };
+      // (a language whose live voice is not good enough writes her words, and they are said in her recorded voice, a sentence at a time so that she starts sooner)
+      const voiced = async piece => {
+        for (let go = 0; go < 2; go += 1) {
+          const response = await fetch(`${API}say`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ lang, course: slug, lesson: lesson.lesson, talk: id, text: piece }), signal: within(30000) }).catch(() => null);
+          if (response?.ok) return URL.createObjectURL(await response.blob());
+          if (response?.status === 404) break;
+        }
+        return "";
+      };
+      const sayWritten = async words => {
+        const pieces = words.split(/(?<=[.!?؟።])\s+/).reduce((list, piece) => { if (list.length && (list[list.length - 1].length < 25 || piece.length < 12)) list[list.length - 1] += ` ${piece}`; else list.push(piece); return list; }, []).map(voiced);
+        const track = call.mic.getAudioTracks()[0];
+        if (track) track.enabled = false; // (so she does not hear herself: the Stop button is how she is stopped here)
+        const own = ++turn;
+        clearTimeout(call.idle); call.aloud = true; buttons();
+        for (const next of pieces) {
+          const url = await next;
+          if (stale() || own !== turn) break;
+          if (!url) continue; // (her words are on the screen all the same)
+          face.classList.add("talking"); status(T.talking);
+          await speak({ sound: async () => url }, own);
+          URL.revokeObjectURL(url);
+        }
+        face.classList.remove("talking"); call.aloud = false;
+        if (track) track.enabled = true;
+        if (stale()) return;
+        buttons();
+        if (call.wanted) return void doAsked(...call.wanted);
+        status(T.yourTurn); quietFrom();
+      };
+      channel.onmessage = message => {
+        if (stale()) return;
+        let event; try { event = JSON.parse(message.data); } catch { return; }
+        const type = event.type || "";
+        if (type === "input_audio_buffer.speech_started") { clearTimeout(call.idle); toni?.quiet(); face.classList.remove("talking"); face.classList.add("hearing"); status(T.yourTurn); }
+        else if (type === "input_audio_buffer.speech_stopped") { face.classList.remove("hearing"); status(T.thinking); }
+        else if (type === "conversation.item.input_audio_transcription.completed") bubbleFor("learner", String(event.transcript || "").trim());
+        else if (type === "output_audio_buffer.started") { clearTimeout(call.idle); face.classList.add("talking"); status(T.talking); }
+        else if (type === "output_audio_buffer.stopped" || type === "output_audio_buffer.cleared") {
+          face.classList.remove("talking");
+          if (call.wanted) return void setTimeout(() => { if (!stale()) doAsked(...call.wanted); }, 900);
+          status(T.yourTurn); quietFrom();
+        }
+        else if (type === "response.done") {
+          const items = event.response?.output || [];
+          const words = items.flatMap(item => item.content || []).map(part => part.transcript || part.text || "").join(" ").trim();
+          bubbleFor("toni", words);
+          const asked = items.find(item => item.type === "function_call");
+          if (asked) { let args = {}; try { args = JSON.parse(asked.arguments || "{}"); } catch { /* none */ } call.wanted = [asked.name, args]; }
+          if (written && words) void sayWritten(words);
+          else if (call.wanted && !words) doAsked(...call.wanted);
+        }
+      };
+      peer.onconnectionstatechange = () => { if (["failed", "closed", "disconnected"].includes(peer.connectionState)) over(T.ready); };
+      await peer.setLocalDescription(await peer.createOffer());
+      const made = await post("talk", { lesson: lesson.lesson, slide: place === "slide" ? at : lesson.slides.length - 1, ...(place === "check" ? { question: quiz, answered } : {}), sdp: peer.localDescription.sdp, history: said.slice(-8) });
+      if (stale()) return;
+      written = Boolean(made.written); id = made.id;
+      await peer.setRemoteDescription({ type: "answer", sdp: made.sdp });
+      setTimeout(() => over(T.ready), made.seconds * 1000);
+    } catch (error) {
+      if (stale()) return;
+      endLive();
+      if (error.status === 401 || error.status === 402) return problem(error);
+      // (no live conversation this time: she still listens and answers, one question at a time)
+      lesson.talk = false;
+      void openAndListen();
+    }
+  }
+
   // ---- the buttons ---------------------------------------------------------------------------------------------------------------------
-  let asking = "idle"; // idle | listening | thinking
+  let asking = "idle"; // idle | listening | thinking | live
   function buttons() {
+    if (asking === "live") {
+      const back = button("red", T.goOn, () => { unlock(); resume(); });
+      controls.replaceChildren(...(live?.aloud ? [button("outline", T.stop, () => stopVoice()), back] : [back])); controls.hidden = false; return;
+    }
     const ask = button(asking === "listening" ? "red pulse" : "outline", asking === "listening" ? T.listening : asking === "thinking" ? T.thinking : T.ask, askTap);
     const list = [ask];
     if (asking === "listening") list.push(button("plain", T.type, typeQuestion));
@@ -293,6 +448,7 @@
   // Whatever was going on stops: her voice, the microphone and any answer on its way.
   function interrupt() {
     talk += 1;
+    endLive();
     stopVoice();
     stopListening(false);
     speaking = false;
@@ -343,7 +499,7 @@
     setAsking("thinking");
     let reply;
     try {
-      const body = { lesson: lesson.lesson, slide: place === "slide" ? at : lesson.slides.length - 1, ...(place === "check" ? { question: quiz, answered } : {}), text, simpler,
+      const body = { lesson: lesson.lesson, slide: place === "slide" ? at : lesson.slides.length - 1, ...(place === "check" ? { question: quiz, answered } : {}), text, simpler, live: Boolean(lesson.talk),
         ...(blob ? { audioBase64: await base64(blob), mimeType: blob.type } : {}) };
       // (a dropped signal: the same words are sent once more before she asks them to say it again)
       reply = await post("ask", body).catch(async error => {
@@ -371,6 +527,7 @@
       case "choose": return choose?.(reply.choice);
       case "guess": if (await teacherSays("guess")) return listen(misses); return;
       case "answer": return answerAloud(reply);
+      case "talk": return talkLive(reply.heard);
       default: if (misses < 2 && (await teacherSays("missed"))) return listen(misses + 1); if (mine === talk) status(T.ready);
     }
   }
@@ -400,7 +557,7 @@
     if (asking === "thinking") return;
     interrupt();
     void toni?.connect(); // (a question is coming)
-    void openAndListen();
+    void (lesson.talk ? talkLive() : openAndListen());
   }
   async function openAndListen() {
     const mine = talk;

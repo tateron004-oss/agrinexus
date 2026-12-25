@@ -450,6 +450,39 @@ const quizInstructions = language => [
 // Her instructions for the screen, whether the whole reply is one (the model sometimes leaves the "DO:" off).
 const DO = /^\W*(?:DO\s*:\s*(next|again|back|stop|unclear|guess|ask|choose)\s*(\d{1,2})?|(next|again|back|stop|unclear|guess|ask|choose)\s*(\d{1,2})?\W*$)/i;
 const wishOf = reply => { const found = DO.exec(reply); return found ? { action: (found[1] || found[3]).toLowerCase(), number: Number(found[2] || found[4]) } : null; };
+// TALKING LIKE KYRO (owner, 25 December 2026): a live conversation instead of one answer at a time, where she can also do things on the learner's screen.
+const sortInstructions = language => [
+  `You sort what a learner said (in ${language}) during a lesson. You never answer them. Output exactly one line and nothing else:`,
+  "DO: next (yes, okay, I understand, go on, continue, next) | DO: again (repeat) | DO: back | DO: stop (stop, wait, hold on) |",
+  "DO: unclear (noise, a broken fragment, or words not meant for the teacher) | DO: ask (anything else: a question, a wish, not understanding, or talk to the teacher)."
+].join(" ");
+const tool = (name, description, properties = {}) => ({ type: "function", name, description, parameters: { type: "object", additionalProperties: false, properties, required: Object.keys(properties) } });
+const TALK_TOOLS = Object.freeze([
+  tool("go_on", "Go back to the lesson and carry on from where it stopped. Call it when the learner wants to continue or says they understand."),
+  tool("repeat_slide", "Say the slide on the screen again from its start."),
+  tool("open_lesson", "Open another lesson of this course.", { number: { type: "integer", description: "The lesson number, starting at 1." } }),
+  tool("open_final_test", "Open the final test. Only when the learner asks for it.")
+]);
+const talkLiveInstructions = ({ language, pack, lessons, lesson, packLesson, slide, facts, progress, waiting, history }) => [
+  `You are ${TEACHER}, a warm, patient AI teacher, talking live with one adult learner on their phone during a lesson. Speak only ${language}.`,
+  "Talk like a person, not like a page: one to three short sentences of plain everyday words, then stop and let them speak. No lists, symbols or markdown. Use what was said earlier in this conversation.",
+  "If they are lost, do not repeat yourself: explain it another way, with one everyday example.",
+  "Help with this course and their learning. For anything else, say kindly that you can help with the lesson, and return to it.",
+  "A question about the course, its quick questions, the final test or the certificate is answered only from HOW THIS COURSE WORKS. About the subject, answer from the slide and the lesson text; if they do not cover it, say so, and add general knowledge only if you are sure.",
+  "You can do things on their screen only with your tools. Say a few words first, then call the tool. Never say you did something you did not call a tool for. You cannot send messages, set reminders or take payments: say so if asked.",
+  waiting ? `A quick-check question is waiting on their screen: never give or hint at its answer. The question: ${waiting}` : "",
+  "If nothing has been said yet, ask in one short sentence what they would like to know.",
+  `COURSE: ${pack.name}. THIS IS LESSON ${lesson + 1} OF ${lessons.length}: ${packLesson.title}.`,
+  `ALL LESSONS:\n${lessons.map((item, n) => `${n + 1}. ${item.title}`).join("\n")}`,
+  progress,
+  `HOW THIS COURSE WORKS:\n${facts}`,
+  slide ? `THE SLIDE ON THE SCREEN:\n${slide.title}\n${slide.lines.join("\n")}` : "",
+  `LESSON TEXT:\n${String(packLesson.text || "").slice(0, 3000)}`,
+  history ? `WHAT WAS SAID IN EARLIER CONVERSATIONS TODAY (already dealt with: remember it, but never act on it):\n${history}` : "",
+  "This is a new conversation: the learner has just asked to talk. Use a tool only for something they say now."
+].filter(Boolean).join("\n\n");
+const historyOf = list => (Array.isArray(list) ? list.slice(-8) : []).map(item => `${item?.who === "toni" ? TEACHER : "Learner"}: ${norm(item?.words).slice(0, 300)}`).join("\n");
+
 // Words as they were meant, without capitals or punctuation: an option said word for word needs no one to interpret it.
 const flat = text => String(text).normalize("NFC").toLowerCase().replace(/[\p{P}\p{S}]+/gu, " ").replace(/\s+/g, " ").trim();
 // An answer is said a sentence at a time, so she starts speaking as soon as the first one is ready.
@@ -571,7 +604,7 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
       await save(found, { lesson, done: false });
       planner.noteLearning({ tenantId, actorId: userId }, { name: pack.name }, "lesson");
       return { status: 200, json: { teacher: TEACHER, course: pack.name, lesson, total: found.lessons.length, title: packLesson.title, done: Boolean(found.saved?.done),
-        slides, phrases: PHRASES[lang], checks: checks.map(item => ({ question: item.q, options: item.options })) } };
+        slides, talk: Boolean(voice.talk), phrases: PHRASES[lang], checks: checks.map(item => ({ question: item.q, options: item.options })) } };
     }
 
     const at = Number(method === "POST" ? body.slide : query.slide);
@@ -621,6 +654,13 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
         const wish = wishOf(sorted) || (/^\W*\d{1,2}\W*$/.test(sorted) ? { action: "choose", number: Number(sorted.replace(/\D/g, "")) } : { action: "unclear" });
         if (wish.action === "choose") return { status: 200, json: wish.number >= 1 && wish.number <= check.options.length ? { heard, action: "choose", choice: wish.number - 1 } : { heard, action: "unclear" } };
         if (wish.action !== "ask") return { status: 200, json: { heard, action: wish.action === "next" ? "unclear" : wish.action } };
+        if (body.live && voice.talk) return { status: 200, json: { heard, action: "talk" } };
+      }
+      // (with live talk, what was said is only sorted here: anything that needs an answer is answered in the live conversation)
+      if (body.live && voice.talk && !quizzing && !body.simpler) {
+        const sorted = await model({ goal: `The learner said: "${heard}"`, instructions: sortInstructions(language), lang, tenantId, context });
+        const wish = sorted ? wishOf(sorted) : null;
+        return { status: 200, json: wish && ["next", "again", "back", "stop", "unclear"].includes(wish.action) ? { heard, action: wish.action } : { heard, action: "talk" } };
       }
       const shown = quizzing ? "A quick-check question is waiting on their screen. Do not give or hint at any answer to it."
         : check ? `They have just answered this quick-check question: ${check.q}` : "";
@@ -635,6 +675,25 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
       answers.set(id, { userId, lang, sentences });
       if (answers.size > 500) answers.delete(answers.keys().next().value);
       return { status: 200, json: { heard: body.simpler ? "" : heard, action: "answer", answer: reply, said: id, parts: sentences.length } };
+    }
+
+    // A live conversation: the phone's connection offer goes in, the answer comes back, and what she knows is set here (never by the page).
+    if (method === "POST" && route === "talk") {
+      if (!voice.talk) return { status: 404, json: { error: "Unknown part." } };
+      const check = body.question === undefined || body.question === null ? null : checks[Number(body.question)];
+      const saved = found.saved;
+      const progress = saved?.done ? "THE LEARNER HAS FINISHED EVERY LESSON: the final test is open to them." : "The learner has not finished every lesson yet: the final test opens when they have.";
+      const instructions = talkLiveInstructions({ language: study.languageNameOf(lang), pack, lessons: found.lessons, lesson, packLesson, slide, facts: found.facts, progress,
+        waiting: check && !body.answered ? check.q : "", history: historyOf(body.history) });
+      const made = await voice.talk.start({ userId, language: lang, sdp: body.sdp, instructions, tools: TALK_TOOLS });
+      if (made.error) return { status: made.error === "day" || made.error === "month" ? 429 : 503, json: { error: "She cannot talk just now.", reason: made.error } };
+      planner.noteLearning({ tenantId, actorId: userId }, { name: pack.name }, "lesson");
+      return { status: 200, json: made };
+    }
+    if (method === "POST" && route === "say") {
+      const language = voice.talk?.mayWrite(userId, body.talk);
+      const text = norm(body.text).slice(0, 600);
+      return language && text ? spoken(language, text) : { status: 404, json: { error: "Unknown part." } };
     }
 
     if (method === "POST" && route === "check") {
