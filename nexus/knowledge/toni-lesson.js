@@ -52,6 +52,10 @@ const LISTEN_FOR = Object.freeze({
   sw: ["endelea", "Sielewi", "Sema tena", "Subiri", "ni nini", "Kwa nini", "Vipi", "eleza"]
 });
 
+// The word her welcome asks a learner to say to stop her. It is told to the speech-to-text whenever they speak over her.
+// (25 Dec 2026, three computer voices each: every one of these was understood all three times with that hint. "pare", "simama" alone were not. No native speaker has checked.)
+const SAY_STOP = Object.freeze({ en: "stop", es: "para", fr: "stop", pt: "para", sw: "simama kwanza", ha: "tsaya", ar: "توقفي", am: "አቁሚ", yo: "dúró", ig: "kwụsị" });
+
 // ---- the slide words ------------------------------------------------------------------------------------------------------------------
 const indexes = new Map();
 function courseFiles(dir) {
@@ -118,6 +122,7 @@ const INTRO = Object.freeze({
     go: "go on",
     next: "Next",
     hello: "Hi, I'm Toni, your AI teacher. I can make mistakes. Tap “{ask}” to stop me at any time.",
+    helloSay: "Hi, I'm Toni, your AI teacher. I can make mistakes. To stop me at any time, just say “{say}”, or tap “{ask}”.",
     welcome: "Welcome to {course}",
     outcome: "By the end of this course, you will be able to: {x}",
     free: "This first lesson is free. To go on after it, you buy the course.",
@@ -146,6 +151,7 @@ const INTRO = Object.freeze({
     go: "sigue",
     next: "Siguiente",
     hello: "Hola, soy Toni, tu profesora de IA. Puedo equivocarme. Toca «{ask}» para pararme cuando quieras.",
+    helloSay: "Hola, soy Toni, tu profesora de IA. Puedo equivocarme. Cuando quieras que me detenga, di «{say}», o toca «{ask}».",
     welcome: "Te damos la bienvenida a {course}",
     outcome: "Al terminar este curso podrás: {x}",
     free: "Esta primera lección es gratis. Para seguir después, compras el curso.",
@@ -174,6 +180,7 @@ const INTRO = Object.freeze({
     go: "continue",
     next: "Suivant",
     hello: "Bonjour, je suis Toni, votre enseignante IA. Je peux me tromper. Touchez « {ask} » pour m'arrêter à tout moment.",
+    helloSay: "Bonjour, je suis Toni, votre enseignante IA. Je peux me tromper. Pour m'arrêter à tout moment, dites « {say} », ou touchez « {ask} ».",
     welcome: "Bienvenue dans le cours {course}",
     outcome: "À la fin de ce cours, vous saurez : {x}",
     free: "Cette première leçon est gratuite. Pour continuer ensuite, vous achetez le cours.",
@@ -202,6 +209,7 @@ const INTRO = Object.freeze({
     go: "continue",
     next: "Próximo",
     hello: "Olá, sou a Toni, sua professora de IA. Posso errar. Toque em «{ask}» para me parar quando quiser.",
+    helloSay: "Olá, sou a Toni, sua professora de IA. Posso errar. Quando quiser que eu pare, diga “{say}”, ou toque em “{ask}”.",
     welcome: "Boas-vindas ao curso {course}",
     outcome: "Ao final deste curso, você vai conseguir: {x}",
     free: "Esta primeira lição é grátis. Para continuar depois, você compra o curso.",
@@ -230,6 +238,7 @@ const INTRO = Object.freeze({
     go: "endelea",
     next: "Mbele",
     hello: "Habari, mimi ni Toni, mwalimu wako wa AI. Naweza kukosea. Gusa “{ask}” ili unisimamishe wakati wowote.",
+    helloSay: "Habari, mimi ni Toni, mwalimu wako wa AI. Naweza kukosea. Ili unisimamishe wakati wowote, sema “{say}”, au gusa “{ask}”.",
     welcome: "Karibu kwenye kozi ya {course}",
     outcome: "Mwishoni mwa kozi hii, utaweza: {x}",
     free: "Somo hili la kwanza ni bure. Ili kuendelea baada yake, unanunua kozi.",
@@ -258,6 +267,7 @@ const INTRO = Object.freeze({
     go: "ci gaba",
     next: "Gaba",
     hello: "Sannu, ni ce Toni, malamarku ta AI. Zan iya yin kuskure. Ku taɓa “{ask}” don tsayar da ni a kowane lokaci.",
+    helloSay: "Sannu, ni ce Toni, malamarku ta AI. Zan iya yin kuskure. Don tsayar da ni a kowane lokaci, ku ce “{say}”, ko ku taɓa “{ask}”.",
     welcome: "Barka da zuwa kwas ɗin {course}",
     outcome: "A ƙarshen wannan kwas, za ku iya: {x}",
     free: "Wannan darasi na farko kyauta ne. Don ci gaba bayansa, za ku sayi kwas ɗin.",
@@ -286,6 +296,7 @@ const INTRO = Object.freeze({
     go: "تابعي",
     next: "التالي",
     hello: "مرحبًا، أنا Toni، معلمتك بالذكاء الاصطناعي. قد أخطئ. اضغط «{ask}» لتوقفني في أي وقت.",
+    helloSay: "مرحبًا، أنا Toni، معلمتك بالذكاء الاصطناعي. قد أخطئ. لتوقفني في أي وقت، قل «{say}»، أو اضغط «{ask}».",
     welcome: "أهلًا بك في دورة {course}",
     outcome: "في نهاية هذه الدورة ستتمكن من: {x}",
     free: "هذا الدرس الأول مجاني. للمتابعة بعده، تشتري الدورة.",
@@ -314,6 +325,7 @@ const INTRO = Object.freeze({
     go: "ቀጥዪ",
     next: "ቀጣይ",
     hello: "ሰላም፣ እኔ Toni ነኝ፣ የAI አስተማሪዎ። ልሳሳት እችላለሁ። በማንኛውም ጊዜ ሊያስቆሙኝ «{ask}» የሚለውን ይንኩ።",
+    helloSay: "ሰላም፣ እኔ Toni ነኝ፣ የAI አስተማሪዎ። ልሳሳት እችላለሁ። በማንኛውም ጊዜ ሊያስቆሙኝ ከፈለጉ “{say}” ይበሉ፣ ወይም «{ask}» የሚለውን ይንኩ።",
     welcome: "ወደ {course} ኮርስ እንኳን ደህና መጡ",
     outcome: "በዚህ ኮርስ መጨረሻ ይህን ማድረግ ይችላሉ፦ {x}",
     free: "ይህ የመጀመሪያ ትምህርት ነፃ ነው። ከዚያ በኋላ ለመቀጠል ኮርሱን ይገዛሉ።",
@@ -342,6 +354,7 @@ const INTRO = Object.freeze({
     go: "tẹ̀síwájú",
     next: "Tókàn",
     hello: "Báwo ni, èmi ni Toni, olùkọ́ AI rẹ. Mo lè ṣe àṣìṣe. Tẹ “{ask}” láti dá mi dúró nígbàkúùgbà.",
+    helloSay: "Báwo ni, èmi ni Toni, olùkọ́ AI rẹ. Mo lè ṣe àṣìṣe. Láti dá mi dúró nígbàkúùgbà, sọ pé “{say}”, tàbí tẹ “{ask}”.",
     welcome: "Káàbọ̀ sí ẹ̀kọ́ {course}",
     outcome: "Ní òpin ẹ̀kọ́ yìí, o máa lè: {x}",
     free: "Ẹ̀kọ́ àkọ́kọ́ yìí jẹ́ ọ̀fẹ́. Láti tẹ̀síwájú lẹ́yìn rẹ̀, wàá ra kọ́ọ̀sì náà.",
@@ -370,6 +383,7 @@ const INTRO = Object.freeze({
     go: "gaa n'ihu",
     next: "Osote",
     hello: "Ndewo, abụ m Toni, onye nkuzi AI gị. Enwere m ike imehie. Pịa “{ask}” ka ị kwụsị m mgbe ọ bụla.",
+    helloSay: "Ndewo, abụ m Toni, onye nkuzi AI gị. Enwere m ike imehie. Iji kwụsị m mgbe ọ bụla, kwuo “{say}”, maọbụ pịa “{ask}”.",
     welcome: "Nnọọ na ọmụmụ {course}",
     outcome: "Na ngwụcha ọmụmụ a, ị ga-enwe ike: {x}",
     free: "Ihe ọmụmụ nke mbụ a bụ n'efu. Iji gaa n'ihu mgbe ọ gasịrị, ị ga-azụ ọmụmụ ahụ.",
@@ -395,7 +409,8 @@ const INTRO = Object.freeze({
     able: "Mgbe anyị gwụchara, ị ga-enwe ike: {x}" }
 });
 const filled = (lang, key, values = {}) => INTRO[lang][key].replace(/\{(\w+)\}/g, (whole, name) => { const value = values[name] ?? INTRO[lang][name]; return value === undefined ? whole : norm(value); });
-const helloOf = lang => filled(lang, "hello");
+// "say": the welcome for a learner whose microphone is open to her, naming the word that stops her.
+const helloOf = (lang, say = false) => (say ? filled(lang, "helloSay", { say: SAY_STOP[lang] }) : filled(lang, "hello"));
 // The opening slides. Before the first lesson: what the course gives, what is in it, how a lesson works, the quick questions, and the final test and certificate. Before every lesson:
 // its goal, what is asked of the learner, how long it takes, and what they will be able to do. "about" slides run on by themselves; she stops for questions after "rules" and "intro".
 function openingSlides({ lang, course, source, sourceLesson, packLessons, lesson, free = false }) {
@@ -594,7 +609,7 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
 
   // The words of one of the lesson's own lines, as asked for by its place in the lesson.
   async function lineOf(query, { checks, slide, noteArgs, lang }) {
-    if (query.hello !== undefined) return { text: helloOf(lang) };
+    if (query.hello !== undefined) return { text: helloOf(lang, query.hello === "say") };
     if (query.phrase !== undefined) return Object.hasOwn(PHRASES[lang], String(query.phrase)) ? { text: PHRASES[lang][String(query.phrase)] } : { error: "Unknown part." };
     if (query.check !== undefined) {
       const item = checks[Number(query.check)];
@@ -653,7 +668,7 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
       if (tooMany(userId)) return { status: 429, json: { error: "Too many questions at once. Wait a little.", reason: "busy" } };
       let heard = norm(body.text).slice(0, 600);
       if (!heard && body.audioBase64 && String(body.audioBase64).length < 4_000_000) {
-        heard = norm(await voice.hear({ audioBase64: String(body.audioBase64), mimeType: String(body.mimeType || "audio/webm").slice(0, 60), language: lang, words: LISTEN_FOR[lang] }).catch(() => "")).slice(0, 600);
+        heard = norm(await voice.hear({ audioBase64: String(body.audioBase64), mimeType: String(body.mimeType || "audio/webm").slice(0, 60), language: lang, words: body.over ? [...new Set([SAY_STOP[lang], ...(LISTEN_FOR[lang] || [])])] : LISTEN_FOR[lang] }).catch(() => "")).slice(0, 600);
       }
       // "over": they spoke while she was still talking. Anything not clearly for her means "carry on where you were".
       const over = Boolean(body.over) && !body.simpler;

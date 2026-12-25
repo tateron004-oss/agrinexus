@@ -132,7 +132,7 @@
     return video || (await sound()) ? { video, sound } : null;
   }
   async function fetchAhead(list) { const mine = lesson; for (const get of list) { if (lesson !== mine) return; await get(); } }
-  function stopVoice() { turn += 1; held = null; player.pause(); talkVideo.pause(); frame.classList.remove("filmed"); toni?.hush(); face.classList.remove("talking"); }
+  function stopVoice() { turn += 1; held = null; deaf = false; player.pause(); talkVideo.pause(); frame.classList.remove("filmed"); toni?.hush(); face.classList.remove("talking"); }
   // HER FACE AT NO COST PER LEARNER (owner, 25 December 2026: thousands of learners, and her lips must match what she says). public/toni-mouth.js listens to the line on
   // the phone and lays the right mouth on her listening loop as it is said. Nothing is paid per minute and any number of learners can watch.
   const lips = window.createToniMouth?.({ canvas: $("lips"), loop: loopVideo, frame });
@@ -171,7 +171,7 @@
       if (item.node) { item.node.classList.add("on"); item.node.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
       const said = await item.clip();
       if (mine !== turn) { if (item.node) item.node.classList.remove("on"); return false; }
-      if (said) { face.classList.add("talking"); $("state").textContent = T.talking; saying = item.node ? item.node.textContent : $("course").textContent; await speak(said, mine); }
+      if (said) { face.classList.add("talking"); $("state").textContent = T.talking; saying = item.node ? item.node.textContent : $("course").textContent; deaf = Boolean(item.deaf); if (deaf) overClose(); await speak(said, mine); deaf = false; }
       else { silent += 1; $("state").textContent = T.noVoice; await wait(Math.min(1200 + (item.node?.textContent.length || 20) * 55, 7000)); }
       face.classList.remove("talking");
       if (item.node) item.node.classList.remove("on");
@@ -288,10 +288,13 @@
   let saying = "";      // the words she is on
   let openMic = null;   // the microphone that is open while she talks
   let falseAlarms = 0;  // noises in a row: after three she stops listening over herself until the next slide
+  let deaf = false;     // she is saying the word that stops her: she does not listen for it in her own voice
+  // the welcome that names that word is only for a learner whose microphone she can hear
+  const welcome = () => ({ lesson: lesson.lesson, hello: mayListen && lesson.voiceStop !== false ? "say" : 1 });
   const overClose = () => { const was = openMic; openMic = null; was?.close?.(); };
 
   async function hearOver() {
-    if (openMic || !mayListen || !ears || !window.MediaRecorder || lesson?.voiceStop === false || falseAlarms >= 3 || asking !== "idle") return;
+    if (openMic || deaf || !mayListen || !ears || !window.MediaRecorder || lesson?.voiceStop === false || falseAlarms >= 3 || asking !== "idle") return;
     const me = openMic = {};
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
@@ -706,7 +709,7 @@
     card.append(title, ...lines);
     const part = n => () => clip({ lesson: lesson.lesson, slide: index, part: n });
     items = [title, ...lines].map((node, n) => ({ id: n, node, clip: part(n) }));
-    if (!greeted && index === 0) items.unshift({ id: -1, node: null, clip: () => clip({ lesson: lesson.lesson, hello: 1 }) });
+    if (!greeted && index === 0) items.unshift({ id: -1, node: null, deaf: true, clip: () => clip(welcome()) });
     if (slide.kind === "slide") {
       const note = make("p", "note"); note.hidden = true; card.append(note);
       const written = get("note", { lesson: lesson.lesson, slide: index }).then(answer => { note.textContent = answer.text || ""; note.hidden = !answer.text; return answer.text; }).catch(() => "");
@@ -875,11 +878,11 @@
       clearTimeout(why);
       void fetchPhrases();
       // (a filmed greeting starts at once; one not filmed yet waits a few seconds for her live face, and no longer)
-      const hello = await clip({ lesson: lesson.lesson, hello: 1 });
+      const hello = await clip(welcome());
       if (!hello?.video && toni) await Promise.race([toni.connect(), wait(6000)]);
       openSlide(0);
     })]);
-    void clip({ lesson: lesson.lesson, hello: 1 });
+    void clip({ lesson: lesson.lesson, hello: "say" });
   }
 
   // A locked phone or another app: she stops and the microphone closes; "Go on" is there when the learner comes back.

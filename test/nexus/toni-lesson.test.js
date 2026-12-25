@@ -414,6 +414,23 @@ test("a learner can speak over her: stop is taken at once in every language, and
   assert.equal((await post("ask", { lesson: 0, slide: 1, text: "did you feed the goats" })).json.action, "unclear", "asked on purpose, it is answered as before");
 });
 
+test("her welcome names the word that stops her, in all ten languages, and each one is taken at once", async () => {
+  const { helloOf, INTRO } = require("../../nexus/knowledge/toni-lesson.js");
+  const { post, get, said, asked } = screen();
+  for (const lang of ["en", "es", "fr", "pt", "sw", "ha", "ar", "am", "yo", "ig"]) {
+    const line = helloOf(lang, true), word = /[“«]\s*([^”»]+?)\s*[”»]/.exec(line)[1];
+    assert.ok(line.includes(INTRO[lang].ask), lang);
+    assert.doesNotMatch(line, /\{[a-z]+\}/);
+    assert.equal((await post("ask", { lesson: 0, slide: 1, over: true, saying: "", text: word })).json.action, "stop", `${lang} ${word}`);
+  }
+  assert.equal(asked.length, 0);
+  await get("audio", { lesson: "0", hello: "say" });
+  assert.equal(said[said.length - 1], helloOf("en", true));
+  const lesson = fs.readFileSync(path.join(__dirname, "..", "..", "public", "toni-lesson.js"), "utf8");
+  assert.match(lesson, /deaf: true, clip: \(\) => clip\(welcome\(\)\)/);
+  assert.match(lesson, /if \(openMic \|\| deaf \|\|/);
+});
+
 test("the microphone stays open while she talks, with echo cancelled, and can be switched off", () => {
   const lesson = fs.readFileSync(path.join(__dirname, "..", "..", "public", "toni-lesson.js"), "utf8");
   assert.match(lesson, /async function hearOver\(\)/);
