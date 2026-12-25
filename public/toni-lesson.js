@@ -101,9 +101,11 @@
     if (mine !== turn) return;
     const url = await line.sound();
     if (!url || mine !== turn) return;
+    // (lips on every line: wait a moment for her face)
+    if (toni && !toni.here()) await Promise.race([toni.connect(), wait(5000)]);
+    if (mine !== turn) return;
     if (toni?.here() && (await toni.say(url, () => mine !== turn))) return;
     if (mine !== turn) return;
-    void toni?.connect(); // (for the next line: a line is never switched part way through)
     await playUrl(url, mine);
   }
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));

@@ -176,7 +176,8 @@ test("her moving face is loaded before the lesson, never takes the microphone, a
   assert.ok(html.indexOf("/toni-face.js") > 0 && html.indexOf("/toni-face.js") < html.indexOf("/toni-lesson.js"));
   assert.ok(!face.includes("getUserMedia"), "the learner's voice is never sent to the face service");
   // a filmed line first, then her live face, and otherwise (and without the face script at all) the recording plays
-  assert.match(lesson, /if \(line\.video && \(await playFilm\(line\.video, mine\)\)\) return;[\s\S]{0,300}toni\.say\(url, \(\) => mine !== turn\)[\s\S]{0,250}await playUrl\(url, mine\);/);
+  assert.match(lesson, /if \(line\.video && \(await playFilm\(line\.video, mine\)\)\) return;[\s\S]{0,600}toni\.say\(url, \(\) => mine !== turn\)[\s\S]{0,250}await playUrl\(url, mine\);/);
+  assert.match(lesson, /if \(toni && !toni\.here\(\)\) await Promise\.race\(\[toni\.connect\(\), wait\(5000\)\]\);/);
   assert.match(lesson, /window\.createToniFace\?\./);
   assert.match(face, /the plain voice says this line/);
 });
@@ -213,7 +214,7 @@ const folder = () => fs.mkdtempSync(path.join(os.tmpdir(), "toni-film-"));
 
 test("a line is filmed once, then every learner gets the kept video", async () => {
   const { fetchImpl, orders } = service({ refuse: 2 });
-  const films = createToniFilm({ env: { SIMLI_API_KEY: "test-key" }, fetchImpl, directory: folder(), pollMs: 1 });
+  const films = createToniFilm({ env: { SIMLI_API_KEY: "test-key", TONI_FILM_NEW: "1" }, fetchImpl, directory: folder(), pollMs: 1 });
   const sound = Buffer.from("one line of her voice");
   assert.equal(await films.of(sound), null, "not filmed yet: nobody waits");
   assert.equal(await films.of(sound), null);
@@ -234,7 +235,7 @@ test("no key, a video with no sound, and a month's money spent: no video, and no
   assert.equal(none.calls.length, 0);
 
   const silent = service({ answer: () => Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from("ftypisom"), Buffer.alloc(4000)]) });
-  const broken = createToniFilm({ env: { SIMLI_API_KEY: "test-key" }, fetchImpl: silent.fetchImpl, directory: folder(), pollMs: 1 });
+  const broken = createToniFilm({ env: { SIMLI_API_KEY: "test-key", TONI_FILM_NEW: "1" }, fetchImpl: silent.fetchImpl, directory: folder(), pollMs: 1 });
   await broken.of(Buffer.from("b"));
   await broken.settled();
   assert.equal(await broken.of(Buffer.from("b")), null, "a video with no sound is never played");
@@ -242,7 +243,7 @@ test("no key, a video with no sound, and a month's money spent: no video, and no
   assert.equal(silent.orders().length, 1, "a failed line waits before it is tried again");
 
   const paid = service();
-  const capped = createToniFilm({ env: { SIMLI_API_KEY: "test-key", KOACHLEARN_FILM_MONTHLY_USD: "0.009" }, fetchImpl: paid.fetchImpl, directory: folder(), pollMs: 1 });
+  const capped = createToniFilm({ env: { SIMLI_API_KEY: "test-key", TONI_FILM_NEW: "1", KOACHLEARN_FILM_MONTHLY_USD: "0.009" }, fetchImpl: paid.fetchImpl, directory: folder(), pollMs: 1 });
   await capped.of(Buffer.from("c"));
   await capped.settled();
   await capped.of(Buffer.from("d"));
@@ -382,4 +383,12 @@ test("live conversations are counted: only so many a day for a learner, ended by
   timers[0].run();
   assert.equal(talk.mayWrite("u", first.id), null);
   assert.match(sent[sent.length - 1].url, /calls\/call_1\/hangup$/);
+});
+
+test("no new video is ordered or paid for unless filming is switched on", async () => {
+  let asked = 0;
+  const films = createToniFilm({ env: { SIMLI_API_KEY: "test-key" }, fetchImpl: async () => { asked += 1; throw new Error("nothing should be asked for"); }, directory: fs.mkdtempSync(path.join(os.tmpdir(), "toni-nofilm-")) });
+  assert.equal(await films.of(Buffer.from("a line")), null);
+  await films.settled();
+  assert.equal(asked, 0);
 });
