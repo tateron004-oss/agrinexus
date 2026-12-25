@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Lesson with Toni</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 18px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #fdf8ee; color: #1d1d1f; }
+  [hidden] { display: none !important; }
+  #app { display: flex; flex-direction: column; height: 100%; height: 100dvh; max-width: 34em; margin: 0 auto; }
+  header { padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 8px; text-align: center; }
+  h1 { margin: 0; font-size: 1.15rem; line-height: 1.3; }
+  #where { margin: 2px 0 6px; font-size: .9rem; color: #5c5c66; min-height: 1.3em; }
+  #bar { height: 6px; border-radius: 3px; background: #ece5d4; overflow: hidden; }
+  #bar i { display: block; height: 100%; width: 0; background: #c81e1e; }
+  main { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 16px 12px; -webkit-overflow-scrolling: touch; }
+  .card { background: #fff; border: 1px solid #e7e1d4; border-radius: 18px; padding: 16px 14px; }
+  .card h2 { margin: 0 0 10px; padding: 4px 8px; font-size: 1.5rem; line-height: 1.25; border-radius: 10px; }
+  .line { margin: 0 0 6px; padding: 8px; font-size: 1.3rem; line-height: 1.45; border-radius: 10px; }
+  .note { margin: 10px 0 0; padding: 10px 12px; font-size: 1.15rem; border-radius: 14px; background: #eef2fb; }
+  .on { background: #ffe58a !important; }
+  .center { text-align: center; }
+  .face { display: flex; align-items: center; gap: 12px; padding: 4px 16px 8px; }
+  /* big enough to see her lips. Three layers of the same picture, always moving: her listening loop, her live face over it, and a filmed line on top */
+  .frame { position: relative; width: 156px; height: 156px; flex: none; border-radius: 22px; overflow: hidden; border: 4px solid #fff; box-shadow: 0 1px 8px #0000002a; background: #c9c2b4; }
+  .frame video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.45); transform-origin: 50% 36%; }
+  .frame .over { opacity: 0; transition: opacity .15s; }
+  .frame.moving #live, .frame.filmed #talk { opacity: 1; }
+  .frame.big { width: 208px; height: 208px; margin: 0 auto; border-radius: 28px; }
+  .face.talking .frame { border-color: #c81e1e; }
+  .face.talking .frame:not(.moving):not(.filmed) { animation: talk 1.1s ease-in-out infinite; }
+  .face.hearing .frame { border-color: #1f7a3a; }
+  @media (max-height: 700px) { .frame { width: 112px; height: 112px; } }
+  .face p { margin: 0; font-size: .95rem; color: #5c5c66; }
+  @keyframes talk { 0%, 100% { box-shadow: 0 0 0 0 #c81e1e66; } 50% { box-shadow: 0 0 0 9px #c81e1e00; } }
+  @media (prefers-reduced-motion: reduce) { .face.talking .frame, .pulse { animation: none !important; } }
+  footer { padding: 8px 16px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid #e7e1d4; display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+  button, .button { font: inherit; font-weight: 600; min-height: 56px; padding: 10px 8px; border-radius: 14px; border: 2px solid #e7e1d4; background: #fff; color: #1d1d1f; cursor: pointer; width: 100%; text-align: center; text-decoration: none; display: flex; align-items: center; justify-content: center; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .red { background: #c81e1e; border-color: #c81e1e; color: #fff; }
+  .outline { border-color: #c81e1e; color: #c81e1e; font-size: 1.2rem; }
+  .plain { background: transparent; border: 0; color: #5c5c66; text-decoration: underline; min-height: 44px; font-weight: 400; }
+  .option { justify-content: flex-start; text-align: start; margin-top: 10px; font-weight: 500; }
+  .option.right { background: #dcf3d6; border-color: #3b7d23; }
+  .option.wrong { background: #fde2e2; border-color: #c81e1e; }
+  .pulse { animation: talk 1.6s ease-in-out infinite; }
+  textarea { font: inherit; width: 100%; min-height: 90px; padding: 10px; border-radius: 14px; border: 2px solid #e7e1d4; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1 id="course"></h1>
+    <p id="where"></p>
+    <div id="bar"><i></i></div>
+  </header>
+  <main id="screen"></main>
+  <div class="face" id="face" hidden><div class="frame"><video id="loop" autoplay loop playsinline muted poster="/kyro-teacher.webp" aria-hidden="true"></video><video id="live" class="over" autoplay playsinline muted aria-hidden="true"></video><video id="talk" class="over" playsinline preload="auto" aria-hidden="true"></video></div><p id="state" aria-live="polite"></p></div>
+  <footer id="controls" hidden></footer>
+</div>
+<script src="/toni-face.js"></script>
+<script src="/toni-lesson.js"></script>
+</body>
+</html>

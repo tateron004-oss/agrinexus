@@ -384,7 +384,13 @@ const authoritativeNexusRuntime = createServerRuntimeAdapter({
   // a real Stripe checkout session the same way every other real-money route in this file already does.
   isRestrictedFrom: userIsRestrictedFrom,
   // Found by the phrase sweep: a danger sign ("I have chest pain") whose tool provider cannot be reached must still be answered in words. Same sentences as the older route; null when the words are not urgent.
-  urgentFallback: async (text, authUser) => urgentWordsWithoutProvider(text, authUser)
+  urgentFallback: async (text, authUser) => urgentWordsWithoutProvider(text, authUser),
+  // Toni's lesson screen: her lines are kept recordings in Kyro's voice, each also kept as a video of her saying it; a learner's spoken question is written down by the same transcriber as everywhere else.
+  lessonVoice: {
+    say: (language, text) => readAloudService().say(language, text),
+    film: audio => toniFilmService().of(audio),
+    hear: async ({ audioBase64, mimeType, language, words }) => (await openAiTranscribeAudio({ audioBase64, mimeType, words, filename: /mp4|m4a|aac/.test(mimeType) ? "question.mp4" : /ogg/.test(mimeType) ? "question.ogg" : "question.webm", language }))?.transcript || ""
+  }
 });
 
 function deterministicAuthoritativeUserId(legacyUserId = "") {
@@ -2127,6 +2133,7 @@ const mime = {
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".webp": "image/webp",
+  ".mp4": "video/mp4",
   ".webmanifest": "application/manifest+json; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
   ".md": "text/markdown; charset=utf-8",
@@ -2728,6 +2735,12 @@ async function ensureRuntimeData() {
     })();
   }
   return ensureRuntimeDataPromise;
+}
+
+let toniFilmMade = null;
+function toniFilmService() {
+  if (!toniFilmMade) toniFilmMade = require("./server/toni-film.js").createToniFilm({ log: entry => console.warn("[toni film]", entry.why) });
+  return toniFilmMade;
 }
 
 // Made on first use. The prices said aloud are only the ones on Koach Learn's price list.
@@ -20172,7 +20185,7 @@ function phoneCommandPrompt(name = "", label = "English") {
   return `${greeting} I will use ${label}.`;
 }
 
-async function openAiTranscribeAudio({ audioBase64, mimeType = "audio/webm", filename = "agrinexus-voice.webm", language, prompt, model }) {
+async function openAiTranscribeAudio({ audioBase64, mimeType = "audio/webm", filename = "agrinexus-voice.webm", language, prompt, model, words }) {
   if (!process.env.OPENAI_API_KEY || !audioBase64) return null;
   const bytes = Buffer.from(String(audioBase64).replace(/^data:[^,]+,/, ""), "base64");
   const form = new FormData();
@@ -20181,7 +20194,7 @@ async function openAiTranscribeAudio({ audioBase64, mimeType = "audio/webm", fil
   form.append("model", used);
   if (language && kyroSpeech.takesKeywords(used)) {
     for (const code of openAiTranscriptionLanguages(language) || []) form.append("languages[]", code);
-    for (const word of openAiTranscriptionKeywords(language)) form.append("keywords[]", word);
+    for (const word of words || openAiTranscriptionKeywords(language)) form.append("keywords[]", word);
   } else if (language) form.append("language", language);
   if (prompt) form.append("prompt", prompt);
   const response = await fetch("https://api.openai.com/v1/audio/transcriptions", {
@@ -61196,7 +61209,10 @@ const staticDelivery = createStaticDelivery({
   extraFiles: { "/vendor/livekit-client/livekit-client.esm.mjs": path.join(ROOT, "node_modules", "livekit-client", "dist", "livekit-client.esm.mjs") }
 });
 
+// "Learn with Toni" (/?study=<language>:<course>) opens her lesson screen, a small page of its own for phones (public/toni-lesson.js). "&full=1" opens the classroom (the final test).
+// TONI_LESSON_SCREEN=0 puts the classroom back.
 function serveStatic(req, res, url) {
+  if (url.pathname === "/" && process.env.TONI_LESSON_SCREEN !== "0" && url.searchParams.get("full") !== "1" && /^[a-z]{2}:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(url.searchParams.get("study") || "")) url.pathname = "/toni-lesson.html";
   return staticDelivery.serve(req, res, url);
 }
 

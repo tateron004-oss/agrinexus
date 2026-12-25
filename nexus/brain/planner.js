@@ -734,6 +734,49 @@ class OpenEndedPlanner {
     } catch { return new Set(); }
   }
 
+  // Who may study this lesson: asked by the spoken tutor below and by the lesson screen (knowledge/toni-lesson.js), so the two can never differ.
+  // -> { billing: null | { ok, why } } when the lesson may be taken; { billing, said, knowledge } with what to tell the person when it may not.
+  async lessonAccess({ tenantId, userId, context, slug, lesson, pack, lang }) {
+    let billing = null;
+    const admin = Array.isArray(context?.roles) && context.roles.some(role => /admin/i.test(String(role)));
+    const guest = Array.isArray(context?.permissions) && context.permissions.includes("guest:restricted");
+    const pilot = !admin && !guest && this.automationRecords ? await koachLearnGroups.pilotAccess(this.automationRecords, userId, slug).catch(() => null) : null;
+    // (paid seats: an organization or a sponsor paid for its members' courses, owner, 6 Dec 2026; asked only when no pilot covers the course and courses are paid)
+    const seat = !admin && !guest && !(pilot && pilot.ok) && this.automationRecords && this.courseBilling && this.courseBilling.enforced
+      ? await koachLearnGroups.seatAccess(this.automationRecords, userId, slug, { name: pack.name }).catch(() => null) : null;
+    const seatLine = () => {
+      const say = (key, values) => koachLearnDashboardVoice.dashboardText(lang, key, values);
+      if (seat && seat.limited && seat.limited.why === "used-up") return say("seatsUsedUp", { name: seat.limited.group.name });
+      if (seat && seat.limited && seat.limited.why === "per-learner") return say("seatsLimit", { name: seat.limited.group.name, courses: (seat.limited.courses || []).join("; ") });
+      if (seat && seat.ended) return say("seatsEnded", { name: seat.ended.group.name, date: koachLearnDashboardVoice.dateText(lang, seat.ended.endsAt) });
+      return "";
+    };
+    const pilotLine = () => {
+      const p = pilot && pilot.limited; if (!p) return "";
+      const say = (key, values) => koachLearnDashboardVoice.dashboardText(lang, key, values);
+      if (p.why === "soon") return say("pilotSoon", { name: p.group.name, date: koachLearnDashboardVoice.dateText(lang, p.startsAt) });
+      if (p.why === "other-course") return say("pilotOther", { name: p.group.name, course: p.course });
+      return say("pilotNotIn", { name: p.group.name, courses: (p.courses || []).join("; ") });
+    };
+    if (admin) billing = { ok: true, why: "admin" };
+    else if (pilot && pilot.ok) billing = { ok: true, why: "pilot" };
+    else if (seat && seat.ok) billing = { ok: true, why: "seats" };
+    else if (this.courseBilling && this.courseBilling.enforced) {
+      billing = await this.courseBilling.access({ tenantId, userId }, { slug, lessonIndex: lesson, guest });
+      if (!billing.ok) {
+        const say = (key, values) => courseBillingText.billingText(lang, key, values);
+        if (billing.why === "guest") return { billing, said: `${say("need", { course: pack.name })} ${say("guest")}`, knowledge: "koachlearn-billing:need" };
+        const list = this.courseBilling.prices({ country: context?.country || "", lang });
+        const before = pilotLine() || seatLine() || (pilot && pilot.ended ? koachLearnDashboardVoice.dashboardText(lang, "pilotEnded", { name: pilot.ended.group.name, date: koachLearnDashboardVoice.dateText(lang, pilot.ended.endsAt) }) : "");
+        return { billing, said: `${before ? `${before} ` : ""}${say("need", { course: pack.name })} ${courseBillingText.pricesText(lang, list)} ${say("howBuy")}`, knowledge: "koachlearn-billing:need" };
+      }
+    } else if (pilot && pilot.limited) {
+      // (courses are not paid yet: a pilot learner still keeps to the pilot's course, as the pilot was agreed)
+      return { billing: null, said: pilotLine(), knowledge: "koachlearn-pilot:limited" };
+    }
+    return { billing };
+  }
+
   async courseStudyTurn({ command, context, request }) {
     if (context?.deterministicOnly === true || typeof this.model?.respond !== "function" || !this.koachLearn || !this.studyPacks) return null;
     const tenantId = command?.tenantId; const userId = command?.actorId;
@@ -771,43 +814,9 @@ class OpenEndedPlanner {
     // (courses are paid: a course slot is used the first time a course is studied; without one, Kyro says how to buy)
     // A free pilot (koachlearn-groups.js): a pilot learner studies their one pilot course free while the pilot runs, and is told which course is theirs when they ask for
     // another; a course they bought still opens. Koach Learn's own team (an admin) is never asked to pay. (owner, 4 Dec 2026)
-    let billing = null;
-    const admin = Array.isArray(context?.roles) && context.roles.some(role => /admin/i.test(String(role)));
-    const guest = Array.isArray(context?.permissions) && context.permissions.includes("guest:restricted");
-    const pilot = !admin && !guest && this.automationRecords ? await koachLearnGroups.pilotAccess(this.automationRecords, userId, slug).catch(() => null) : null;
-    // (paid seats: an organization or a sponsor paid for its members' courses, owner, 6 Dec 2026; asked only when no pilot covers the course and courses are paid)
-    const seat = !admin && !guest && !(pilot && pilot.ok) && this.automationRecords && this.courseBilling && this.courseBilling.enforced
-      ? await koachLearnGroups.seatAccess(this.automationRecords, userId, slug, { name: pack.name }).catch(() => null) : null;
-    const seatLine = () => {
-      const say = (key, values) => koachLearnDashboardVoice.dashboardText(lang, key, values);
-      if (seat && seat.limited && seat.limited.why === "used-up") return say("seatsUsedUp", { name: seat.limited.group.name });
-      if (seat && seat.limited && seat.limited.why === "per-learner") return say("seatsLimit", { name: seat.limited.group.name, courses: (seat.limited.courses || []).join("; ") });
-      if (seat && seat.ended) return say("seatsEnded", { name: seat.ended.group.name, date: koachLearnDashboardVoice.dateText(lang, seat.ended.endsAt) });
-      return "";
-    };
-    const pilotLine = () => {
-      const p = pilot && pilot.limited; if (!p) return "";
-      const say = (key, values) => koachLearnDashboardVoice.dashboardText(lang, key, values);
-      if (p.why === "soon") return say("pilotSoon", { name: p.group.name, date: koachLearnDashboardVoice.dateText(lang, p.startsAt) });
-      if (p.why === "other-course") return say("pilotOther", { name: p.group.name, course: p.course });
-      return say("pilotNotIn", { name: p.group.name, courses: (p.courses || []).join("; ") });
-    };
-    if (admin) billing = { ok: true, why: "admin" };
-    else if (pilot && pilot.ok) billing = { ok: true, why: "pilot" };
-    else if (seat && seat.ok) billing = { ok: true, why: "seats" };
-    else if (this.courseBilling && this.courseBilling.enforced) {
-      billing = await this.courseBilling.access({ tenantId, userId }, { slug, lessonIndex: lesson, guest });
-      if (!billing.ok) {
-        const say = (key, values) => courseBillingText.billingText(lang, key, values);
-        if (billing.why === "guest") return this.studyPlan(command, `${say("need", { course: pack.name })} ${say("guest")}`, { knowledge: "koachlearn-billing:need" });
-        const list = this.courseBilling.prices({ country: context?.country || "", lang });
-        const before = pilotLine() || seatLine() || (pilot && pilot.ended ? koachLearnDashboardVoice.dashboardText(lang, "pilotEnded", { name: pilot.ended.group.name, date: koachLearnDashboardVoice.dateText(lang, pilot.ended.endsAt) }) : "");
-        return this.studyPlan(command, `${before ? `${before} ` : ""}${say("need", { course: pack.name })} ${courseBillingText.pricesText(lang, list)} ${say("howBuy")}`, { knowledge: "koachlearn-billing:need" });
-      }
-    } else if (pilot && pilot.limited) {
-      // (courses are not paid yet: a pilot learner still keeps to the pilot's course, as the pilot was agreed)
-      return this.studyPlan(command, pilotLine(), { knowledge: "koachlearn-pilot:limited" });
-    }
+    const access = await this.lessonAccess({ tenantId, userId, context, slug, lesson, pack, lang });
+    if (access.said !== undefined) return this.studyPlan(command, access.said, { knowledge: access.knowledge });
+    const billing = access.billing;
     const session = this.tutorSessions.start(tenantId, userId, { kind: "course", subject: pack.name, lang });
     if (!session) return null;
     session.course = { slug, lang, name: pack.name, courseId, categoryId: Number(course.c) || null, pack, lesson, total, sources, progress, billing: billing ? { why: billing.why } : null };
