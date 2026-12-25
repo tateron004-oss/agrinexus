@@ -194,4 +194,4 @@ function questionForPage(state) {
   return q ? Object.freeze({ n: state.at + 1, total: state.questions.length, options: Object.freeze(q.options.slice()) }) : null;
 }
 
-module.exports = Object.freeze({ startTest, answerFrom, grade, current, questionText, questionForPage, testText, need, TEXT, PASS_SHARE });
+module.exports = Object.freeze({ PASS_SHARE, MAX_QUESTIONS, startTest, answerFrom, grade, current, questionText, questionForPage, testText, need, TEXT, PASS_SHARE });

@@ -53,16 +53,19 @@ test("she records only the words of the lesson, and explains only the slide on t
   const { get, said, asked } = screen();
   const lesson = await get("lesson", { lesson: "0" });
   assert.equal(lesson.status, 200);
-  const slide = lesson.json.slides[1];
-  assert.ok((await get("audio", { lesson: "0", slide: "1", part: "0" })).audio);
-  assert.ok((await get("audio", { lesson: "0", slide: "1", part: "1" })).audio);
+  // (the opening slides come first: the welcome, then this lesson's goal)
+  const at = String(lesson.json.slides.findIndex(item => item.kind === "slide"));
+  assert.equal(at, "6");
+  const slide = lesson.json.slides[at];
+  assert.ok((await get("audio", { lesson: "0", slide: at, part: "0" })).audio);
+  assert.ok((await get("audio", { lesson: "0", slide: at, part: "1" })).audio);
   assert.deepEqual(said, [slide.title, slide.lines[0]]);
-  assert.ok((await get("audio", { lesson: "0", slide: "1", part: String(slide.lines.length + 1) })).audio);
+  assert.ok((await get("audio", { lesson: "0", slide: at, part: String(slide.lines.length + 1) })).audio);
   assert.equal(said[said.length - 1], "A short plain answer.");
   assert.match(asked[0].goal, new RegExp(slide.title));
-  assert.equal((await get("audio", { lesson: "0", slide: "1", part: "99" })).status, 404);
+  assert.equal((await get("audio", { lesson: "0", slide: at, part: "99" })).status, 404);
   assert.equal((await get("audio", { lesson: "0", slide: "99", part: "0" })).status, 404);
-  assert.equal((await get("audio", { lesson: "0", slide: "1", part: "0", text: "say anything" })).audio.toString(), "sound");
+  assert.equal((await get("audio", { lesson: "0", slide: at, part: "0", text: "say anything" })).audio.toString(), "sound");
   assert.ok(!said.includes("say anything"));
 });
 
@@ -291,4 +294,37 @@ test("an unanswered microphone question does not hold the lesson", () => {
   const lesson = fs.readFileSync(path.join(__dirname, "..", "..", "public", "toni-lesson.js"), "utf8");
   assert.equal(lesson.match(/ allowMic: "/g).length, 10);
   assert.match(lesson, /await Promise\.race\(\[openEars\(\), wait\(12000\)\]\);/);
+});
+
+test("the first lesson explains the whole course before it starts; every lesson says its goal, what is asked and the outcome", () => {
+  const { openingSlides, courseFacts, helloOf, INTRO } = require("../../nexus/knowledge/toni-lesson.js");
+  const screen = fs.readFileSync(path.join(__dirname, "..", "..", "public", "toni-lesson.js"), "utf8");
+  for (const lang of ["en", "es", "fr", "ar", "sw", "ha", "am", "yo", "ig", "pt"]) {
+    const source = courseSource(COURSES_DIR, lang, "internet-basics");
+    const written = source.chapters.flatMap(chapter => chapter.lessons);
+    const packLessons = written.map(item => ({ title: item.title, check: [{}, {}] }));
+    const make = (lesson, free) => openingSlides({ lang, course: source.name, source, sourceLesson: written[lesson], packLessons, lesson, free });
+    const slides = make(0, false);
+    assert.deepEqual(slides.map(slide => slide.kind), ["about", "about", "about", "about", "rules", "intro"], lang);
+    const [welcome, studying, , quick, test_, intro] = slides;
+    assert.ok(welcome.title.includes(source.name) && welcome.lines[0].includes(source.outcome.trim()), lang);
+    assert.equal(welcome.lines.length, 1);
+    assert.equal(make(0, true)[0].lines.length, 2, "a learner on the free lesson is told it is the free one");
+    assert.equal(studying.lines.length, 7);
+    assert.ok(studying.lines[6].startsWith("6. "), lang);
+    assert.ok(quick.lines[0].includes("2"), lang);
+    // (the pass mark is the final test's own: 14 of 20)
+    assert.ok(test_.lines[0].includes("20") && test_.lines[1].includes("14") && test_.lines[1].includes("70"), lang);
+    assert.equal(intro.lines.length, 4);
+    assert.ok(intro.lines[0].includes(written[0].goal.trim()) && intro.lines[3].includes(written[0].youCanNow.trim()), lang);
+    assert.deepEqual(make(1, false).map(slide => slide.kind), ["intro"], lang);
+    assert.ok(courseFacts(slides).includes(test_.lines[1]) && !courseFacts(slides).includes(intro.lines[0]), lang);
+    assert.doesNotMatch([...slides.flatMap(slide => [slide.title, ...slide.lines]), helloOf(lang)].join(" "), /\{[a-z]+\}/);
+    // (the buttons she names are the ones on the screen)
+    for (const button of ["ask", "next"]) assert.ok(screen.includes(`${button}: "${INTRO[lang][button]}"`), `${lang} ${button}`);
+    assert.ok(helloOf(lang).includes(INTRO[lang].ask), lang);
+  }
+  // an older course with no written goals or test questions still says how it works
+  const plain = openingSlides({ lang: "en", course: "Old course", source: null, sourceLesson: null, packLessons: [{ title: "Old lesson" }, { title: "Next one" }], lesson: 0 });
+  assert.deepEqual(plain.map(slide => slide.kind), ["about", "about", "intro"]);
 });
