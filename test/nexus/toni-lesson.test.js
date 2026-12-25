@@ -1,0 +1,282 @@
+"use strict";
+
+// Toni's lesson screen (nexus/knowledge/toni-lesson.js): what is on each slide is what she says, she only records the lesson's own words, the payment and sign-in rules are the
+// spoken tutor's, and the learner's place is kept.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { createToniLesson, slidesFor, courseSource, COURSES_DIR } = require("../../nexus/knowledge/toni-lesson.js");
+
+const written = courseSource(COURSES_DIR, "en", "internet-basics");
+const lessons = written.chapters.flatMap(chapter => chapter.lessons);
+const published = {
+  name: "Internet Basics",
+  chapters: [{ name: "One", lessons: lessons.slice(0, 2).map((lesson, n) => ({ title: `Lesson ${n + 1}: ${lesson.title}`, text: lesson.text.join ? lesson.text.join("\n") : String(lesson.text),
+    check: lesson.quickCheck.map(item => ({ q: item.q, options: item.options, answer: item.answer, why: item.why })) })) }]
+};
+
+function screen({ access = async () => ({ billing: null }), guest = false, reply = () => "A short plain answer." } = {}) {
+  const rows = new Map();
+  const records = { list: async ({ ownerId }) => (rows.has(ownerId) ? [{ data: rows.get(ownerId) }] : []), upsertSingleton: async ({ ownerId, data }) => { rows.set(ownerId, data); } };
+  const said = [];
+  const asked = [];
+  const planner = {
+    studyPacks: { load: async () => published },
+    koachLearn: { courses: async () => [{ g: "internet-basics", i: 7, n: "Internet Basics" }] },
+    koachLearnGuestHeld: () => guest,
+    lessonAccess: access,
+    noteLearning() {},
+    model: { respond: async request => { asked.push(request); return reply(request); } }
+  };
+  const voice = { say: async (lang, text) => { said.push(text); return { audio: Buffer.from("sound") }; }, hear: async () => "what is wifi" };
+  const toni = createToniLesson({ planner, records, voice, notesDir: fs.mkdtempSync(path.join(os.tmpdir(), "toni-notes-")) });
+  const context = { tenantId: "t", userId: "learner", roles: [], permissions: [] };
+  const get = (route, query = {}) => toni.handle({ method: "GET", route, query: { lang: "en", course: "internet-basics", ...query }, context });
+  const post = (route, body = {}) => toni.handle({ method: "POST", route, body: { lang: "en", course: "internet-basics", ...body }, context });
+  return { toni, get, post, said, asked, rows };
+}
+
+test("the slides are the course's own slides, found from the published lesson title", () => {
+  const slides = slidesFor({ lang: "en", packLesson: { title: `Lesson 1: ${lessons[0].title}`, text: "x" }, sourceLesson: lessons[0] });
+  assert.equal(slides.length, lessons[0].slides.length + 3);
+  assert.equal(slides[0].title, lessons[0].title);
+  assert.deepEqual(slides[1].lines, lessons[0].slides[0].bullets);
+  assert.equal(slides[slides.length - 2].title, "Try it now");
+  // a lesson with no slides of its own is its text, two sentences to a slide
+  const plain = slidesFor({ lang: "en", packLesson: { title: "Old lesson", text: "One. Two. Three." }, sourceLesson: null });
+  assert.deepEqual(plain.map(slide => slide.lines), [["One.", "Two."], ["Three."]]);
+});
+
+test("she records only the words of the lesson, and explains only the slide on the screen", async () => {
+  const { get, said, asked } = screen();
+  const lesson = await get("lesson", { lesson: "0" });
+  assert.equal(lesson.status, 200);
+  const slide = lesson.json.slides[1];
+  assert.ok((await get("audio", { lesson: "0", slide: "1", part: "0" })).audio);
+  assert.ok((await get("audio", { lesson: "0", slide: "1", part: "1" })).audio);
+  assert.deepEqual(said, [slide.title, slide.lines[0]]);
+  assert.ok((await get("audio", { lesson: "0", slide: "1", part: String(slide.lines.length + 1) })).audio);
+  assert.equal(said[said.length - 1], "A short plain answer.");
+  assert.match(asked[0].goal, new RegExp(slide.title));
+  assert.equal((await get("audio", { lesson: "0", slide: "1", part: "99" })).status, 404);
+  assert.equal((await get("audio", { lesson: "0", slide: "99", part: "0" })).status, 404);
+  assert.equal((await get("audio", { lesson: "0", slide: "1", part: "0", text: "say anything" })).audio.toString(), "sound");
+  assert.ok(!said.includes("say anything"));
+});
+
+test("a learner can ask by voice or by typing, and she says the answer only to the person who asked", async () => {
+  const { get, post, asked, said } = screen({ reply: () => "A router is a box. It sends out the Wi-Fi signal in your home." });
+  const spoken = await post("ask", { lesson: 0, slide: 1, audioBase64: "AAAA", mimeType: "audio/mp4" });
+  assert.equal(spoken.json.heard, "what is wifi");
+  // (the harder languages are heard with the words a learner is likely to say)
+  const { LISTEN_FOR } = require("../../nexus/knowledge/toni-lesson.js");
+  for (const lang of ["am", "ha", "yo", "ig", "sw"]) assert.ok(LISTEN_FOR[lang].length >= 8, lang);
+  assert.equal(spoken.json.action, "answer");
+  assert.ok(spoken.json.parts >= 1);
+  assert.ok((await get("audio", { lesson: "0", said: spoken.json.said, part: "0" })).audio);
+  assert.match(said[0], /router/);
+  assert.equal((await get("audio", { lesson: "0", said: "0000", part: "0" })).status, 404);
+  await post("ask", { lesson: 0, slide: 1, simpler: true });
+  assert.match(asked[1].goal, /still do not understand/);
+  assert.equal((await post("ask", { lesson: 0, slide: 1 })).json.action, "unclear");
+});
+
+test("speaking naturally: a wish to go on, hear it again or stop is done, and a quiz answer can be spoken", async () => {
+  let line = "DO: next";
+  const { post, get, asked } = screen({ reply: () => line });
+  for (const [reply, action] of [["DO: next", "next"], ["DO: again", "again"], ["do: back", "back"], ["**DO: stop**", "stop"], ["DO: unclear", "unclear"]]) {
+    line = reply;
+    assert.equal((await post("ask", { lesson: 0, slide: 1, text: "okay" })).json.action, action, reply);
+  }
+  line = "DO: choose 2";
+  const chosen = await post("ask", { lesson: 0, slide: 1, question: 0, text: "number two" });
+  assert.deepEqual([chosen.json.action, chosen.json.choice], ["choose", 1]);
+  // the step that sorts a quiz answer is given the learner's words and the options only, so it cannot answer for them
+  const sorting = asked[asked.length - 1].goal;
+  assert.match(sorting, /number two/);
+  assert.ok(!sorting.includes(published.chapters[0].lessons[0].check[0].q) && !sorting.includes("This slide") && !sorting.includes(published.chapters[0].lessons[0].text.slice(0, 40)));
+  // an option said word for word is that option, whatever a model would have made of it
+  line = "DO: choose 1";
+  const exact = published.chapters[0].lessons[0].check[0].options[2];
+  assert.equal((await post("ask", { lesson: 0, slide: 1, question: 0, text: `${exact.toUpperCase()}.` })).json.choice, 2);
+  // (the model sometimes leaves the "DO:" off)
+  line = "3";
+  assert.deepEqual([(await post("ask", { lesson: 0, slide: 1, question: 0, text: "the last one" })).json.choice], [2]);
+  line = "guess";
+  assert.equal((await post("ask", { lesson: 0, slide: 1, question: 0, text: "I do not know" })).json.action, "guess");
+  line = "Back up a moment: a router sends the signal.";
+  assert.equal((await post("ask", { lesson: 0, slide: 1, text: "what is a router" })).json.action, "answer");
+  // she does not give the answer or pick one while the question waits: "I do not know" gets "have a guess"
+  line = "DO: guess";
+  assert.equal((await post("ask", { lesson: 0, slide: 1, question: 0, text: "just tell me" })).json.action, "guess");
+  line = "DO: choose 2";
+  // no question on the screen, or one already answered: nothing is chosen for them
+  assert.equal((await post("ask", { lesson: 0, slide: 1, text: "number two" })).json.action, "unclear");
+  assert.equal((await post("ask", { lesson: 0, slide: 1, question: 0, answered: true, text: "two" })).json.action, "unclear");
+  assert.ok((await get("audio", { lesson: "0", phrase: "checkin" })).audio);
+  assert.equal((await get("audio", { lesson: "0", phrase: "toString" })).status, 404);
+  const { PHRASES } = require("../../nexus/knowledge/toni-lesson.js");
+  for (const lang of ["en", "es", "fr", "ar", "sw", "ha", "am", "yo", "ig", "pt"]) assert.deepEqual(Object.keys(PHRASES[lang]), Object.keys(PHRASES.en), lang);
+});
+
+test("sign-in and payment rules hold: nothing is said for a guest, an unpaid course or past the free lesson", async () => {
+  const guest = screen({ guest: true });
+  assert.equal((await guest.get("lesson")).status, 401);
+  assert.equal((await guest.get("audio", { lesson: "0", slide: "1", part: "0" })).status, 401);
+  const unpaid = screen({ access: async () => ({ said: "You need this course.", knowledge: "koachlearn-billing:need" }) });
+  assert.deepEqual([(await unpaid.get("lesson")).status, unpaid.said.length], [402, 0]);
+  const free = screen({ access: async () => ({ billing: { ok: true, why: "free-lesson" } }) });
+  assert.equal((await free.get("lesson", { lesson: "0" })).status, 200);
+  assert.equal((await free.get("lesson", { lesson: "1" })).status, 402);
+  assert.equal((await free.post("ask", { lesson: 1, slide: 0, text: "hello" })).status, 402);
+});
+
+test("the learner's place is kept: a finished lesson leads to the next, and the last finishes the course", async () => {
+  const { get, post, rows } = screen();
+  assert.equal((await get("lesson")).json.lesson, 0);
+  assert.deepEqual((await post("done", { lesson: 0 })).json, { done: false, next: 1 });
+  assert.equal((await get("lesson")).json.lesson, 1);
+  assert.deepEqual((await post("done", { lesson: 1 })).json, { done: true, next: null });
+  assert.equal(rows.get("learner").courses["internet-basics"].done, true);
+  const right = published.chapters[0].lessons[0].check[0].answer;
+  assert.equal((await post("check", { lesson: 0, question: 0, choice: right })).json.right, true);
+  assert.equal((await post("check", { lesson: 0, question: 0, choice: (right + 1) % 3 })).json.right, false);
+});
+
+test("the server routes the lesson screen to a signed-in learner only", async () => {
+  const { createServerRuntimeAdapter } = require("../../nexus/compat/server-runtime-adapter.js");
+  let signedIn = null;
+  const active = { ready: Promise.resolve(), records: { list: async () => [], upsertSingleton: async () => {} },
+    planner: { studyPacks: { load: async () => published }, koachLearn: { courses: async () => [] }, koachLearnGuestHeld: () => false, lessonAccess: async () => ({ billing: null }), noteLearning() {} } };
+  const adapter = createServerRuntimeAdapter({ resolveUser: async () => signedIn, readJson: async () => ({}), createRuntimeFn: async () => active,
+    lessonVoice: { say: async () => ({ audio: Buffer.from("sound") }), hear: async () => "" } });
+  const call = async address => {
+    const res = { status: 0, headers: null, body: null, writeHead(status, headers) { this.status = status; this.headers = headers; }, end(body) { this.body = body; } };
+    const handled = await adapter.handle({ method: "GET", url: address, headers: {} }, res, new URL(address, "http://local"), (target, status, json) => { target.status = status; target.body = json; });
+    return { handled, res };
+  };
+  const audio = "/api/nexus/runtime/koachlearn/lesson/audio?lang=en&course=internet-basics&lesson=0&slide=1&part=0";
+  assert.equal((await call(audio)).res.status, 401);
+  signedIn = { id: "u1", role: "Standard User", tenantId: "t1", permissions: ["tasks:execute"] };
+  const answered = await call(audio);
+  assert.equal(answered.handled, true);
+  assert.equal(answered.res.status, 200);
+  assert.equal(answered.res.headers["content-type"], "audio/mpeg");
+  assert.match(answered.res.headers["cache-control"], /private/);
+});
+
+test("her moving face is loaded before the lesson, never takes the microphone, and the plain voice is the backup", () => {
+  const read = file => fs.readFileSync(path.join(__dirname, "..", "..", "public", file), "utf8");
+  const html = read("toni-lesson.html"), face = read("toni-face.js"), lesson = read("toni-lesson.js");
+  assert.ok(html.indexOf("/toni-face.js") > 0 && html.indexOf("/toni-face.js") < html.indexOf("/toni-lesson.js"));
+  assert.ok(!face.includes("getUserMedia"), "the learner's voice is never sent to the face service");
+  // a filmed line first, then her live face, and otherwise (and without the face script at all) the recording plays
+  assert.match(lesson, /if \(line\.video && \(await playFilm\(line\.video, mine\)\)\) return;[\s\S]{0,300}toni\.say\(url, \(\) => mine !== turn\)[\s\S]{0,250}await playUrl\(url, mine\);/);
+  assert.match(lesson, /window\.createToniFace\?\./);
+  assert.match(face, /the plain voice says this line/);
+});
+
+// Owner, 24 December 2026: "i dont want still pictures at all".
+test("she is never a still picture: a moving loop underneath, on the start screen and in the lesson", () => {
+  const root = path.join(__dirname, "..", "..", "public");
+  const html = fs.readFileSync(path.join(root, "toni-lesson.html"), "utf8"), lesson = fs.readFileSync(path.join(root, "toni-lesson.js"), "utf8");
+  assert.ok(!/<img/i.test(html), "no still picture on the lesson screen");
+  assert.ok(!/make\("img"/.test(lesson), "no still picture on the start screen");
+  assert.match(html, /<video id="loop" autoplay loop playsinline muted/);
+  assert.match(lesson, /\/toni-listening\.mp4/);
+  const loop = fs.readFileSync(path.join(root, "toni-listening.mp4"));
+  assert.equal(loop.subarray(4, 8).toString("latin1"), "ftyp");
+});
+
+const { createToniFilm } = require("../../server/toni-film.js");
+const film = (bytes = 4000) => Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from("ftypisom"), Buffer.from("....soun"), Buffer.alloc(bytes)]);
+function service({ answer = () => film(), refuse = 0 } = {}) {
+  const calls = [];
+  let refusals = refuse;
+  const fetchImpl = async (address, options = {}) => {
+    calls.push({ address, options });
+    if (options.method === "POST") {
+      if (refusals > 0) { refusals -= 1; return { status: 429, ok: false, json: async () => ({}) }; }
+      return { status: 200, ok: true, json: async () => ({ mp4_url: `https://video.example/${calls.length}` }) };
+    }
+    const bytes = answer();
+    return { ok: Boolean(bytes), arrayBuffer: async () => bytes };
+  };
+  return { calls, fetchImpl, orders: () => calls.filter(call => call.options.method === "POST") };
+}
+const folder = () => fs.mkdtempSync(path.join(os.tmpdir(), "toni-film-"));
+
+test("a line is filmed once, then every learner gets the kept video", async () => {
+  const { fetchImpl, orders } = service({ refuse: 2 });
+  const films = createToniFilm({ env: { SIMLI_API_KEY: "test-key" }, fetchImpl, directory: folder(), pollMs: 1 });
+  const sound = Buffer.from("one line of her voice");
+  assert.equal(await films.of(sound), null, "not filmed yet: nobody waits");
+  assert.equal(await films.of(sound), null);
+  await films.settled();
+  assert.deepEqual(await films.of(sound), film());
+  assert.deepEqual(await films.of(sound), film());
+  assert.equal(orders().length, 3, "asked once, after being refused twice as too busy");
+  const body = JSON.parse(orders()[0].options.body);
+  assert.equal(body.audioBase64, sound.toString("base64"));
+  assert.equal(body.streaming_width, undefined, "a smaller size cuts her face in half");
+});
+
+test("no key, a video with no sound, and a month's money spent: no video, and no endless asking", async () => {
+  const none = service();
+  const unset = createToniFilm({ env: {}, fetchImpl: none.fetchImpl, directory: folder(), pollMs: 1 });
+  assert.equal(await unset.of(Buffer.from("a")), null);
+  await unset.settled();
+  assert.equal(none.calls.length, 0);
+
+  const silent = service({ answer: () => Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from("ftypisom"), Buffer.alloc(4000)]) });
+  const broken = createToniFilm({ env: { SIMLI_API_KEY: "test-key" }, fetchImpl: silent.fetchImpl, directory: folder(), pollMs: 1 });
+  await broken.of(Buffer.from("b"));
+  await broken.settled();
+  assert.equal(await broken.of(Buffer.from("b")), null, "a video with no sound is never played");
+  await broken.settled();
+  assert.equal(silent.orders().length, 1, "a failed line waits before it is tried again");
+
+  const paid = service();
+  const capped = createToniFilm({ env: { SIMLI_API_KEY: "test-key", KOACHLEARN_FILM_MONTHLY_USD: "0.009" }, fetchImpl: paid.fetchImpl, directory: folder(), pollMs: 1 });
+  await capped.of(Buffer.from("c"));
+  await capped.settled();
+  await capped.of(Buffer.from("d"));
+  await capped.settled();
+  assert.equal(paid.orders().length, 1);
+});
+
+test("only the lesson's own lines are filmed, and the screen gets the video when there is one", async () => {
+  const rows = new Map();
+  const records = { list: async () => [], upsertSingleton: async ({ ownerId, data }) => { rows.set(ownerId, data); } };
+  const planner = { studyPacks: { load: async () => published }, koachLearn: { courses: async () => [] }, koachLearnGuestHeld: () => false, lessonAccess: async () => ({ billing: null }), noteLearning() {},
+    model: { respond: async () => "A short answer about a router." } };
+  const filmed = [];
+  let ready = false;
+  const toni = createToniLesson({ planner, records, voice: { say: async (lang, text) => ({ audio: Buffer.from(text) }), hear: async () => "" },
+    film: async audio => { filmed.push(String(audio)); return ready ? Buffer.from("video") : null; }, notesDir: fs.mkdtempSync(path.join(os.tmpdir(), "toni-notes-")) });
+  const context = { tenantId: "t", userId: "learner", roles: [], permissions: [] };
+  const video = query => toni.handle({ method: "GET", route: "video", query: { lang: "en", course: "internet-basics", lesson: "0", ...query }, context });
+  const slide = (await toni.handle({ method: "GET", route: "lesson", query: { lang: "en", course: "internet-basics", lesson: "0" }, context })).json.slides[1];
+  const waiting = await video({ slide: "1", part: "0" });
+  assert.equal(waiting.status, 404);
+  assert.equal(waiting.json.reason, "not-filmed");
+  ready = true;
+  assert.equal((await video({ slide: "1", part: "0" })).video.toString(), "video");
+  assert.equal(filmed[filmed.length - 1], slide.title);
+  const answer = await toni.handle({ method: "POST", route: "ask", body: { lang: "en", course: "internet-basics", lesson: 0, slide: 1, text: "what is a router" }, context });
+  const before = filmed.length;
+  assert.equal((await video({ said: answer.json.said, part: "0" })).status, 404);
+  assert.equal(filmed.length, before, "an answer to a learner is never filmed");
+});
+
+test("her videos take about a third of the disk, and never more than 2 GB", () => {
+  const { roomFor } = require("../../server/toni-film.js");
+  const disk = gigabytes => () => ({ bsize: 4096, blocks: (gigabytes * 1024 ** 3) / 4096 });
+  assert.equal(roomFor(os.tmpdir(), disk(1)), 327);
+  assert.equal(roomFor(os.tmpdir(), disk(5)), 1638);
+  assert.equal(roomFor(os.tmpdir(), disk(100)), 2000);
+  assert.equal(roomFor(os.tmpdir(), () => { throw new Error("unknown"); }), 300);
+  assert.ok(roomFor(os.tmpdir()) >= 100);
+});

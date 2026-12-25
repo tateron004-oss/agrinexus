@@ -34,8 +34,9 @@ function safeDatabaseIdentifier(value) {
 }
 
 function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, logger = console,
-  createRuntimeFn = createRuntime, checkHealthFn = checkRuntimeHealth, isRestrictedFrom = () => false, memoryContactStore = null, urgentFallback = null } = {}) {
+  createRuntimeFn = createRuntime, checkHealthFn = checkRuntimeHealth, isRestrictedFrom = () => false, memoryContactStore = null, urgentFallback = null, lessonVoice = null } = {}) {
   let runtimePromise = null;
+  let lessonScreen = null;
   // A finished interview sent twice (the page gave up waiting and the person said yes again) is saved once.
   const recentIntakes = createRecentSubmissions();
   // The GPS's place search, reverse lookup and routing (see navigation/service.js). Position is never logged or stored.
@@ -615,6 +616,27 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
       return true;
     }
     if (!user) { send(res, 401, { error: "Authentication is required for authoritative Nexus tasks." }); return true; }
+    // Toni's lesson screen: one slide at a time, her voice for that slide, and the learner's questions about it (nexus/knowledge/toni-lesson.js).
+    if (url.pathname.startsWith("/api/nexus/runtime/koachlearn/lesson/")) {
+      try {
+        const active = await runtime(); await active.ready;
+        if (!active.planner || !lessonVoice) { send(res, 503, { error: "Lessons with Toni are unavailable right now." }, { "cache-control": "no-store" }); return true; }
+        if (!lessonScreen) lessonScreen = require("../knowledge/toni-lesson.js").createToniLesson({ planner: active.planner, records: active.records, voice: lessonVoice, film: lessonVoice.film, insights: active.planner.koachLearnInsights });
+        const answer = await lessonScreen.handle({ method: req.method, route: url.pathname.slice("/api/nexus/runtime/koachlearn/lesson/".length), query: Object.fromEntries(url.searchParams.entries()),
+          body: req.method === "POST" ? await readJson(req) : {}, context: requestContext(req, user, isRestrictedFrom) });
+        if (answer.audio) {
+          res.writeHead(200, { "content-type": "audio/mpeg", "content-length": answer.audio.length, "cache-control": "private, max-age=3600", "x-content-type-options": "nosniff" });
+          res.end(answer.audio);
+        } else if (answer.video) {
+          res.writeHead(200, { "content-type": "video/mp4", "content-length": answer.video.length, "cache-control": "private, max-age=3600", "x-content-type-options": "nosniff" });
+          res.end(answer.video);
+        } else send(res, answer.status, answer.json, { "cache-control": "no-store" });
+      } catch (error) {
+        logger.error?.("authoritative.toni_lesson.failed", { code: error.code || error.name });
+        send(res, 503, { error: "Lessons with Toni are unavailable right now. Try again." }, { "cache-control": "no-store" });
+      }
+      return true;
+    }
     try {
       const active = await runtime(); await active.ready; const api = createTaskApi(active.engine); const controls = createControlApi(active); const syncApi=createSyncApi(active); const context = requestContext(req, user, isRestrictedFrom);
       const body = ["POST", "PUT", "PATCH"].includes(req.method) ? await readJson(req) : {};

@@ -11,16 +11,16 @@
   "use strict";
 
   const WORDS = Object.freeze({
-    en: { teacher: "AI teacher", opening: "Opening your lesson…", open: "Open my lesson", back: "Back to my lesson", on: "Go on", hear: "Read it to me", type: "Type my answer", closed: "Press the button at the top, then press the tutor button again." },
-    es: { teacher: "Profesora de IA", opening: "Abriendo tu lección…", open: "Abrir mi lección", back: "Volver a mi lección", on: "Seguir", hear: "Léemelo", type: "Escribir mi respuesta", closed: "Toca el botón de arriba y después toca otra vez el botón del tutor." },
-    fr: { teacher: "Enseignante IA", opening: "Ouverture de votre leçon…", open: "Ouvrir ma leçon", back: "Revenir à ma leçon", on: "Continuer", hear: "Lisez-le-moi", type: "Écrire ma réponse", closed: "Appuyez sur le bouton en haut, puis de nouveau sur le bouton du tuteur." },
-    pt: { teacher: "Professora de IA", opening: "Abrindo sua aula…", open: "Abrir minha aula", back: "Voltar para minha aula", on: "Continuar", hear: "Leia para mim", type: "Escrever minha resposta", closed: "Toque no botão de cima e depois toque de novo no botão do tutor." },
-    sw: { teacher: "Mwalimu wa AI", opening: "Tunafungua somo lako…", open: "Fungua somo langu", back: "Rudi kwenye somo langu", on: "Endelea", hear: "Nisomee", type: "Andika jibu langu", closed: "Bonyeza kitufe kilicho juu, kisha ubonyeze tena kitufe cha mwalimu." },
-    ha: { teacher: "Malamar AI", opening: "Ana buɗe darasinka…", open: "Buɗe darasina", back: "Koma darasina", on: "Ci gaba", hear: "Karanta min", type: "Rubuta amsata", closed: "Danna maɓallin da ke sama, sannan ka sake danna maɓallin malami." },
-    yo: { teacher: "Olùkọ́ AI", opening: "À ń ṣí ẹ̀kọ́ rẹ…", open: "Ṣí ẹ̀kọ́ mi", back: "Padà sí ẹ̀kọ́ mi", on: "Tẹ̀síwájú", hear: "Kà á fún mi", type: "Kọ ìdáhùn mi", closed: "Tẹ bọ́tìnì tó wà lókè, lẹ́yìn náà tẹ bọ́tìnì olùkọ́ lẹ́ẹ̀kan sí i." },
-    ig: { teacher: "Onye nkuzi AI", opening: "Anyị na-emepe ihe ọmụmụ gị…", open: "Mepee ihe ọmụmụ m", back: "Laghachi n'ihe ọmụmụ m", on: "Gaa n'ihu", hear: "Gụọrọ m ya", type: "Dee azịza m", closed: "Pịa bọtịnụ dị n'elu, wee pịa bọtịnụ onye nkuzi ọzọ." },
-    ar: { teacher: "معلّمة بالذكاء الاصطناعي", opening: "نفتح درسك…", open: "افتح درسي", back: "العودة إلى درسي", on: "تابع", hear: "اقرأه لي", type: "أكتب إجابتي", closed: "اضغط الزر في الأعلى، ثم اضغط زر المعلّم مرة أخرى." },
-    am: { teacher: "የኤአይ መምህር", opening: "ትምህርትዎን እየከፈትን ነው…", open: "ትምህርቴን ክፈት", back: "ወደ ትምህርቴ ተመለስ", on: "ቀጥል", hear: "አንብብልኝ", type: "መልሴን ልጻፍ", closed: "ከላይ ያለውን አዝራር ይጫኑ፣ ከዚያ የአስተማሪውን አዝራር እንደገና ይጫኑ።" }
+    en: { teacher: "AI teacher", ask: "Ask a question", asking: "Ask your question now. I am listening.", opening: "Opening your lesson…", open: "Open my lesson", back: "Back to my lesson", on: "Go on", hear: "Read it to me", type: "Type my answer", closed: "Press the button at the top, then press the tutor button again." },
+    es: { teacher: "Profesora de IA", ask: "Hacer una pregunta", asking: "Haz tu pregunta ahora. Te escucho.", opening: "Abriendo tu lección…", open: "Abrir mi lección", back: "Volver a mi lección", on: "Seguir", hear: "Léemelo", type: "Escribir mi respuesta", closed: "Toca el botón de arriba y después toca otra vez el botón del tutor." },
+    fr: { teacher: "Enseignante IA", ask: "Poser une question", asking: "Posez votre question. Je vous écoute.", opening: "Ouverture de votre leçon…", open: "Ouvrir ma leçon", back: "Revenir à ma leçon", on: "Continuer", hear: "Lisez-le-moi", type: "Écrire ma réponse", closed: "Appuyez sur le bouton en haut, puis de nouveau sur le bouton du tuteur." },
+    pt: { teacher: "Professora de IA", ask: "Fazer uma pergunta", asking: "Faça a sua pergunta. Estou ouvindo.", opening: "Abrindo sua aula…", open: "Abrir minha aula", back: "Voltar para minha aula", on: "Continuar", hear: "Leia para mim", type: "Escrever minha resposta", closed: "Toque no botão de cima e depois toque de novo no botão do tutor." },
+    sw: { teacher: "Mwalimu wa AI", ask: "Uliza swali", asking: "Uliza swali lako sasa. Ninasikiliza.", opening: "Tunafungua somo lako…", open: "Fungua somo langu", back: "Rudi kwenye somo langu", on: "Endelea", hear: "Nisomee", type: "Andika jibu langu", closed: "Bonyeza kitufe kilicho juu, kisha ubonyeze tena kitufe cha mwalimu." },
+    ha: { teacher: "Malamar AI", ask: "Yi tambaya", asking: "Yi tambayarka yanzu. Ina sauraro.", opening: "Ana buɗe darasinka…", open: "Buɗe darasina", back: "Koma darasina", on: "Ci gaba", hear: "Karanta min", type: "Rubuta amsata", closed: "Danna maɓallin da ke sama, sannan ka sake danna maɓallin malami." },
+    yo: { teacher: "Olùkọ́ AI", ask: "Béèrè ìbéèrè", asking: "Béèrè ìbéèrè rẹ báyìí. Mo ń gbọ́.", opening: "À ń ṣí ẹ̀kọ́ rẹ…", open: "Ṣí ẹ̀kọ́ mi", back: "Padà sí ẹ̀kọ́ mi", on: "Tẹ̀síwájú", hear: "Kà á fún mi", type: "Kọ ìdáhùn mi", closed: "Tẹ bọ́tìnì tó wà lókè, lẹ́yìn náà tẹ bọ́tìnì olùkọ́ lẹ́ẹ̀kan sí i." },
+    ig: { teacher: "Onye nkuzi AI", ask: "Jụọ ajụjụ", asking: "Jụọ ajụjụ gị ugbu a. Ana m ege ntị.", opening: "Anyị na-emepe ihe ọmụmụ gị…", open: "Mepee ihe ọmụmụ m", back: "Laghachi n'ihe ọmụmụ m", on: "Gaa n'ihu", hear: "Gụọrọ m ya", type: "Dee azịza m", closed: "Pịa bọtịnụ dị n'elu, wee pịa bọtịnụ onye nkuzi ọzọ." },
+    ar: { teacher: "معلّمة بالذكاء الاصطناعي", ask: "اطرح سؤالًا", asking: "اطرح سؤالك الآن. أنا أستمع.", opening: "نفتح درسك…", open: "افتح درسي", back: "العودة إلى درسي", on: "تابع", hear: "اقرأه لي", type: "أكتب إجابتي", closed: "اضغط الزر في الأعلى، ثم اضغط زر المعلّم مرة أخرى." },
+    am: { teacher: "የኤአይ መምህር", ask: "ጥያቄ ይጠይቁ", asking: "ጥያቄዎን አሁን ይጠይቁ። እያዳመጥኩ ነው።", opening: "ትምህርትዎን እየከፈትን ነው…", open: "ትምህርቴን ክፈት", back: "ወደ ትምህርቴ ተመለስ", on: "ቀጥል", hear: "አንብብልኝ", type: "መልሴን ልጻፍ", closed: "ከላይ ያለውን አዝራር ይጫኑ፣ ከዚያ የአስተማሪውን አዝራር እንደገና ይጫኑ።" }
   });
   // What "Go on" says to the tutor: the lesson rules teach the next step on it, and never take it for a quiz answer (nexus/knowledge/koachlearn-study.js).
   const GO_ON = "I understand";
@@ -62,7 +62,9 @@
   html.kyro-classroom [data-kyro-result]::before, html.kyro-classroom [data-kyro-result]::after { flex: 0 0 0; }
   html.kyro-classroom [data-kyro-result] > * { order: 3; flex: none; width: 100%; max-width: 34em; margin-inline: auto; }
   /* (no "Tutor:" heading or step number over a lesson: the picture and the words are the lesson) */
-  html.kyro-classroom [data-kyro-result] > [data-kyro-tutor-step], html.kyro-classroom [data-kyro-result] > h2 { display: none; }
+  html.kyro-classroom [data-kyro-result] > h2 { order: 1; margin: 0 auto; color: #1d1d1f; font-size: 1.3rem; line-height: 1.3; text-align: center; }
+  html.kyro-classroom [data-kyro-result] > [data-kyro-tutor-step] { order: 1; margin-block: -10px 0 !important; color: #5c5c66 !important; text-align: center; }
+  html.kyro-classroom [data-kyro-result] > .klc-ask { order: 4; border-color: #c81e1e; color: #c81e1e; }
   html.kyro-classroom [data-kyro-result] > [data-kyro-tutor-box] { order: 4; }
   html.kyro-classroom [data-kyro-result] > .klc-tools { order: 5; position: sticky; bottom: 0; z-index: 2; background: #fdf8ee; padding: 8px 0; }
   html.kyro-classroom [data-kyro-result] > .klc-type { order: 6; }
@@ -152,6 +154,20 @@
       const wait = win.setInterval(() => { tries += 1; if ((voiceOn() && say()) || tries > 30) win.clearInterval(wait); }, 500);
     }
 
+    // "Ask a question": she stops talking and listens (owner, 24 December 2026: "i cant ask questions"). With the voice off, it is switched on.
+    function ask(node) {
+      if (voiceOn()) {
+        try { win.cancelActiveRealtimeResponse?.("classroom-ask"); } catch { /* nothing was being said */ }
+        try { win.kyroPageVoiceStop?.(); } catch { /* the page was not speaking */ }
+        win.KyroTeacherLive?.hush();
+      } else {
+        try { doc.getElementById("nexusPermanentMicrophoneBtn").click(); } catch { return; }
+      }
+      node.textContent = T.asking;
+      win.clearTimeout(node.klcBack);
+      node.klcBack = win.setTimeout(() => { node.textContent = T.ask; }, 10000);
+    }
+
     // Toni moving (only in a classroom; without it, her picture and the plain voice)
     try { void import(TEACHER_LIVE).then(module => { win.KyroTeacherLive = module.createTeacherLive(win); }).catch(() => {}); } catch { /* an old browser: the picture */ }
 
@@ -183,6 +199,8 @@
       const room = (doc.getElementById("nexusPermanentMicrophoneDock")?.offsetHeight || 0) + "px";
       if (card.style.paddingBottom !== room) card.style.paddingBottom = room;
       const teaching = Boolean(card.querySelector("[data-kyro-tutor-box]"));
+      const heading = card.querySelector(":scope > h2");
+      if (teaching && heading && /^(Tutor|Mwalimu):\s*/.test(heading.textContent)) heading.textContent = heading.textContent.replace(/^(Tutor|Mwalimu):\s*/, "");
       const testing = Boolean(card.querySelector("[data-kyro-test]"));
       const kind = teaching ? (testing ? "test" : "lesson") : "other";
       let figure = card.querySelector(":scope > .klc-teacher");
@@ -191,11 +209,12 @@
       if (figure) { figure.classList.toggle("klc-talking", talking()); win.KyroTeacherLive?.mount(figure); }
       const old = card.querySelector(":scope > .klc-tools");
       if (old && old.getAttribute("data-kind") === kind) return;
-      card.querySelectorAll(":scope > .klc-tools, :scope > .klc-type").forEach(node => node.remove());
+      card.querySelectorAll(":scope > .klc-tools, :scope > .klc-type, :scope > .klc-ask").forEach(node => node.remove());
       const tools = make("div", "klc-tools"); tools.setAttribute("data-kind", kind);
       tools.append(button("klc-second", T.hear, () => hear(card)));
       if (kind === "lesson") {
         tools.append(button("klc-big", T.on, node => { node.disabled = true; win.setTimeout(() => { node.disabled = false; }, 6000); send(GO_ON); }));
+        card.appendChild(button("klc-second klc-ask", T.ask, ask));
         card.appendChild(button("klc-plain klc-type", T.type, () => { card.classList.toggle("klc-typing"); card.querySelector("[data-kyro-tutor-box] textarea")?.focus(); }));
       }
       // (anything that is not the lesson, a finished course or an answer to something else, has one way back)

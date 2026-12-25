@@ -56639,6 +56639,8 @@ const KYRO_STUDY_LINK_KEY = "kyroStudyLink";
     const asked = new URLSearchParams(window.location.search).get("study");
     if (asked && /^[a-z]{2}:[a-z0-9]+(?:-[a-z0-9]+)+$/.test(asked)) {
       sessionStorage.setItem(KYRO_STUDY_LINK_KEY, asked);
+      // ("Take the final test" at the end of Toni's lessons opens the course's test, not lesson 1 again)
+      if (new URLSearchParams(window.location.search).get("test") === "1") sessionStorage.setItem(`${KYRO_STUDY_LINK_KEY}Test`, "1");
       window.history.replaceState(null, "", window.location.pathname + window.location.hash);
     }
   } catch { /* no link, or no storage: nothing to open */ }
@@ -56699,7 +56701,9 @@ function kyroRunPendingStudyLink() {
   try { asked = sessionStorage.getItem(KYRO_STUDY_LINK_KEY) || ""; if (asked) sessionStorage.removeItem(KYRO_STUDY_LINK_KEY); } catch { return false; }
   const [lang, slug] = asked.split(":");
   if (!lang || !slug) return false;
-  setTimeout(() => { try { void handleNexusUnifiedBrainRuntimeCommand(`Study course ${slug} ${lang}`, { source: "typed", kyroDirect: true }); } catch { /* the person can still ask */ } }, 1200);
+  let test = false;
+  try { test = sessionStorage.getItem(`${KYRO_STUDY_LINK_KEY}Test`) === "1"; sessionStorage.removeItem(`${KYRO_STUDY_LINK_KEY}Test`); } catch { /* the lessons open instead */ }
+  setTimeout(() => { try { if (test) void handleNexusUnifiedBrainRuntimeCommand("Take the final test", { source: "typed", kyroDirect: true }); else void handleNexusUnifiedBrainRuntimeCommand(`Study course ${slug} ${lang}`, { source: "typed", kyroDirect: true }); } catch { /* the person can still ask */ } }, 1200);
   return true;
 }
 // A question for the checked small-business guide (public/kyro-business-topics.js): minority-owned businesses, startups, loans, grants, certification, taxes. Only when it is about a business at all, and on a device in the

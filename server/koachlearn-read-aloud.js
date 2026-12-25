@@ -159,9 +159,9 @@ async function encodeMp3(pcm) {
 // ---- recordings, kept and used again -------------------------------------------------------------------------------------------------
 function createReadAloud({ env = process.env, fetchImpl = fetch, speak = speakWithKyro, encode = encodeMp3, hear = hearBack, directory, prices = [], now = Date.now, log = () => {} } = {}) {
   const folder = directory || env.KOACHLEARN_VOICE_DIR || (env.NEXUS_EXPORT_DIR ? path.join(path.dirname(env.NEXUS_EXPORT_DIR), "koachlearn-voice") : path.join(fs.existsSync("/var/data") ? "/var/data" : require("os").tmpdir(), "koachlearn-voice"));
-  const dailyNew = Number(env.KOACHLEARN_VOICE_DAILY_NEW || 400);
+  const dailyNew = Number(env.KOACHLEARN_VOICE_DAILY_NEW || 1500);
   const maxBytes = Number(env.KOACHLEARN_VOICE_MAX_MB || 500) * 1024 * 1024;
-  const monthlyUsd = Number(env.KOACHLEARN_VOICE_MONTHLY_USD ?? 10);
+  const monthlyUsd = Number(env.KOACHLEARN_VOICE_MONTHLY_USD ?? 30); // (raised from 10 for the January pilot, owner, 24 December 2026)
   // The month's spending is kept beside the recordings, so a restart does not start it again.
   const spendFile = path.join(folder, "spent.json");
   let spent = null;
@@ -244,7 +244,7 @@ function createReadAloud({ env = process.env, fetchImpl = fetch, speak = speakWi
     if (env.KOACHLEARN_VOICE_OFF === "1" || !env.OPENAI_API_KEY) return { status: 503 };
     if ((await spending()).usd >= monthlyUsd) return { status: 429 };
     if (making.has(file)) return making.get(file);
-    if (made >= dailyNew || making.size >= 4) return { status: 429 };
+    if (made >= dailyNew || making.size >= 8) return { status: 429 };
     made += 1;
     const work = (async () => {
       const pieces = bySentence ? unitsOf(text) : [text];
@@ -296,7 +296,14 @@ function createReadAloud({ env = process.env, fetchImpl = fetch, speak = speakWi
     return answer;
   }
 
-  return { handle, folder };
+  // One of the lesson's own lines, for Toni's lesson screen (nexus/knowledge/toni-lesson.js): the same voice, the same kept recordings and the same month's ceiling.
+  async function say(lang, text) {
+    const words = String(text || "").trim().slice(0, PART_MAX);
+    if (!Object.hasOwn(LANGUAGES, lang) || !words) return { status: 404 };
+    return recording(words, readInstructions(LANGUAGES[lang]), { check: true, model: lang === "am" ? FULL_MODEL : MODEL });
+  }
+
+  return { handle, say, folder };
 }
 
 // Sends an answer of handle() to the browser. The pages are on koachlearn.com and the server on learn.koachlearn.com; phones ask for sound in byte ranges.

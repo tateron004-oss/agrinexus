@@ -1,0 +1,621 @@
+"use strict";
+// Toni's lesson screen, built for a phone (owner, 24 December 2026). One slide at a time as real text; Toni says each line while it is lit up, then explains that slide.
+// "Ask a question" or "Stop" stops her at once; "Go on" picks up at the same line. The microphone is open only while the learner is asking. The server side is nexus/knowledge/toni-lesson.js.
+(function () {
+  const ACCOUNT = "https://koachlearn.com/courses/account.html";
+  const API = "/api/nexus/runtime/koachlearn/lesson/";
+  const WORDS = {
+    en: { start: "Start the lesson", lesson: "Lesson {n} of {total}", slide: "slide {s} of {slides}", talking: "Toni is talking", stopped: "Stopped", ready: "Tap Next when you are ready", ask: "Ask a question", listening: "I am listening. Tap when you are done.", yourTurn: "Your turn. Just talk to me.", done: "I am done", thinking: "Let me think", asked: "You asked", goOn: "Go on with the lesson", still: "I still don't understand", again: "Say it again", stop: "Stop", play: "Go on", next: "Next", back: "Back", type: "Type your question", send: "Send", noMic: "I cannot use your microphone. Type your question.", notHeard: "I did not hear a question. Please try again.", failed: "That did not work. Please try again.", retry: "Try again", loading: "Getting your lesson ready", check: "Quick check", right: "Right!", wrong: "Not that one. The answer is:", nextLesson: "Next lesson", finished: "You finished this lesson. Well done!", courseDone: "You finished every lesson. Well done!", test: "Take the final test", signIn: "Sign in", teacher: "Toni, your AI teacher. She can make mistakes.", noVoice: "Her voice is not available right now. Read along below." },
+    es: { start: "Empezar la lección", lesson: "Lección {n} de {total}", slide: "diapositiva {s} de {slides}", talking: "Toni está hablando", stopped: "En pausa", ready: "Toca Siguiente cuando quieras", ask: "Hacer una pregunta", listening: "Te escucho. Toca cuando termines.", yourTurn: "Tu turno. Háblame.", done: "Ya terminé", thinking: "Déjame pensar", asked: "Preguntaste", goOn: "Seguir con la lección", still: "Todavía no entiendo", again: "Repetir", stop: "Parar", play: "Seguir", next: "Siguiente", back: "Atrás", type: "Escribe tu pregunta", send: "Enviar", noMic: "No puedo usar tu micrófono. Escribe tu pregunta.", notHeard: "No escuché una pregunta. Inténtalo otra vez.", failed: "Eso no funcionó. Inténtalo otra vez.", retry: "Intentar de nuevo", loading: "Preparando tu lección", check: "Repaso rápido", right: "¡Correcto!", wrong: "Esa no. La respuesta es:", nextLesson: "Siguiente lección", finished: "Terminaste esta lección. ¡Muy bien!", courseDone: "Terminaste todas las lecciones. ¡Muy bien!", test: "Hacer el examen final", signIn: "Iniciar sesión", teacher: "Toni, tu profesora de IA. Puede equivocarse.", noVoice: "Su voz no está disponible ahora. Lee abajo." },
+    fr: { start: "Commencer la leçon", lesson: "Leçon {n} sur {total}", slide: "diapo {s} sur {slides}", talking: "Toni parle", stopped: "En pause", ready: "Touchez Suivant quand vous êtes prêt", ask: "Poser une question", listening: "Je vous écoute. Touchez quand vous avez fini.", yourTurn: "À vous. Parlez-moi.", done: "J'ai fini", thinking: "Laissez-moi réfléchir", asked: "Vous avez demandé", goOn: "Continuer la leçon", still: "Je ne comprends toujours pas", again: "Répéter", stop: "Arrêter", play: "Continuer", next: "Suivant", back: "Retour", type: "Écrivez votre question", send: "Envoyer", noMic: "Je ne peux pas utiliser votre micro. Écrivez votre question.", notHeard: "Je n'ai pas entendu de question. Réessayez.", failed: "Cela n'a pas marché. Réessayez.", retry: "Réessayer", loading: "Préparation de votre leçon", check: "Petite vérification", right: "Exact !", wrong: "Pas celle-là. La réponse est :", nextLesson: "Leçon suivante", finished: "Vous avez terminé cette leçon. Bravo !", courseDone: "Vous avez terminé toutes les leçons. Bravo !", test: "Passer le test final", signIn: "Se connecter", teacher: "Toni, votre enseignante IA. Elle peut se tromper.", noVoice: "Sa voix n'est pas disponible. Lisez ci-dessous." },
+    pt: { start: "Começar a lição", lesson: "Lição {n} de {total}", slide: "slide {s} de {slides}", talking: "A Toni está falando", stopped: "Parado", ready: "Toque em Próximo quando quiser", ask: "Fazer uma pergunta", listening: "Estou ouvindo. Toque quando terminar.", yourTurn: "Sua vez. Fale comigo.", done: "Terminei", thinking: "Deixe-me pensar", asked: "Você perguntou", goOn: "Continuar a lição", still: "Ainda não entendi", again: "Repetir", stop: "Parar", play: "Continuar", next: "Próximo", back: "Voltar", type: "Escreva sua pergunta", send: "Enviar", noMic: "Não consigo usar o seu microfone. Escreva sua pergunta.", notHeard: "Não ouvi uma pergunta. Tente de novo.", failed: "Não funcionou. Tente de novo.", retry: "Tentar de novo", loading: "Preparando sua lição", check: "Revisão rápida", right: "Certo!", wrong: "Essa não. A resposta é:", nextLesson: "Próxima lição", finished: "Você terminou esta lição. Parabéns!", courseDone: "Você terminou todas as lições. Parabéns!", test: "Fazer a prova final", signIn: "Entrar", teacher: "Toni, sua professora de IA. Ela pode errar.", noVoice: "A voz dela não está disponível agora. Leia abaixo." },
+    sw: { start: "Anza somo", lesson: "Somo {n} kati ya {total}", slide: "ukurasa {s} kati ya {slides}", talking: "Toni anaongea", stopped: "Imesimama", ready: "Gusa Endelea mbele ukiwa tayari", ask: "Uliza swali", listening: "Nakusikiliza. Gusa ukimaliza.", yourTurn: "Zamu yako. Ongea nami.", done: "Nimemaliza", thinking: "Ngoja nifikirie", asked: "Uliuliza", goOn: "Endelea na somo", still: "Bado sielewi", again: "Rudia", stop: "Simamisha", play: "Endelea", next: "Mbele", back: "Nyuma", type: "Andika swali lako", send: "Tuma", noMic: "Siwezi kutumia maikrofoni yako. Andika swali lako.", notHeard: "Sikusikia swali. Jaribu tena.", failed: "Haikufanikiwa. Jaribu tena.", retry: "Jaribu tena", loading: "Somo lako linaandaliwa", check: "Swali la haraka", right: "Sahihi!", wrong: "Si hilo. Jibu ni:", nextLesson: "Somo linalofuata", finished: "Umemaliza somo hili. Hongera!", courseDone: "Umemaliza masomo yote. Hongera!", test: "Fanya mtihani wa mwisho", signIn: "Ingia", teacher: "Toni, mwalimu wako wa AI. Anaweza kukosea.", noVoice: "Sauti yake haipatikani sasa. Soma hapa chini." },
+    ha: { start: "Fara darasin", lesson: "Darasi {n} cikin {total}", slide: "shafi {s} cikin {slides}", talking: "Toni tana magana", stopped: "An tsaya", ready: "Danna Gaba idan ka shirya", ask: "Yi tambaya", listening: "Ina saurare. Danna idan ka gama.", yourTurn: "Lokacinka ne. Yi mini magana.", done: "Na gama", thinking: "Bari in yi tunani", asked: "Ka tambaya", goOn: "Ci gaba da darasin", still: "Har yanzu ban gane ba", again: "Sake faɗa", stop: "Tsaya", play: "Ci gaba", next: "Gaba", back: "Baya", type: "Rubuta tambayarka", send: "Aika", noMic: "Ba zan iya amfani da makirufonka ba. Rubuta tambayarka.", notHeard: "Ban ji tambaya ba. Sake gwadawa.", failed: "Bai yi aiki ba. Sake gwadawa.", retry: "Sake gwadawa", loading: "Ana shirya darasinka", check: "Gajeren gwaji", right: "Daidai!", wrong: "Ba wannan ba. Amsar ita ce:", nextLesson: "Darasi na gaba", finished: "Ka gama wannan darasi. Madalla!", courseDone: "Ka gama dukkan darussa. Madalla!", test: "Yi jarrabawar ƙarshe", signIn: "Shiga", teacher: "Toni, malamarka ta AI. Tana iya yin kuskure.", noVoice: "Ba a samun muryarta yanzu. Karanta a ƙasa." },
+    ar: { start: "ابدأ الدرس", lesson: "الدرس {n} من {total}", slide: "الشريحة {s} من {slides}", talking: "توني تتكلم", stopped: "متوقف", ready: "اضغط التالي عندما تكون مستعدًا", ask: "اطرح سؤالًا", listening: "أنا أسمعك. اضغط عندما تنتهي.", yourTurn: "دورك الآن. تكلّم معي.", done: "انتهيت", thinking: "دعني أفكر", asked: "سألت", goOn: "تابع الدرس", still: "ما زلت لا أفهم", again: "أعيدي", stop: "توقفي", play: "تابعي", next: "التالي", back: "السابق", type: "اكتب سؤالك", send: "إرسال", noMic: "لا أستطيع استخدام الميكروفون. اكتب سؤالك.", notHeard: "لم أسمع سؤالًا. حاول مرة أخرى.", failed: "لم ينجح ذلك. حاول مرة أخرى.", retry: "حاول مرة أخرى", loading: "نجهّز درسك", check: "سؤال سريع", right: "صحيح!", wrong: "ليست هذه. الإجابة هي:", nextLesson: "الدرس التالي", finished: "أنهيت هذا الدرس. أحسنت!", courseDone: "أنهيت كل الدروس. أحسنت!", test: "خذ الاختبار النهائي", signIn: "تسجيل الدخول", teacher: "توني، معلّمتك بالذكاء الاصطناعي. قد تخطئ.", noVoice: "صوتها غير متاح الآن. اقرأ أدناه." },
+    am: { start: "ትምህርቱን ጀምር", lesson: "ትምህርት {n} ከ{total}", slide: "ገጽ {s} ከ{slides}", talking: "ቶኒ እየተናገረች ነው", stopped: "ቆሟል", ready: "ሲዘጋጁ ቀጣይ የሚለውን ይንኩ", ask: "ጥያቄ ይጠይቁ", listening: "እያዳመጥኩ ነው። ሲጨርሱ ይንኩ።", yourTurn: "ተራዎ ነው። ያናግሩኝ።", done: "ጨርሻለሁ", thinking: "ላስብበት", asked: "የጠየቁት", goOn: "ትምህርቱን ቀጥል", still: "አሁንም አልገባኝም", again: "ድገሚው", stop: "አቁሚ", play: "ቀጥዪ", next: "ቀጣይ", back: "ተመለስ", type: "ጥያቄዎን ይጻፉ", send: "ላክ", noMic: "ማይክሮፎንዎን መጠቀም አልቻልኩም። ጥያቄዎን ይጻፉ።", notHeard: "ጥያቄ አልሰማሁም። እንደገና ይሞክሩ።", failed: "አልተሳካም። እንደገና ይሞክሩ።", retry: "እንደገና ሞክር", loading: "ትምህርትዎ እየተዘጋጀ ነው", check: "አጭር ጥያቄ", right: "ትክክል!", wrong: "ያ አይደለም። መልሱ፦", nextLesson: "ቀጣዩ ትምህርት", finished: "ይህን ትምህርት ጨርሰዋል። ጎበዝ!", courseDone: "ሁሉንም ትምህርቶች ጨርሰዋል። ጎበዝ!", test: "የመጨረሻውን ፈተና ይውሰዱ", signIn: "ግባ", teacher: "ቶኒ፣ የኤአይ መምህርዎ። ልትሳሳት ትችላለች።", noVoice: "ድምጿ አሁን አይገኝም። ከታች ያንብቡ።" },
+    yo: { start: "Bẹ̀rẹ̀ ẹ̀kọ́ náà", lesson: "Ẹ̀kọ́ {n} nínú {total}", slide: "ojú ìwé {s} nínú {slides}", talking: "Toni ń sọ̀rọ̀", stopped: "Ó dúró", ready: "Tẹ Tókàn nígbà tí o bá ṣetán", ask: "Béèrè ìbéèrè", listening: "Mo ń gbọ́. Tẹ ẹ́ nígbà tí o bá parí.", yourTurn: "Ó kàn ọ́. Bá mi sọ̀rọ̀.", done: "Mo ti parí", thinking: "Jẹ́ kí n ronú", asked: "O béèrè", goOn: "Tẹ̀síwájú ẹ̀kọ́ náà", still: "Kò tíì yé mi", again: "Tún un sọ", stop: "Dúró", play: "Tẹ̀síwájú", next: "Tókàn", back: "Padà", type: "Kọ ìbéèrè rẹ", send: "Fi ránṣẹ́", noMic: "Mi ò lè lo gbohùngbohùn rẹ. Kọ ìbéèrè rẹ.", notHeard: "Mi ò gbọ́ ìbéèrè kankan. Gbìyànjú lẹ́ẹ̀kan sí i.", failed: "Kò ṣiṣẹ́. Gbìyànjú lẹ́ẹ̀kan sí i.", retry: "Gbìyànjú lẹ́ẹ̀kan sí i", loading: "A ń pèsè ẹ̀kọ́ rẹ", check: "Ìdánwò kékeré", right: "O tọ́!", wrong: "Kì í ṣe ìyẹn. Ìdáhùn ni:", nextLesson: "Ẹ̀kọ́ tókàn", finished: "O ti parí ẹ̀kọ́ yìí. O ṣeun!", courseDone: "O ti parí gbogbo ẹ̀kọ́. O ṣeun!", test: "Ṣe ìdánwò ìkẹyìn", signIn: "Wọlé", teacher: "Toni, olùkọ́ AI rẹ. Ó lè ṣe àṣìṣe.", noVoice: "Ohùn rẹ̀ kò sí báyìí. Kà á nísàlẹ̀." },
+    ig: { start: "Malite ihe ọmụmụ", lesson: "Ihe ọmụmụ {n} n'ime {total}", slide: "ibe {s} n'ime {slides}", talking: "Toni na-ekwu okwu", stopped: "Akwụsịla", ready: "Pịa Osote mgbe ị dị njikere", ask: "Jụọ ajụjụ", listening: "Ana m ege ntị. Pịa mgbe ị mechara.", yourTurn: "Ọ bụ oge gị. Gwa m okwu.", done: "Emechaala m", thinking: "Ka m chee echiche", asked: "Ị jụrụ", goOn: "Gaa n'ihu na ihe ọmụmụ", still: "Aghọtabeghị m", again: "Kwuo ya ọzọ", stop: "Kwụsị", play: "Gaa n'ihu", next: "Osote", back: "Azụ", type: "Dee ajụjụ gị", send: "Zipu", noMic: "Enweghị m ike iji igwe okwu gị. Dee ajụjụ gị.", notHeard: "Anụghị m ajụjụ ọ bụla. Nwaa ọzọ.", failed: "Ọ rụghị ọrụ. Nwaa ọzọ.", retry: "Nwaa ọzọ", loading: "A na-akwado ihe ọmụmụ gị", check: "Obere ule", right: "Ọ ziri ezi!", wrong: "Ọ bụghị nke ahụ. Azịza bụ:", nextLesson: "Ihe ọmụmụ na-esote", finished: "Ị mechaala ihe ọmụmụ a. Ọ dị mma!", courseDone: "Ị mechaala ihe ọmụmụ niile. Ọ dị mma!", test: "Were ule ikpeazụ", signIn: "Banye", teacher: "Toni, onye nkuzi AI gị. O nwere ike imehie.", noVoice: "Olu ya adịghị ugbu a. Gụọ n'okpuru." }
+  };
+
+  const asked = /^([a-z]{2}):([a-z0-9-]+)$/.exec(new URLSearchParams(location.search).get("study") || "");
+  const lang = asked && WORDS[asked[1]] ? asked[1] : "en";
+  const slug = asked ? asked[2] : "";
+  const T = WORDS[lang];
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, name) => values[name]);
+  const $ = id => document.getElementById(id);
+  const screen = $("screen"), controls = $("controls"), face = $("face");
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+
+  const make = (tag, className, text) => { const node = document.createElement(tag); if (className) node.className = className; if (text) node.textContent = text; return node; };
+  const button = (className, text, run) => { const node = make("button", className, text); node.type = "button"; node.addEventListener("click", run); return node; };
+  const row = (...items) => { const node = make("div", "row"); node.append(...items); return node; };
+  const show = (body, buttons = []) => { screen.replaceChildren(...body); screen.scrollTop = 0; controls.replaceChildren(...buttons); controls.hidden = !buttons.length; };
+
+  // (older phones have no AbortSignal.timeout)
+  const within = ms => { const stop = new AbortController(); setTimeout(() => stop.abort(), ms); return stop.signal; };
+
+  // ---- the server ----------------------------------------------------------------------------------------------------------------------
+  const where = extra => new URLSearchParams({ lang, course: slug, ...extra }).toString();
+  async function get(route, extra) {
+    const response = await fetch(`${API}${route}?${where(extra)}`, { credentials: "same-origin", signal: within(25000) });
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok) throw Object.assign(new Error(json.error || "failed"), { status: response.status, said: json.error });
+    return json;
+  }
+  async function post(route, body) {
+    const response = await fetch(`${API}${route}`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ lang, course: slug, ...body }), signal: within(60000) });
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok) throw Object.assign(new Error(json.error || "failed"), { status: response.status, said: json.error });
+    return json;
+  }
+
+  // ---- her voice -----------------------------------------------------------------------------------------------------------------------
+  // One player for everything (a phone lets a page make sound only after a tap, and then only through what that tap started). Each line is fetched whole before it plays.
+  const player = new Audio();
+  const clips = new Map();
+  let turn = 0; // anything being said belongs to one turn; stopping starts a new one
+  const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+  // SHE IS ALWAYS MOVING (owner, 24 December 2026: "i dont want still pictures at all"). Underneath is a short loop of her listening; on top, a line of the lesson filmed once and watched
+  // by any number of learners; her live face (public/toni-face.js) says what is not filmed: answers to questions, and a line nobody has asked for before. The lesson is never silent:
+  // whatever cannot be shown is still heard.
+  const talkVideo = $("talk"), frame = talkVideo.parentNode, loopVideo = $("loop");
+  const listening = fetch("/toni-listening.mp4").then(response => (response.ok ? response.blob() : null)).then(blob => (blob ? URL.createObjectURL(blob) : null)).catch(() => null);
+  const keepMoving = video => { video.muted = true; video.loop = true; video.playsInline = true; void listening.then(url => { if (url) { if (video.src !== url) video.src = url; video.play().catch(() => {}); } }); return video; };
+  keepMoving(loopVideo);
+  let filmUnlocked = false;
+  const unlock = () => {
+    player.src = SILENCE; player.play().catch(() => {}); toni?.wake();
+    if (!filmUnlocked) { filmUnlocked = true; talkVideo.src = SILENCE; talkVideo.play().catch(() => {}); }
+  };
+  const toni = window.createToniFace?.({ video: $("live"), onShow: here => frame.classList.toggle("moving", here) });
+  // one filmed line. -> false when it would not play, so that her voice is used
+  function playFilm(url, mine) {
+    return new Promise(resolve => {
+      let last = -1, stuck = 0, seen = false;
+      const finish = said => {
+        clearInterval(watch);
+        talkVideo.onplaying = talkVideo.onended = talkVideo.onerror = talkVideo.onpause = null;
+        setTimeout(() => { if (talkVideo.paused || talkVideo.ended) frame.classList.remove("filmed"); }, said ? 450 : 0); // (the next line usually follows at once)
+        resolve(said);
+      };
+      const watch = setInterval(() => {
+        if (mine !== turn) return finish(true);
+        stuck = talkVideo.currentTime === last ? stuck + 1 : 0;
+        last = talkVideo.currentTime;
+        if (stuck >= (seen ? 10 : 4)) finish(seen);
+      }, 1000);
+      talkVideo.onplaying = () => { if (mine !== turn) return; seen = true; frame.classList.add("filmed"); };
+      talkVideo.onended = () => finish(true);
+      talkVideo.onerror = () => finish(false);
+      // (the phone itself stopped it, a call or an alarm: she stops, and "Go on" picks up the same line)
+      talkVideo.onpause = () => { if (mine !== turn) return finish(true); if (!talkVideo.ended) { pause(); finish(true); } };
+      talkVideo.muted = false;
+      talkVideo.src = url;
+      talkVideo.play().catch(() => finish(false));
+    });
+  }
+  // A line is { video, sound() }: the filmed line when there is one, and her recorded voice.
+  async function speak(line, mine) {
+    if (line.video && (await playFilm(line.video, mine))) return;
+    if (mine !== turn) return;
+    const url = await line.sound();
+    if (!url || mine !== turn) return;
+    if (toni?.here() && (await toni.say(url, () => mine !== turn))) return;
+    if (mine !== turn) return;
+    void toni?.connect(); // (for the next line: a line is never switched part way through)
+    await playUrl(url, mine);
+  }
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  // fetched whole, and kept once it has arrived (a video that is not made yet is asked for again the next time)
+  function fetched(route, extra, tries) {
+    const url = `${API}${route}?${where(extra)}`;
+    if (!clips.has(url)) {
+      clips.set(url, (async () => {
+        for (let attempt = 0; attempt < tries; attempt += 1) {
+          const response = await fetch(url, { credentials: "same-origin", signal: within(30000) }).catch(() => null);
+          if (response && response.ok) return URL.createObjectURL(await response.blob());
+          if (response && response.status !== 429) break;
+          if (attempt + 1 < tries) await wait(1500);
+        }
+        clips.delete(url);
+        return null;
+      })());
+    }
+    return clips.get(url);
+  }
+  async function clip(extra) {
+    const sound = () => fetched("audio", extra, 6);
+    const video = extra.said === undefined ? await fetched("video", extra, 1) : null;
+    return video || (await sound()) ? { video, sound } : null;
+  }
+  async function fetchAhead(list) { const mine = lesson; for (const get of list) { if (lesson !== mine) return; await get(); } }
+  function stopVoice() { turn += 1; player.pause(); talkVideo.pause(); frame.classList.remove("filmed"); toni?.hush(); face.classList.remove("talking"); }
+  function playUrl(url, mine) {
+    return new Promise(resolve => {
+      let last = -1, stuck = 0;
+      const finish = () => { clearInterval(watch); player.removeEventListener("ended", finish); player.removeEventListener("error", finish); player.removeEventListener("pause", paused); resolve(); };
+      // (the phone itself stopped the sound, a call or an alarm: she stops, and "Go on" picks up the same line)
+      const paused = () => { if (mine !== turn) return finish(); if (player.paused && !player.ended) { pause(); finish(); } };
+      const watch = setInterval(() => {
+        if (mine !== turn) return finish();
+        stuck = player.currentTime === last ? stuck + 1 : 0;
+        last = player.currentTime;
+        if (stuck >= 10) finish();
+      }, 1000);
+      player.addEventListener("ended", finish);
+      player.addEventListener("error", finish);
+      player.addEventListener("pause", paused);
+      player.src = url;
+      player.play().catch(finish);
+    });
+  }
+  // Says the items in order from `from`, lighting each one up. -> true when all were said, false when stopped part way.
+  async function sayAll(items, from, onAt) {
+    stopVoice();
+    const mine = turn;
+    let silent = 0;
+    for (let at = from; at < items.length; at += 1) {
+      const item = items[at];
+      if (item.optional && !(await item.optional)) continue; // (a slide with no explanation)
+      if (mine !== turn) return false;
+      onAt(at);
+      if (item.node) { item.node.classList.add("on"); item.node.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+      const said = await item.clip();
+      if (mine !== turn) { if (item.node) item.node.classList.remove("on"); return false; }
+      if (said) { face.classList.add("talking"); $("state").textContent = T.talking; await speak(said, mine); }
+      else { silent += 1; $("state").textContent = T.noVoice; await wait(Math.min(1200 + (item.node?.textContent.length || 20) * 55, 7000)); }
+      face.classList.remove("talking");
+      if (item.node) item.node.classList.remove("on");
+      if (mine !== turn) return false;
+      await wait(250);
+      if (mine !== turn) return false;
+    }
+    return true;
+  }
+
+  // ---- the lesson ----------------------------------------------------------------------------------------------------------------------
+  let lesson = null;       // what the server sent
+  let at = 0;              // the slide on the screen
+  let line = -1;           // the line she is on (-1 her greeting, 0 the slide's title, then its lines, then her explanation)
+  let speaking = false;
+  let finished = false;    // she has said the whole slide
+  let items = [];
+  let greeted = false;
+  let quiz = 0;
+  let answered = false;    // the quick-check question on the screen has been answered
+  let choose = null;       // answers it
+  let onward = null;       // at the end of a lesson: goes to the next one
+  let place = "start";     // start | slide | check | end
+  let talk = 0;            // one conversation turn; anything that moves the lesson starts a new one, so a late answer is dropped
+  let lock = null;
+  const keepAwake = () => { if (navigator.wakeLock && !lock) navigator.wakeLock.request("screen").then(value => { lock = value; value.addEventListener("release", () => { lock = null; }); }).catch(() => {}); };
+  const status = text => { $("state").textContent = text; };
+
+  function header() {
+    if (loopVideo.paused) loopVideo.play().catch(() => {});
+    $("course").textContent = lesson.course;
+    const position = place === "slide" ? ` · ${fill(T.slide, { s: at + 1, slides: lesson.slides.length })}` : place === "check" ? ` · ${T.check}` : "";
+    $("where").textContent = `${fill(T.lesson, { n: lesson.lesson + 1, total: lesson.total })}${position}`;
+    const done = place === "end" ? 1 : place === "check" ? .9 : (at + (finished ? 1 : 0)) / (lesson.slides.length + 1);
+    $("bar").firstElementChild.style.width = `${Math.round(done * 100)}%`;
+  }
+
+  // ---- hearing the learner -------------------------------------------------------------------------------------------------------------
+  // The learner just talks: the microphone opens when she stops speaking (and when "Ask a question" is tapped), and closes as soon as they have finished.
+  // It is never open while she is speaking, so her own voice cannot cut her off.
+  let ears = null;        // one AudioContext, made by the Start tap (a phone only lets a tap make one)
+  let mayListen = false;  // the learner allowed the microphone
+  let recording = null;
+  async function openEars() {
+    try { ears = ears || new (window.AudioContext || window.webkitAudioContext)(); void ears.resume(); } catch { ears = null; }
+    toni?.wake(ears);
+    try {
+      if (!window.MediaRecorder) return;
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach(track => track.stop());
+      mayListen = true;
+    } catch { mayListen = false; }
+  }
+  const stopListening = send => { if (recording) recording.finish(send); };
+  // -> the recording, or null when nothing was said
+  async function record() {
+    stopListening(false);
+    const mine = talk;
+    let stream;
+    try {
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error("no microphone");
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    } catch { mayListen = false; return undefined; }
+    mayListen = true;
+    if (mine !== talk) { stream.getTracks().forEach(track => track.stop()); return null; }
+    const type = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find(name => MediaRecorder.isTypeSupported?.(name)) || "";
+    const recorder = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+    const pieces = [];
+    recorder.addEventListener("dataavailable", event => { if (event.data.size) pieces.push(event.data); });
+    let meter = null, source = null;
+    try {
+      if (ears) { void ears.resume(); meter = ears.createAnalyser(); meter.fftSize = 512; source = ears.createMediaStreamSource(stream); source.connect(meter); }
+    } catch { meter = null; }
+    const samples = meter ? new Uint8Array(meter.fftSize) : null;
+    const level = () => { meter.getByteTimeDomainData(samples); return samples.reduce((top, value) => Math.max(top, Math.abs(value - 128)), 0); };
+    return new Promise(resolve => {
+      let spoke = false, quiet = 0, passed = 0, floor = 0, began = 0, last = 0;
+      const finish = send => {
+        if (recording?.finish !== finish) return;
+        recording = null;
+        clearInterval(timer);
+        const hand = () => {
+          stream.getTracks().forEach(track => track.stop()); source?.disconnect();
+          // (more than a word or two is likely a question: her live face is called while it is being understood)
+          resolve(send ? Object.assign(new Blob(pieces, { type: recorder.mimeType || type }), { long: last - began >= 1500 }) : null);
+        };
+        if (recorder.state === "inactive") return hand();
+        recorder.addEventListener("stop", hand, { once: true });
+        recorder.stop(); // (the phone goes back to its loud speaker only when the microphone is let go)
+      };
+      const timer = setInterval(() => {
+        passed += 100;
+        if (meter && ears.state === "running") {
+          const now = level();
+          if (passed <= 300) floor = Math.max(floor, now); // (how loud the room is before anyone speaks)
+          const loud = Math.min(Math.max(floor * 2.5, 8), 22);
+          if (now > loud) { began = spoke ? began : passed; last = passed; spoke = true; quiet = 0; } else quiet += 100;
+          if (spoke && quiet >= 1500) return finish(true);
+          if (!spoke && passed >= 9000) return finish(false);
+        } else if (passed >= 12000) return finish(true);
+        if (passed >= 30000) finish(true);
+      }, 100);
+      recording = { finish };
+      recorder.start();
+    });
+  }
+
+  // ---- the buttons ---------------------------------------------------------------------------------------------------------------------
+  let asking = "idle"; // idle | listening | thinking
+  function buttons() {
+    const ask = button(asking === "listening" ? "red pulse" : "outline", asking === "listening" ? T.listening : asking === "thinking" ? T.thinking : T.ask, askTap);
+    const list = [ask];
+    if (asking === "listening") list.push(button("plain", T.type, typeQuestion));
+    if (place === "slide") {
+      const back = button("", T.back, () => (at > 0 ? openSlide(at - 1) : openSlide(0)));
+      const middle = speaking ? button("", T.stop, pause) : button("", finished ? T.again : T.play, () => (finished ? replay() : carryOn()));
+      list.push(row(back, middle, button(finished && !speaking ? "red" : "", T.next, forward)));
+    } else if (place === "check") {
+      if (answered) list.push(button("red", T.next, nextQuestion));
+      else list.push(row(button("", T.back, () => openSlide(lesson.slides.length - 1)), button("", T.again, () => openCheck(quiz))));
+    } else if (place === "end" && onward) list.push(onward);
+    controls.replaceChildren(...list);
+    controls.hidden = false;
+  }
+  const setAsking = value => { asking = value; face.classList.toggle("hearing", value === "listening"); buttons(); };
+
+  // Whatever was going on stops: her voice, the microphone and any answer on its way.
+  function interrupt() {
+    talk += 1;
+    stopVoice();
+    stopListening(false);
+    speaking = false;
+    asking = "idle";
+    face.classList.remove("hearing");
+  }
+  const clearAnswer = () => screen.querySelectorAll("[data-talk]").forEach(node => node.remove());
+
+  // Says one of her own lines (a check-in, "Well done"), showing it beside her picture.
+  async function teacherSays(key) {
+    const text = lesson.phrases[key];
+    const mine = talk;
+    status(text);
+    const said = await clip({ lesson: lesson.lesson, phrase: key });
+    if (mine !== talk) return false;
+    if (said) { stopVoice(); const own = turn; face.classList.add("talking"); await speak(said, own); face.classList.remove("talking"); if (own !== turn) return false; }
+    else await wait(900);
+    return mine === talk;
+  }
+
+  // Her turn is over: the learner's begins. "misses" counts silences and words that were not caught.
+  async function listen(misses = 0) {
+    if (!mayListen) { setAsking("idle"); status(T.ready); return; }
+    const mine = talk;
+    status(T.yourTurn);
+    setAsking("listening");
+    const blob = await record();
+    if (mine !== talk) return;
+    if (blob === undefined) { setAsking("idle"); status(T.noMic); return; }
+    if (blob === null) {
+      setAsking("idle");
+      // (a teacher waits, says so once, and waits again; she does not rush on by herself)
+      if (misses === 0 && (await teacherSays("wait"))) return listen(1);
+      if (mine === talk) status(T.ready);
+      return;
+    }
+    await understand({ blob }, misses);
+  }
+
+  const base64 = blob => new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(",")[1] || ""); reader.onerror = reject; reader.readAsDataURL(blob); });
+
+  // What the learner said (or typed) goes to her; what she understood is done here.
+  async function understand({ blob = null, text = "", simpler = false }, misses = 0) {
+    const mine = ++talk;
+    stopVoice();
+    if (blob?.long || text || simpler) void toni?.connect();
+    status(T.thinking);
+    setAsking("thinking");
+    let reply;
+    try {
+      const body = { lesson: lesson.lesson, slide: place === "slide" ? at : lesson.slides.length - 1, ...(place === "check" ? { question: quiz, answered } : {}), text, simpler,
+        ...(blob ? { audioBase64: await base64(blob), mimeType: blob.type } : {}) };
+      // (a dropped signal: the same words are sent once more before she asks them to say it again)
+      reply = await post("ask", body).catch(async error => {
+        if (error.status && error.status < 500) throw error;
+        await wait(1500);
+        if (mine !== talk) throw error;
+        return post("ask", body);
+      });
+    } catch (error) {
+      if (mine !== talk) return;
+      setAsking("idle");
+      if (error.status === 401 || error.status === 402) return problem(error);
+      if (error.status === 429 && error.said) return status(error.said);
+      if (misses < 2 && (await teacherSays("missed"))) return listen(misses + 1);
+      if (mine === talk) status(T.failed);
+      return;
+    }
+    if (mine !== talk) return;
+    setAsking("idle");
+    switch (reply.action) {
+      case "next": if (place === "check") { if (answered) return nextQuestion(); return listen(misses); } if (place === "end") return onward?.click(); return finished ? forward() : carryOn();
+      case "again": return place === "check" ? openCheck(quiz) : replay();
+      case "back": return place === "slide" ? openSlide(Math.max(at - 1, 0)) : openSlide(lesson.slides.length - 1);
+      case "stop": status(T.stopped); return;
+      case "choose": return choose?.(reply.choice);
+      case "guess": if (await teacherSays("guess")) return listen(misses); return;
+      case "answer": return answerAloud(reply);
+      default: if (misses < 2 && (await teacherSays("missed"))) return listen(misses + 1); if (mine === talk) status(T.ready);
+    }
+  }
+
+  async function answerAloud(reply) {
+    const mine = talk;
+    clearAnswer();
+    const bubble = make("div"); bubble.dataset.talk = "1";
+    if (reply.heard) bubble.append(make("p", "line", `${T.asked}: ${reply.heard}`));
+    const words = make("p", "note", reply.answer);
+    bubble.append(words, button("", T.still, () => { unlock(); interrupt(); void understand({ simpler: true }); }));
+    screen.append(bubble);
+    words.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    // (an answer is said by her live face; a few seconds for it to arrive, and the answer is heard either way)
+    if (toni) await Promise.race([toni.connect(), wait(5000)]);
+    if (mine !== talk) return;
+    const parts = Array.from({ length: reply.parts }, (_, part) => ({ node: words, clip: () => clip({ lesson: lesson.lesson, said: reply.said, part }) }));
+    void fetchAhead(parts.map(item => item.clip));
+    if (!(await sayAll(parts, 0, () => {})) || mine !== talk) return;
+    if (!(await teacherSays("helped"))) return;
+    await listen();
+  }
+
+  function askTap() {
+    unlock();
+    if (asking === "listening") return stopListening(true);
+    if (asking === "thinking") return;
+    interrupt();
+    void toni?.connect(); // (a question is coming)
+    void openAndListen();
+  }
+  async function openAndListen() {
+    const mine = talk;
+    if (!ears || !mayListen) await openEars();
+    if (mine !== talk) return;
+    if (!mayListen) return typeQuestion(T.noMic);
+    await listen(1);
+  }
+
+  function typeQuestion(message) {
+    interrupt();
+    clearAnswer();
+    status(typeof message === "string" && message ? message : T.type);
+    buttons();
+    const holder = make("div"); holder.dataset.talk = "1";
+    const box = make("textarea"); box.setAttribute("aria-label", T.type); box.maxLength = 600; box.placeholder = T.type;
+    holder.append(box, button("red", T.send, () => { const text = box.value.trim(); if (!text) return; unlock(); clearAnswer(); void understand({ text }); }));
+    screen.append(holder);
+    box.focus();
+  }
+
+  // ---- the slides ----------------------------------------------------------------------------------------------------------------------
+  function openSlide(index, { speak = true } = {}) {
+    interrupt();
+    place = "slide"; at = index; line = -1; finished = false;
+    const slide = lesson.slides[at];
+    const card = make("div", "card");
+    const title = make("h2", "", slide.title);
+    const lines = slide.lines.map(text => make("p", "line", text));
+    card.append(title, ...lines);
+    const part = n => () => clip({ lesson: lesson.lesson, slide: index, part: n });
+    items = [title, ...lines].map((node, n) => ({ id: n, node, clip: part(n) }));
+    if (!greeted && index === 0) items.unshift({ id: -1, node: null, clip: () => clip({ lesson: lesson.lesson, hello: 1 }) });
+    if (slide.kind === "slide") {
+      const note = make("p", "note"); note.hidden = true; card.append(note);
+      const written = get("note", { lesson: lesson.lesson, slide: index }).then(answer => { note.textContent = answer.text || ""; note.hidden = !answer.text; return answer.text; }).catch(() => "");
+      items.push({ id: slide.lines.length + 1, node: note, optional: written, clip: async () => ((await written) ? part(slide.lines.length + 1)() : null) });
+    }
+    screen.replaceChildren(card); screen.scrollTop = 0;
+    header();
+    face.hidden = false;
+    void fetchAhead(items.map(item => item.clip)); // (the slide's lines are fetched ahead, so there is no gap between them)
+    if (speak) void speakFrom(-1); else buttons();
+  }
+
+  // Says the slide from one line on (by its number, so it is the same line even when the greeting is no longer in front of it).
+  async function speakFrom(id) {
+    keepAwake();
+    clearAnswer();
+    finished = false;
+    speaking = true;
+    status(T.talking);
+    buttons();
+    const mine = talk;
+    const start = Math.max(items.findIndex(item => item.id >= id), 0);
+    const all = await sayAll(items, start, n => { line = items[n].id; if (items[n].id >= 0) greeted = true; });
+    if (!all || mine !== talk) return;
+    speaking = false;
+    finished = true;
+    header();
+    buttons();
+    const following = lesson.slides[at + 1];
+    if (following) void fetchAhead([0, ...following.lines.map((_, n) => n + 1)].map(part => () => clip({ lesson: lesson.lesson, slide: at + 1, part })));
+    // (after teaching a slide she asks whether it made sense, and waits)
+    if (lesson.slides[at].kind === "slide") { if (!(await teacherSays("checkin"))) return; }
+    await listen();
+  }
+
+  // Back to where she was, the way a teacher says it: "Good. Let's go on."
+  async function carryOn() {
+    interrupt();
+    clearAnswer();
+    const from = line, mine = talk;
+    speaking = true; buttons();
+    if (from >= 0 && !(await teacherSays("resume"))) return;
+    if (mine === talk) await speakFrom(from);
+  }
+  function replay() { interrupt(); void speakFrom(0); }
+  function pause() { interrupt(); status(T.stopped); buttons(); }
+  function forward() {
+    if (at + 1 < lesson.slides.length) openSlide(at + 1);
+    else if (lesson.checks.length) openCheck(0);
+    else void openEnd();
+  }
+
+  // ---- quick check ---------------------------------------------------------------------------------------------------------------------
+  function nextQuestion() { if (quiz + 1 < lesson.checks.length) openCheck(quiz + 1); else void openEnd(); }
+
+  async function openCheck(index) {
+    interrupt();
+    place = "check"; quiz = index; answered = false;
+    const item = lesson.checks[index];
+    const card = make("div", "card");
+    const question = make("h2", "", item.question);
+    const reason = make("p", "note"); reason.hidden = true;
+    choose = async choice => {
+      if (answered) return;
+      interrupt();
+      options.forEach(node => { node.disabled = true; });
+      const mine = talk;
+      let result;
+      try { result = await post("check", { lesson: lesson.lesson, question: index, choice }); }
+      catch { options.forEach(node => { node.disabled = false; }); status(T.failed); buttons(); return; }
+      if (mine !== talk) return;
+      answered = true;
+      options[result.answer].classList.add("right");
+      if (!result.right) options[choice].classList.add("wrong");
+      reason.textContent = `${result.right ? T.right : `${T.wrong} ${item.options[result.answer]}.`} ${result.why}`;
+      reason.hidden = false;
+      reason.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      buttons();
+      if (!(await teacherSays(result.right ? "praise" : "gentle"))) return;
+      if (!(await sayAll([{ node: reason, clip: () => clip({ lesson: lesson.lesson, check: index, why: 1 }) }], 0, () => {})) || mine !== talk) return;
+      await listen();
+    };
+    const options = item.options.map((text, choice) => button("option", `${choice + 1}. ${text}`, () => { unlock(); void choose(choice); }));
+    card.append(question, ...options, reason);
+    screen.replaceChildren(card); screen.scrollTop = 0;
+    header();
+    face.hidden = false;
+    buttons();
+    const mine = talk;
+    status(T.talking);
+    if (!(await sayAll([{ node: question, clip: () => clip({ lesson: lesson.lesson, check: index }) }], 0, () => {})) || mine !== talk) return;
+    if (!(await teacherSays("quiz"))) return;
+    await listen();
+  }
+
+  async function openEnd() {
+    interrupt();
+    place = "end"; onward = null;
+    face.hidden = false;
+    status(T.teacher);
+    header();
+    screen.replaceChildren(make("p", "center", T.loading));
+    buttons();
+    const mine = talk;
+    let result;
+    try { result = await post("done", { lesson: lesson.lesson }); }
+    catch {
+      if (mine !== talk) return;
+      screen.replaceChildren(make("p", "center", T.failed));
+      onward = button("red", T.retry, () => { void openEnd(); });
+      buttons();
+      return;
+    }
+    if (mine !== talk) return;
+    screen.replaceChildren(make("h2", "center", result.done ? T.courseDone : T.finished));
+    if (result.done) { const link = make("a", "button red", T.test); link.href = `/?study=${lang}:${encodeURIComponent(slug)}&full=1&test=1`; onward = link; }
+    else onward = button("red", T.nextLesson, () => { unlock(); interrupt(); void load(result.next); });
+    buttons();
+    if (!(await teacherSays("praise"))) return;
+    await listen(1);
+  }
+
+  // ---- opening -------------------------------------------------------------------------------------------------------------------------
+  function problem(error) {
+    toni?.close();
+    face.hidden = true;
+    const link = make("a", "button red", T.signIn);
+    link.href = `${ACCOUNT}#lang=${lang}&course=${encodeURIComponent(slug)}`; link.target = "_top";
+    if (error.status === 401 || error.status === 402) show([make("p", "center", error.said || T.signIn)], [link]);
+    else show([make("p", "center", error.said || T.failed)], [button("red", T.retry, () => { unlock(); void load(); })]);
+  }
+
+  async function load(index) {
+    interrupt();
+    clips.clear();
+    show([make("p", "center", T.loading)]);
+    try { lesson = await get("lesson", index === undefined ? {} : { lesson: index }); }
+    catch (error) { problem(error); return; }
+    openSlide(0);
+    void fetchPhrases();
+  }
+  const fetchPhrases = () => fetchAhead(Object.keys(lesson.phrases).map(phrase => () => clip({ lesson: lesson.lesson, phrase })));
+
+  async function start() {
+    show([make("p", "center", T.loading)]);
+    try { lesson = await get("lesson", {}); }
+    catch (error) { problem(error); return; }
+    place = "start";
+    $("course").textContent = lesson.course;
+    $("where").textContent = `${fill(T.lesson, { n: lesson.lesson + 1, total: lesson.total })} · ${lesson.title}`;
+    const picture = make("div", "frame big"), moving = make("video"); moving.poster = "/kyro-teacher.webp"; moving.autoplay = true; moving.setAttribute("aria-hidden", "true");
+    picture.append(keepMoving(moving));
+    const box = make("div", "center"); box.append(picture, make("p", "", T.teacher));
+    // (the one tap that lets the phone play her voice and hear the learner)
+    show([box], [button("red", T.start, async () => {
+      unlock(); keepAwake();
+      show([box, make("p", "", T.loading)]);
+      moving.play().catch(() => {});
+      await openEars();
+      void fetchPhrases();
+      // (a filmed greeting starts at once; one not filmed yet waits a few seconds for her live face, and no longer)
+      const hello = await clip({ lesson: lesson.lesson, hello: 1 });
+      if (!hello?.video && toni) await Promise.race([toni.connect(), wait(6000)]);
+      openSlide(0);
+    })]);
+    void clip({ lesson: lesson.lesson, hello: 1 });
+  }
+
+  // A locked phone or another app: she stops and the microphone closes; "Go on" is there when the learner comes back.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") loopVideo.play().catch(() => {});
+    if (document.visibilityState !== "hidden" || !lesson || place === "start") return;
+    interrupt(); toni?.close(); status(T.stopped); buttons();
+  });
+
+  // Tell the Koach Learn page around this one that the tutor is answering (it shows "unavailable" when it hears nothing).
+  if (window.parent !== window) {
+    const tell = type => window.parent.postMessage({ type }, "*");
+    const check = () => fetch("/api/healthz", { cache: "no-store" }).then(response => tell(response.ok ? "kyro-ready" : "kyro-down")).catch(() => tell("kyro-down"));
+    check();
+    setInterval(check, 30000);
+  }
+
+  if (slug) void start(); else show([make("p", "center", T.failed)]);
+})();
