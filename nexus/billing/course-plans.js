@@ -8,6 +8,8 @@
 //
 // The costs are planning numbers, set to the safe side:
 //   voice: $0.15 a minute on the full voice model (the owner's OpenAI bill, 4-10 Nov 2026), $0.05 on the mini model (about a third);
+//   the teacher's moving face (a talking-photo service): $0.01 a minute, about 90 cents a course, added to every price on 24 Dec 2026 (owner: "please add any upcharges
+//   to the cost for the user/org"): $1 a course, N1,400, KSh 130;
 //   typed tutoring: $0.20 a course; a course by voice takes about 45 minutes, and each price covers 90, twice that, for learners who need things
 //   explained again; a one-course price is also what an organization pays per learner, and it leaves room for the owner's special (for every 50
 //   learners, 10 more at half price) while the group still keeps $3 a learner (owner, 29 Nov 2026: "i dont want it to revert to texting. it must continue with kyro ... build out the cost to keep kyro working";
@@ -17,6 +19,7 @@
 
 const FX_PER_USD = Object.freeze({ USD: 1, NGN: 1355, KES: 129 }); // naira: official rate 13 Nov 2026; shilling: approximate. Review every 6 months.
 const VOICE_COST_PER_MINUTE = Object.freeze({ mini: 0.05, full: 0.15 });
+const FACE_COST_PER_MINUTE = 0.01;
 const TYPED_COST_PER_COURSE = 0.2;
 const MIN_PROFIT_PER_COURSE = 3;
 const FULL_VOICE_LANGUAGES = Object.freeze(new Set(["ha", "yo", "ig", "am"]));
@@ -56,20 +59,20 @@ function currencyOf(country, level, localCurrency = true) {
 const PLAN_IDS = Object.freeze(["course1", "course3", "course10", "year", "voice"]);
 const PRICE_LISTS = Object.freeze({
   // Level 1, every language (full-model cost)
-  "1|any|USD": { cost: "full", course1: 1900, course3: 5400, course10: 17900, year: 19900, yearMinutes: 900, voice: 2000, voiceMinutes: 60 },
+  "1|any|USD": { cost: "full", course1: 2000, course3: 5700, course10: 18900, year: 20900, yearMinutes: 900, voice: 2100, voiceMinutes: 60 },
   // Level 2, mini-model languages
-  "2|mini|USD": { cost: "mini", course1: 900, course3: 2500, course10: 8000, year: 9900, yearMinutes: 900, voice: 700, voiceMinutes: 60 },
+  "2|mini|USD": { cost: "mini", course1: 1000, course3: 2800, course10: 9000, year: 10900, yearMinutes: 900, voice: 800, voiceMinutes: 60 },
   // Levels 2 and 3 in US dollars, Hausa / Yoruba / Igbo / Amharic (full-model cost)
-  "2|full|USD": { cost: "full", course1: 1900, course3: 5400, course10: 17900, year: 19900, yearMinutes: 900, voice: 2000, voiceMinutes: 60 },
-  "3|full|USD": { cost: "full", course1: 1900, course3: 5400, course10: 17900, year: 19900, yearMinutes: 900, voice: 2000, voiceMinutes: 60 },
+  "2|full|USD": { cost: "full", course1: 2000, course3: 5700, course10: 18900, year: 20900, yearMinutes: 900, voice: 2100, voiceMinutes: 60 },
+  "3|full|USD": { cost: "full", course1: 2000, course3: 5700, course10: 18900, year: 20900, yearMinutes: 900, voice: 2100, voiceMinutes: 60 },
   // Level 3 in US dollars (Level 3 countries other than Nigeria and Kenya), mini-model languages
-  "3|mini|USD": { cost: "mini", course1: 900, course3: 2500, course10: 8000, year: 8000, yearMinutes: 900, voice: 350, voiceMinutes: 30 },
+  "3|mini|USD": { cost: "mini", course1: 1000, course3: 2800, course10: 9000, year: 9000, yearMinutes: 900, voice: 400, voiceMinutes: 30 },
   // Nigeria, in naira
-  "3|mini|NGN": { cost: "mini", course1: 1140000, course3: 3200000, course10: 10650000, year: 10650000, yearMinutes: 900, voice: 420000, voiceMinutes: 30 },
-  "3|full|NGN": { cost: "full", course1: 2470000, course3: 6950000, course10: 22900000, year: 22900000, yearMinutes: 900, voice: 2450000, voiceMinutes: 60 },
+  "3|mini|NGN": { cost: "mini", course1: 1280000, course3: 3620000, course10: 12050000, year: 12050000, yearMinutes: 900, voice: 490000, voiceMinutes: 30 },
+  "3|full|NGN": { cost: "full", course1: 2610000, course3: 7370000, course10: 24300000, year: 24300000, yearMinutes: 900, voice: 2590000, voiceMinutes: 60 },
   // Kenya, in shillings
-  "3|mini|KES": { cost: "mini", course1: 109000, course3: 308000, course10: 1025000, year: 1025000, yearMinutes: 900, voice: 40000, voiceMinutes: 30 },
-  "3|full|KES": { cost: "full", course1: 236000, course3: 667000, course10: 2225000, year: 2225000, yearMinutes: 900, voice: 260000, voiceMinutes: 60 }
+  "3|mini|KES": { cost: "mini", course1: 122000, course3: 347000, course10: 1155000, year: 1155000, yearMinutes: 900, voice: 47000, voiceMinutes: 30 },
+  "3|full|KES": { cost: "full", course1: 249000, course3: 706000, course10: 2355000, year: 2355000, yearMinutes: 900, voice: 273000, voiceMinutes: 60 }
 });
 const COURSES = Object.freeze({ course1: 1, course3: 3, course10: 10, year: Infinity, voice: 0 });
 const COUNTS_AS = Object.freeze({ course1: 1, course3: 3, course10: 10, year: 10, voice: 0 });
@@ -109,7 +112,7 @@ function worstCase(key, id) {
   const amountMinor = list[id];
   const priceUsd = amountMinor / 100 / FX_PER_USD[currency];
   const minutes = id === "year" ? list.yearMinutes : id === "voice" ? list.voiceMinutes : COURSES[id] * MINUTES_PER_COURSE;
-  const costUsd = minutes * VOICE_COST_PER_MINUTE[list.cost] + COUNTS_AS[id] * TYPED_COST_PER_COURSE;
+  const costUsd = minutes * (VOICE_COST_PER_MINUTE[list.cost] + FACE_COST_PER_MINUTE) + COUNTS_AS[id] * TYPED_COST_PER_COURSE;
   const fee = feeUsd(currency, amountMinor);
   const keptUsd = priceUsd - costUsd - fee;
   return Object.freeze({ priceUsd, costUsd, feeUsd: fee, keptUsd, keptPerCourse: COUNTS_AS[id] ? keptUsd / COUNTS_AS[id] : null });
@@ -121,5 +124,5 @@ function formatPrice(amountMinor, currency) {
   return `$${Number.isInteger(value) ? value : value.toFixed(2)}`;
 }
 
-module.exports = Object.freeze({ priceList, planFrom, levelOf, currencyOf, worstCase, feeUsd, formatPrice, PRICE_LISTS, PLAN_IDS, FX_PER_USD, VOICE_COST_PER_MINUTE,
+module.exports = Object.freeze({ priceList, planFrom, levelOf, currencyOf, worstCase, feeUsd, formatPrice, PRICE_LISTS, PLAN_IDS, FX_PER_USD, VOICE_COST_PER_MINUTE, FACE_COST_PER_MINUTE,
   TYPED_COST_PER_COURSE, MIN_PROFIT_PER_COURSE, FULL_VOICE_LANGUAGES, MINUTES_PER_COURSE, COUNTS_AS });

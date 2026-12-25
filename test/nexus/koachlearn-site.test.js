@@ -141,9 +141,9 @@ const ask = (method, route, extra = {}) => handleSite({ method, pathname: `${BAS
 
 test("prices are for where the person lives, and are shown to a visitor", async () => {
   const nigeria = await ask("GET", "prices", { country: "Nigeria", query: { lang: "en" } });
-  assert.equal(nigeria.json.plans.find(plan => plan.id === "course1").price, "$9");
+  assert.equal(nigeria.json.plans.find(plan => plan.id === "course1").price, "$10");
   const us = await ask("GET", "prices", { country: "United States", query: { lang: "en" } });
-  assert.equal(us.json.plans.find(plan => plan.id === "course1").price, "$19");
+  assert.equal(us.json.plans.find(plan => plan.id === "course1").price, "$20");
   assert.equal(us.json.plans.find(plan => plan.id === "year").courses, "all");
 });
 
@@ -164,7 +164,7 @@ test("buying needs a sign-in; the price is worked out here and the payment page 
   const billing = fakeBilling();
   const bought = await ask("POST", "buy", { context, billing, country: "Nigeria", email: "a@example.com", body: { plan: "course1", lang: "en", amount: 1 } });
   assert.equal(bought.json.url, "https://checkout.stripe.com/c/pay/example");
-  assert.equal(bought.json.price, "$9");
+  assert.equal(bought.json.price, "$10");
   assert.deepEqual(billing.calls[0].order, { email: "a@example.com", country: "Nigeria", lang: "en", planId: "course1" });
   assert.equal((await ask("POST", "buy", { context, body: { plan: "free" } })).status, 400);
   assert.equal((await ask("POST", "confirm", { context, body: { provider: "stripe", reference: "cs_test_example000000" } })).json.paid, true);
@@ -188,7 +188,7 @@ test("through the runtime: the signed-in person, their country and email come fr
     return answer;
   };
   assert.deepEqual((await run("GET", "me")).json, { signedIn: false });
-  assert.equal((await run("GET", "prices?lang=en&country=Kenya")).json.plans[0].price, "$9");
+  assert.equal((await run("GET", "prices?lang=en&country=Kenya")).json.plans[0].price, "$10");
   assert.equal((await run("POST", "buy", { plan: "course1" })).status, 401);
   signedIn = { id: "u1", tenantId: "t1", name: "Amina", role: "Standard User", roles: ["standard-user"], permissions: ["tasks:create"], country: "Nigeria", email: "amina@example.com" };
   const bought = await run("POST", "buy", { plan: "course1", lang: "en", country: "United States", email: "other@example.com" });
