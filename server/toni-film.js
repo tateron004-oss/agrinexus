@@ -16,11 +16,12 @@ const AT_ONCE = 3; // the service refuses when many are asked for together
 const RETRY_AFTER_MS = 2 * 60000; // a line that failed is not asked for again for this long
 
 // a whole video with a sound track (a video with no sound would leave the learner with moving lips and silence)
-// Her videos get about a third of the disk they are kept on (never more than 2 GB), so a small disk is not filled and a bigger one is used without a setting.
+// Her videos get up to half the disk they are kept on (never more than 2.5 GB), so a small disk is not filled and a bigger one is used without a setting.
+// (one course filmed in all ten languages is about 1.6 GB; a video dropped for room has to be paid for again: owner, 25 December 2026)
 function roomFor(folder, statfs = fs.statfsSync) {
   let at = folder;
   while (!fs.existsSync(at) && path.dirname(at) !== at) at = path.dirname(at);
-  try { const disk = statfs(at); return Math.min(2000, Math.max(100, Math.floor((disk.blocks * disk.bsize) / 1048576 * 0.32))); } catch { return 300; }
+  try { const disk = statfs(at); return Math.min(2500, Math.max(100, Math.floor((disk.blocks * disk.bsize) / 1048576 * 0.5))); } catch { return 300; }
 }
 
 const isFilm = bytes => bytes.length > 2000 && bytes.subarray(4, 8).toString("latin1") === "ftyp" && bytes.includes("soun");
@@ -28,7 +29,7 @@ const isFilm = bytes => bytes.length > 2000 && bytes.subarray(4, 8).toString("la
 function createToniFilm({ env = process.env, fetchImpl = (...args) => fetch(...args), directory = "", now = Date.now, log = () => {}, pollMs = 1500, giveUpMs = 120000 } = {}) {
   const folder = directory || env.TONI_FILM_DIR || path.join(fs.existsSync("/var/data") ? "/var/data" : os.tmpdir(), "toni-film");
   const maxBytes = Number(env.TONI_FILM_MAX_MB || roomFor(folder)) * 1024 * 1024;
-  const monthlyUsd = Number(env.KOACHLEARN_FILM_MONTHLY_USD ?? 10);
+  const monthlyUsd = Number(env.KOACHLEARN_FILM_MONTHLY_USD ?? 25); // (raised from 10 to film the pilot course in all ten languages, owner, 25 December 2026)
   const key = () => String(env.KOACHLEARN_TEACHER_FACE_KEY || env.SIMLI_API_KEY || "").trim();
   const faceId = () => String(env.KOACHLEARN_TEACHER_FACE_ID || FACE_ID);
   const wanted = new Map(); // id -> the sound, waiting its turn

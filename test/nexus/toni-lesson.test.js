@@ -274,12 +274,12 @@ test("only the lesson's own lines are filmed, and the screen gets the video when
   assert.equal(filmed.length, before, "an answer to a learner is never filmed");
 });
 
-test("her videos take about a third of the disk, and never more than 2 GB", () => {
+test("her videos take up to half the disk, and never more than 2.5 GB", () => {
   const { roomFor } = require("../../server/toni-film.js");
   const disk = gigabytes => () => ({ bsize: 4096, blocks: (gigabytes * 1024 ** 3) / 4096 });
-  assert.equal(roomFor(os.tmpdir(), disk(1)), 327);
-  assert.equal(roomFor(os.tmpdir(), disk(5)), 1638);
-  assert.equal(roomFor(os.tmpdir(), disk(100)), 2000);
+  assert.equal(roomFor(os.tmpdir(), disk(1)), 512);
+  assert.equal(roomFor(os.tmpdir(), disk(5)), 2500);
+  assert.equal(roomFor(os.tmpdir(), disk(100)), 2500);
   assert.equal(roomFor(os.tmpdir(), () => { throw new Error("unknown"); }), 300);
   assert.ok(roomFor(os.tmpdir()) >= 100);
 });
