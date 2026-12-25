@@ -60469,7 +60469,7 @@ async function api(req, res, url) {
     if (!accountableUser(user)) return send(res, 401, { ok: false, reason: "sign-in" });
     if (!perUserRateLimit(req, user, "teacher-face", 30, 60_000, 10)) return send(res, 429, { ok: false, reason: "busy" });
     if (!nexusGenesisVoiceOriginAllowed(req)) return send(res, 403, { ok: false, reason: "origin" });
-    if (!kyroTeacherFace.on()) return send(res, 200, { ok: false, reason: "off" }, { "cache-control": "no-store" });
+    if (process.env.TONI_LIVE_FACE !== "1" || !kyroTeacherFace.on()) return send(res, 200, { ok: false, reason: "off" }, { "cache-control": "no-store" });
     const body = await readBody(req);
     const result = url.pathname.endsWith("/end") ? kyroTeacherFace.end(db, user.id, body.id) : await kyroTeacherFace.start(db, user.id);
     if (result.detail) console.warn("[teacher-face]", result.detail);

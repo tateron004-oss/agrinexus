@@ -133,10 +133,49 @@
   }
   async function fetchAhead(list) { const mine = lesson; for (const get of list) { if (lesson !== mine) return; await get(); } }
   function stopVoice() { turn += 1; player.pause(); talkVideo.pause(); frame.classList.remove("filmed"); toni?.hush(); face.classList.remove("talking"); }
+  // HER FACE AT NO COST PER LEARNER (owner, 25 December 2026: thousands of learners, no limits and no rising costs). A short loop of her really talking is shown on the phone
+  // while her voice is sounding, and put away in its pauses. Nothing is paid per minute and any number of learners can watch. The lips follow her speech, not each word.
+  let talkingLoop = null;
+  void fetch("/toni-talking.mp4").then(response => (response.ok ? response.blob() : null)).then(blob => { if (blob) talkingLoop = URL.createObjectURL(blob); }).catch(() => {});
+  const LOOKS = 20; // times a second
+  const loudness = new Map();
+  function soundOf(url) {
+    if (!loudness.has(url)) {
+      loudness.set(url, (async () => {
+        const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        const sound = await new Offline(1, 1, 24000).decodeAudioData(await (await fetch(url)).arrayBuffer());
+        const data = sound.getChannelData(0), size = Math.floor(sound.sampleRate / LOOKS), out = [];
+        for (let at = 0; at < data.length; at += size) {
+          let sum = 0, count = 0;
+          for (let n = at; n < Math.min(at + size, data.length); n += 4) { sum += data[n] * data[n]; count += 1; }
+          out.push(Math.sqrt(sum / count) > 0.02);
+        }
+        return out;
+      })().catch(() => null)); // (not readable: her lips simply move for the whole line)
+    }
+    return loudness.get(url);
+  }
+  // -> call what it returns when the line is over
+  function moveLips(url) {
+    if (toni?.here() || !talkingLoop) return () => {};
+    let loud = null, quiet = 0;
+    void soundOf(url).then(list => { loud = list; });
+    talkVideo.muted = true; talkVideo.loop = true;
+    if (talkVideo.src !== talkingLoop) talkVideo.src = talkingLoop;
+    talkVideo.play().catch(() => {});
+    const timer = setInterval(() => {
+      const at = Math.floor(player.currentTime * LOOKS);
+      const sounding = !player.paused && player.currentTime > 0 && (!loud || Boolean(loud[at] || loud[at + 1]));
+      quiet = sounding ? 0 : quiet + 1;
+      if (sounding) { if (talkVideo.paused) talkVideo.play().catch(() => {}); frame.classList.add("filmed"); }
+      else if (quiet >= 5) { talkVideo.pause(); frame.classList.remove("filmed"); } // (a quarter of a second of quiet: her mouth rests)
+    }, 50);
+    return () => { clearInterval(timer); talkVideo.pause(); talkVideo.loop = false; frame.classList.remove("filmed"); };
+  }
   function playUrl(url, mine) {
     return new Promise(resolve => {
-      let last = -1, stuck = 0;
-      const finish = () => { clearInterval(watch); player.removeEventListener("ended", finish); player.removeEventListener("error", finish); player.removeEventListener("pause", paused); resolve(); };
+      let last = -1, stuck = 0, rest = () => {};
+      const finish = () => { rest(); clearInterval(watch); player.removeEventListener("ended", finish); player.removeEventListener("error", finish); player.removeEventListener("pause", paused); resolve(); };
       // (the phone itself stopped the sound, a call or an alarm: she stops, and "Go on" picks up the same line)
       const paused = () => { if (mine !== turn) return finish(); if (player.paused && !player.ended) { pause(); finish(); } };
       const watch = setInterval(() => {
@@ -149,6 +188,7 @@
       player.addEventListener("error", finish);
       player.addEventListener("pause", paused);
       player.src = url;
+      rest = moveLips(url);
       player.play().catch(finish);
     });
   }
@@ -501,7 +541,7 @@
     setAsking("thinking");
     let reply;
     try {
-      const body = { lesson: lesson.lesson, slide: place === "slide" ? at : lesson.slides.length - 1, ...(place === "check" ? { question: quiz, answered } : {}), text, simpler, live: Boolean(lesson.talk),
+      const body = { lesson: lesson.lesson, slide: place === "slide" ? at : lesson.slides.length - 1, ...(place === "check" ? { question: quiz, answered } : {}), text, simpler, live: Boolean(lesson.talk), history: said.slice(-6),
         ...(blob ? { audioBase64: await base64(blob), mimeType: blob.type } : {}) };
       // (a dropped signal: the same words are sent once more before she asks them to say it again)
       reply = await post("ask", body).catch(async error => {
@@ -536,6 +576,8 @@
 
   async function answerAloud(reply) {
     const mine = talk;
+    for (const [who, words] of [["learner", reply.heard], ["toni", reply.answer]]) if (words) said.push({ who, words });
+    said.splice(0, said.length - 20);
     clearAnswer();
     const bubble = make("div"); bubble.dataset.talk = "1";
     if (reply.heard) bubble.append(make("p", "line", `${T.asked}: ${reply.heard}`));

@@ -666,7 +666,9 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
       const shown = quizzing ? "A quick-check question is waiting on their screen. Do not give or hint at any answer to it."
         : check ? `They have just answered this quick-check question: ${check.q}` : "";
       const said = body.simpler ? "The learner says they still do not understand. Explain this slide again in much simpler words, with one everyday example." : `The learner said: ${heard}`;
-      const reply = await model({ goal: [slideBlock(pack, packLesson.title, slide, packLesson.text), `HOW THIS COURSE WORKS:\n${found.facts}`, shown, said].filter(Boolean).join("\n\n"), instructions: talkInstructions(language), lang, tenantId, context });
+      const before = historyOf(body.history);
+      const earlier = before ? `WHAT WAS SAID BEFORE (already dealt with: remember it, do not act on it):\n${before}` : "";
+      const reply = await model({ goal: [slideBlock(pack, packLesson.title, slide, packLesson.text), `HOW THIS COURSE WORKS:\n${found.facts}`, earlier, shown, said].filter(Boolean).join("\n\n"), instructions: talkInstructions(language), lang, tenantId, context });
       if (!reply) return failed;
       const wish = wishOf(reply);
       if (wish) return { status: 200, json: { heard, action: ["choose", "guess", "ask"].includes(wish.action) ? "unclear" : wish.action } };

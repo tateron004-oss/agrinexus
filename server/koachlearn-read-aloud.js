@@ -160,7 +160,7 @@ async function encodeMp3(pcm) {
 function createReadAloud({ env = process.env, fetchImpl = fetch, speak = speakWithKyro, encode = encodeMp3, hear = hearBack, directory, prices = [], now = Date.now, log = () => {} } = {}) {
   const folder = directory || env.KOACHLEARN_VOICE_DIR || (env.NEXUS_EXPORT_DIR ? path.join(path.dirname(env.NEXUS_EXPORT_DIR), "koachlearn-voice") : path.join(fs.existsSync("/var/data") ? "/var/data" : require("os").tmpdir(), "koachlearn-voice"));
   const dailyNew = Number(env.KOACHLEARN_VOICE_DAILY_NEW || 6000);
-  const maxBytes = Number(env.KOACHLEARN_VOICE_MAX_MB || 500) * 1024 * 1024;
+  const maxBytes = Number(env.KOACHLEARN_VOICE_MAX_MB || 2500) * 1024 * 1024;
   const monthlyUsd = Number(env.KOACHLEARN_VOICE_MONTHLY_USD ?? 30); // (raised from 10 for the January pilot, owner, 24 December 2026)
   // The month's spending is kept beside the recordings, so a restart does not start it again.
   const spendFile = path.join(folder, "spent.json");
