@@ -607,7 +607,7 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
         const context = user ? requestContext(req, user, isRestrictedFrom) : null;
         const answer = await require("../knowledge/koachlearn-site.js").handleSite({ method: req.method, pathname: url.pathname, query: Object.fromEntries(url.searchParams.entries()),
           body: req.method === "POST" ? await readJson(req) : {}, context, country: String(user?.country || url.searchParams.get("country") || ""), email: String(user?.email || ""),
-          billing: active.courseBilling, records: active.records });
+          billing: active.courseBilling, records: active.records, courseName: async (lang, slug) => (await active.planner?.studyPacks?.load(lang, slug))?.name || "" });
         send(res, answer.status, answer.json, { "cache-control": "no-store" });
       } catch (error) {
         logger.error?.("authoritative.koachlearn_site.failed", { code: error.code || error.name });
