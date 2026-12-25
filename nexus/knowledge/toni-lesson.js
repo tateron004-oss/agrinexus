@@ -14,6 +14,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const study = require("./koachlearn-study.js");
+const { PASS_SHARE, MAX_QUESTIONS } = require("./koachlearn-final-test.js");
 const courseBillingText = require("../billing/course-billing-text.js");
 
 const TEACHER = "Toni";
@@ -107,6 +108,319 @@ function slidesFor({ lang, packLesson, sourceLesson }) {
   ].filter(slide => slide.lines.some(Boolean));
 }
 
+// How every class opens (owner, 24 December 2026: "All classes should start with explaining to the student what they will learning, expectations, and outcomes"; "how the quizes work,
+// when they are will instituted, the grading process what the percentage is required to pass to recieve the certification ... lets not miss the whole process"). Goals, outcomes and
+// lesson names are the course's own; the numbers are read from the course and the final test; these are the teacher's words around them (machine-drafted outside English).
+// ask / next are the screen's own button labels, go is the word she already asks the learner to say.
+const INTRO = Object.freeze({
+  en: {
+    ask: "Ask a question",
+    go: "go on",
+    next: "Next",
+    hello: "Hi, I'm Toni, your AI teacher. I can make mistakes. Tap “{ask}” to stop me at any time.",
+    welcome: "Welcome to {course}",
+    outcome: "By the end of this course, you will be able to: {x}",
+    free: "This first lesson is free. To go on after it, you buy the course.",
+    study: "What you will study",
+    count: "Lessons in this course: {x}.",
+    how: "How each lesson works",
+    how1: "I explain one slide at a time.",
+    how2: "When you do not understand, tap “{ask}”.",
+    how3: "When you are ready, say “{go}” or tap “{next}”.",
+    how4: "You can stop and come back. You start again at the same lesson.",
+    quiz: "Quick questions",
+    quiz1: "At the end of each lesson there are quick questions: {x}.",
+    quiz2: "Say the number of your answer, or tap it.",
+    quiz3: "They are practice. They do not count for your certificate. If you miss one, I explain it.",
+    final: "The final test and your certificate",
+    final1: "After the last lesson there is a final test. Questions: {x}.",
+    final2: "To pass, you need at least {need} right answers out of {x}. That is {share}%.",
+    final3: "When you pass, you give your name and you get your certificate.",
+    final4: "If you do not pass, we go over what you missed. You can try again as often as you need, free.",
+    goal: "In this lesson, our goal is: {x}",
+    expect: "What I ask of you: listen, try it yourself, and answer the quick questions. Tap “{ask}” when something is not clear.",
+    time: "This lesson takes about {x} minutes. Quick questions at the end: {n}.",
+    able: "When we finish, you will be able to: {x}" },
+  es: {
+    ask: "Hacer una pregunta",
+    go: "sigue",
+    next: "Siguiente",
+    hello: "Hola, soy Toni, tu profesora de IA. Puedo equivocarme. Toca «{ask}» para pararme cuando quieras.",
+    welcome: "Te damos la bienvenida a {course}",
+    outcome: "Al terminar este curso podrás: {x}",
+    free: "Esta primera lección es gratis. Para seguir después, compras el curso.",
+    study: "Lo que vas a estudiar",
+    count: "Lecciones de este curso: {x}.",
+    how: "Cómo es cada lección",
+    how1: "Te explico una diapositiva a la vez.",
+    how2: "Cuando no entiendas algo, toca «{ask}».",
+    how3: "Cuando quieras seguir, di «{go}» o toca «{next}».",
+    how4: "Puedes parar y volver. Empiezas otra vez en la misma lección.",
+    quiz: "Preguntas cortas",
+    quiz1: "Al final de cada lección hay preguntas cortas: {x}.",
+    quiz2: "Di el número de tu respuesta, o tócala.",
+    quiz3: "Son de práctica. No cuentan para tu certificado. Si fallas una, te la explico.",
+    final: "El examen final y tu certificado",
+    final1: "Después de la última lección hay un examen final. Preguntas: {x}.",
+    final2: "Para aprobar necesitas al menos {need} respuestas correctas de {x}. Es el {share}%.",
+    final3: "Cuando apruebes, dices tu nombre y recibes tu certificado.",
+    final4: "Si no apruebas, repasamos lo que fallaste. Puedes intentarlo las veces que necesites, gratis.",
+    goal: "En esta lección, nuestra meta es: {x}",
+    expect: "Lo que te pido: escucha, inténtalo tú y responde las preguntas cortas. Toca «{ask}» cuando algo no quede claro.",
+    time: "Esta lección dura unos {x} minutos. Preguntas cortas al final: {n}.",
+    able: "Cuando terminemos, podrás: {x}" },
+  fr: {
+    ask: "Poser une question",
+    go: "continue",
+    next: "Suivant",
+    hello: "Bonjour, je suis Toni, votre enseignante IA. Je peux me tromper. Touchez « {ask} » pour m'arrêter à tout moment.",
+    welcome: "Bienvenue dans le cours {course}",
+    outcome: "À la fin de ce cours, vous saurez : {x}",
+    free: "Cette première leçon est gratuite. Pour continuer ensuite, vous achetez le cours.",
+    study: "Ce que vous allez étudier",
+    count: "Nombre de leçons dans ce cours : {x}.",
+    how: "Comment se passe chaque leçon",
+    how1: "J'explique une diapositive à la fois.",
+    how2: "Quand vous ne comprenez pas, touchez « {ask} ».",
+    how3: "Quand vous êtes prêt, dites « {go} » ou touchez « {next} ».",
+    how4: "Vous pouvez arrêter et revenir. Vous reprenez à la même leçon.",
+    quiz: "Les petites questions",
+    quiz1: "À la fin de chaque leçon, il y a de petites questions : {x}.",
+    quiz2: "Dites le numéro de votre réponse, ou touchez-la.",
+    quiz3: "C'est pour s'entraîner. Elles ne comptent pas pour votre certificat. Si vous en manquez une, je l'explique.",
+    final: "L'examen final et votre certificat",
+    final1: "Après la dernière leçon, il y a un examen final. Nombre de questions : {x}.",
+    final2: "Pour réussir, il faut au moins {need} bonnes réponses sur {x}. C'est {share} %.",
+    final3: "Quand vous réussissez, vous donnez votre nom et vous recevez votre certificat.",
+    final4: "Si vous ne réussissez pas, nous revoyons vos erreurs. Vous pouvez recommencer autant qu'il le faut, gratuitement.",
+    goal: "Dans cette leçon, notre objectif est : {x}",
+    expect: "Ce que je vous demande : écoutez, essayez vous-même et répondez aux petites questions. Touchez « {ask} » quand quelque chose n'est pas clair.",
+    time: "Cette leçon dure environ {x} minutes. Petites questions à la fin : {n}.",
+    able: "Quand nous aurons fini, vous saurez : {x}" },
+  pt: {
+    ask: "Fazer uma pergunta",
+    go: "continue",
+    next: "Próximo",
+    hello: "Olá, sou a Toni, sua professora de IA. Posso errar. Toque em «{ask}» para me parar quando quiser.",
+    welcome: "Boas-vindas ao curso {course}",
+    outcome: "Ao final deste curso, você vai conseguir: {x}",
+    free: "Esta primeira lição é grátis. Para continuar depois, você compra o curso.",
+    study: "O que você vai estudar",
+    count: "Lições deste curso: {x}.",
+    how: "Como é cada lição",
+    how1: "Eu explico um slide de cada vez.",
+    how2: "Quando não entender, toque em «{ask}».",
+    how3: "Quando quiser seguir, diga «{go}» ou toque em «{next}».",
+    how4: "Você pode parar e voltar. Começa de novo na mesma lição.",
+    quiz: "Perguntas curtas",
+    quiz1: "No fim de cada lição há perguntas curtas: {x}.",
+    quiz2: "Diga o número da sua resposta, ou toque nela.",
+    quiz3: "São para praticar. Não contam para o certificado. Se errar uma, eu explico.",
+    final: "A prova final e o seu certificado",
+    final1: "Depois da última lição há uma prova final. Perguntas: {x}.",
+    final2: "Para passar, precisa de pelo menos {need} respostas certas de {x}. São {share}%.",
+    final3: "Quando passar, diga o seu nome e receba o seu certificado.",
+    final4: "Se não passar, revemos o que errou. Pode tentar quantas vezes precisar, de graça.",
+    goal: "Nesta lição, o nosso objetivo é: {x}",
+    expect: "O que peço a você: ouça, experimente e responda às perguntas curtas. Toque em «{ask}» quando algo não estiver claro.",
+    time: "Esta lição leva cerca de {x} minutos. Perguntas curtas no fim: {n}.",
+    able: "Quando terminarmos, você vai conseguir: {x}" },
+  sw: {
+    ask: "Uliza swali",
+    go: "endelea",
+    next: "Mbele",
+    hello: "Habari, mimi ni Toni, mwalimu wako wa AI. Naweza kukosea. Gusa “{ask}” ili unisimamishe wakati wowote.",
+    welcome: "Karibu kwenye kozi ya {course}",
+    outcome: "Mwishoni mwa kozi hii, utaweza: {x}",
+    free: "Somo hili la kwanza ni bure. Ili kuendelea baada yake, unanunua kozi.",
+    study: "Utakachojifunza",
+    count: "Masomo katika kozi hii: {x}.",
+    how: "Kila somo linavyoenda",
+    how1: "Ninaeleza slaidi moja kwa wakati.",
+    how2: "Usipoelewa, gusa “{ask}”.",
+    how3: "Ukiwa tayari, sema “{go}” au gusa “{next}”.",
+    how4: "Unaweza kuacha na kurudi. Utaanza tena kwenye somo lile lile.",
+    quiz: "Maswali mafupi",
+    quiz1: "Mwishoni mwa kila somo kuna maswali mafupi: {x}.",
+    quiz2: "Sema namba ya jibu lako, au uiguse.",
+    quiz3: "Ni ya mazoezi. Hayahesabiwi kwenye cheti chako. Ukikosa moja, nitalieleza.",
+    final: "Mtihani wa mwisho na cheti chako",
+    final1: "Baada ya somo la mwisho kuna mtihani wa mwisho. Maswali: {x}.",
+    final2: "Ili ufaulu, unahitaji angalau majibu {need} sahihi kati ya {x}. Hiyo ni asilimia {share}.",
+    final3: "Ukifaulu, unataja jina lako na kupata cheti chako.",
+    final4: "Usipofaulu, tunapitia uliyokosa. Unaweza kujaribu tena mara nyingi unavyohitaji, bila malipo.",
+    goal: "Katika somo hili, lengo letu ni: {x}",
+    expect: "Ninachokuomba: sikiliza, jaribu mwenyewe, na ujibu maswali mafupi. Gusa “{ask}” pale jambo lisipoeleweka.",
+    time: "Somo hili linachukua kama dakika {x}. Maswali mafupi mwishoni: {n}.",
+    able: "Tukimaliza, utaweza: {x}" },
+  ha: {
+    ask: "Yi tambaya",
+    go: "ci gaba",
+    next: "Gaba",
+    hello: "Sannu, ni ce Toni, malamarku ta AI. Zan iya yin kuskure. Ku taɓa “{ask}” don tsayar da ni a kowane lokaci.",
+    welcome: "Barka da zuwa kwas ɗin {course}",
+    outcome: "A ƙarshen wannan kwas, za ku iya: {x}",
+    free: "Wannan darasi na farko kyauta ne. Don ci gaba bayansa, za ku sayi kwas ɗin.",
+    study: "Abin da za ku koya",
+    count: "Darussa a wannan kwas: {x}.",
+    how: "Yadda kowane darasi yake",
+    how1: "Ina bayyana silaid ɗaya a lokaci guda.",
+    how2: "Idan ba ku fahimta ba, ku taɓa “{ask}”.",
+    how3: "Idan kun shirya, ku ce “{go}” ko ku taɓa “{next}”.",
+    how4: "Kuna iya tsayawa ku dawo. Za ku fara daga darasin da kuka tsaya.",
+    quiz: "Gajerun tambayoyi",
+    quiz1: "A ƙarshen kowane darasi akwai gajerun tambayoyi: {x}.",
+    quiz2: "Ku faɗi lambar amsarku, ko ku taɓa ta.",
+    quiz3: "Na gwaji ne. Ba a ƙidaya su a takardar shaida. Idan kun rasa ɗaya, zan bayyana ta.",
+    final: "Jarabawar ƙarshe da takardar shaidarku",
+    final1: "Bayan darasi na ƙarshe akwai jarabawar ƙarshe. Tambayoyi: {x}.",
+    final2: "Don ku ci, kuna buƙatar aƙalla amsoshi {need} daidai cikin {x}. Wato kashi {share} cikin 100.",
+    final3: "Idan kun ci, ku faɗi sunanku ku karɓi takardar shaidarku.",
+    final4: "Idan ba ku ci ba, za mu sake duba abin da kuka rasa. Kuna iya sake gwadawa sau da yawa, kyauta.",
+    goal: "A wannan darasi, burinmu shi ne: {x}",
+    expect: "Abin da nake nema: ku saurara, ku gwada da kanku, ku amsa gajerun tambayoyi. Ku taɓa “{ask}” idan wani abu bai fito fili ba.",
+    time: "Wannan darasi yana ɗaukar kusan mintuna {x}. Gajerun tambayoyi a ƙarshe: {n}.",
+    able: "Idan mun gama, za ku iya: {x}" },
+  ar: {
+    ask: "اطرح سؤالًا",
+    go: "تابعي",
+    next: "التالي",
+    hello: "مرحبًا، أنا Toni، معلمتك بالذكاء الاصطناعي. قد أخطئ. اضغط «{ask}» لتوقفني في أي وقت.",
+    welcome: "أهلًا بك في دورة {course}",
+    outcome: "في نهاية هذه الدورة ستتمكن من: {x}",
+    free: "هذا الدرس الأول مجاني. للمتابعة بعده، تشتري الدورة.",
+    study: "ما الذي ستدرسه",
+    count: "عدد دروس هذه الدورة: {x}.",
+    how: "كيف يسير كل درس",
+    how1: "أشرح شريحة واحدة في كل مرة.",
+    how2: "عندما لا تفهم، اضغط «{ask}».",
+    how3: "عندما تكون مستعدًا، قل «{go}» أو اضغط «{next}».",
+    how4: "يمكنك التوقف والعودة. ستبدأ من الدرس نفسه.",
+    quiz: "الأسئلة القصيرة",
+    quiz1: "في نهاية كل درس أسئلة قصيرة، وعددها: {x}.",
+    quiz2: "قل رقم إجابتك، أو اضغط عليها.",
+    quiz3: "هي للتدريب ولا تُحسب في شهادتك. إن أخطأت في سؤال، أشرحه لك.",
+    final: "الاختبار النهائي وشهادتك",
+    final1: "بعد الدرس الأخير يوجد اختبار نهائي. عدد الأسئلة: {x}.",
+    final2: "لتنجح تحتاج إلى {need} إجابة صحيحة على الأقل من {x}، أي {share}٪.",
+    final3: "عندما تنجح، تذكر اسمك وتحصل على شهادتك.",
+    final4: "إن لم تنجح، نراجع ما أخطأت فيه. يمكنك إعادة المحاولة كلما احتجت، مجانًا.",
+    goal: "هدفنا في هذا الدرس: {x}",
+    expect: "ما أطلبه منك: استمع، وجرّب بنفسك، وأجب عن الأسئلة القصيرة. اضغط «{ask}» عندما لا يكون شيء واضحًا.",
+    time: "يستغرق هذا الدرس نحو {x} دقائق. عدد الأسئلة القصيرة في آخره: {n}.",
+    able: "عندما ننتهي ستتمكن من: {x}" },
+  am: {
+    ask: "ጥያቄ ይጠይቁ",
+    go: "ቀጥዪ",
+    next: "ቀጣይ",
+    hello: "ሰላም፣ እኔ Toni ነኝ፣ የAI አስተማሪዎ። ልሳሳት እችላለሁ። በማንኛውም ጊዜ ሊያስቆሙኝ «{ask}» የሚለውን ይንኩ።",
+    welcome: "ወደ {course} ኮርስ እንኳን ደህና መጡ",
+    outcome: "በዚህ ኮርስ መጨረሻ ይህን ማድረግ ይችላሉ፦ {x}",
+    free: "ይህ የመጀመሪያ ትምህርት ነፃ ነው። ከዚያ በኋላ ለመቀጠል ኮርሱን ይገዛሉ።",
+    study: "ምን እንደሚማሩ",
+    count: "በዚህ ኮርስ ያሉ ትምህርቶች፦ {x}።",
+    how: "እያንዳንዱ ትምህርት እንዴት እንደሚሄድ",
+    how1: "በአንድ ጊዜ አንድ ስላይድ አብራራለሁ።",
+    how2: "ያልገባዎት ሲኖር «{ask}» የሚለውን ይንኩ።",
+    how3: "ሲዘጋጁ «{go}» ይበሉ ወይም «{next}» ይንኩ።",
+    how4: "አቁመው መመለስ ይችላሉ። ከዚያው ትምህርት ይጀምራሉ።",
+    quiz: "አጫጭር ጥያቄዎች",
+    quiz1: "በእያንዳንዱ ትምህርት መጨረሻ አጫጭር ጥያቄዎች አሉ፦ {x}።",
+    quiz2: "የመልስዎን ቁጥር ይናገሩ ወይም ይንኩት።",
+    quiz3: "ለልምምድ ናቸው። ለሰርተፊኬትዎ አይቆጠሩም። አንዱን ከሳቱ አብራራለሁ።",
+    final: "የመጨረሻ ፈተና እና ሰርተፊኬትዎ",
+    final1: "ከመጨረሻው ትምህርት በኋላ የመጨረሻ ፈተና አለ። ጥያቄዎች፦ {x}።",
+    final2: "ለማለፍ ከ{x} ጥያቄዎች ቢያንስ {need} በትክክል መመለስ አለብዎት። ይህም {share}% ነው።",
+    final3: "ሲያልፉ ስምዎን ይናገራሉ፤ ሰርተፊኬትዎንም ያገኛሉ።",
+    final4: "ካላለፉ የሳቱትን አብረን እንከልሳለን። የፈለጉትን ያህል ጊዜ በነፃ እንደገና መሞከር ይችላሉ።",
+    goal: "በዚህ ትምህርት ግባችን፦ {x}",
+    expect: "ከእርስዎ የምጠብቀው፦ ያዳምጡ፣ ራስዎ ይሞክሩ፣ አጫጭር ጥያቄዎችንም ይመልሱ። ግልጽ ያልሆነ ነገር ሲኖር «{ask}» የሚለውን ይንኩ።",
+    time: "ይህ ትምህርት ወደ {x} ደቂቃ ይወስዳል። በመጨረሻ አጫጭር ጥያቄዎች፦ {n}።",
+    able: "ስንጨርስ ይህን ማድረግ ይችላሉ፦ {x}" },
+  yo: {
+    ask: "Béèrè ìbéèrè",
+    go: "tẹ̀síwájú",
+    next: "Tókàn",
+    hello: "Báwo ni, èmi ni Toni, olùkọ́ AI rẹ. Mo lè ṣe àṣìṣe. Tẹ “{ask}” láti dá mi dúró nígbàkúùgbà.",
+    welcome: "Káàbọ̀ sí ẹ̀kọ́ {course}",
+    outcome: "Ní òpin ẹ̀kọ́ yìí, o máa lè: {x}",
+    free: "Ẹ̀kọ́ àkọ́kọ́ yìí jẹ́ ọ̀fẹ́. Láti tẹ̀síwájú lẹ́yìn rẹ̀, wàá ra kọ́ọ̀sì náà.",
+    study: "Ohun tí o máa kọ́",
+    count: "Àwọn ẹ̀kọ́ nínú kọ́ọ̀sì yìí: {x}.",
+    how: "Bí ẹ̀kọ́ kọ̀ọ̀kan ṣe ń lọ",
+    how1: "Mo ń ṣàlàyé ojú ìwé kan ní ìgbà kan.",
+    how2: "Tí kò bá yé ọ, tẹ “{ask}”.",
+    how3: "Nígbà tí o bá ṣetán, sọ pé “{go}” tàbí tẹ “{next}”.",
+    how4: "O lè dúró kí o sì padà wá. Wàá bẹ̀rẹ̀ láti ẹ̀kọ́ kan náà.",
+    quiz: "Àwọn ìbéèrè kúkúrú",
+    quiz1: "Ní òpin ẹ̀kọ́ kọ̀ọ̀kan, àwọn ìbéèrè kúkúrú wà: {x}.",
+    quiz2: "Sọ nọ́ḿbà ìdáhùn rẹ, tàbí tẹ̀ ẹ́.",
+    quiz3: "Ìdánrawò ni wọ́n. A kò kà wọ́n mọ́ ìwé ẹ̀rí rẹ. Tí o bá ṣì ọ̀kan, màá ṣàlàyé rẹ̀.",
+    final: "Ìdánwò ìkẹyìn àti ìwé ẹ̀rí rẹ",
+    final1: "Lẹ́yìn ẹ̀kọ́ tó gbẹ̀yìn, ìdánwò ìkẹyìn wà. Àwọn ìbéèrè: {x}.",
+    final2: "Láti yege, o nílò ó kéré tán ìdáhùn tó tọ́ {need} nínú {x}. Ìyẹn ni {share}%.",
+    final3: "Tí o bá yege, sọ orúkọ rẹ, wàá sì gba ìwé ẹ̀rí rẹ.",
+    final4: "Tí o kò bá yege, a ó tún ohun tí o ṣì ṣe wò. O lè tún un ṣe bí ìgbà tí o bá fẹ́, lọ́fẹ̀ẹ́.",
+    goal: "Nínú ẹ̀kọ́ yìí, àfojúsùn wa ni: {x}",
+    expect: "Ohun tí mo béèrè lọ́wọ́ rẹ: tẹ́tí sílẹ̀, gbìyànjú rẹ̀ fúnra rẹ, kí o sì dáhùn àwọn ìbéèrè kúkúrú. Tẹ “{ask}” nígbà tí nǹkan kan kò bá yé ọ.",
+    time: "Ẹ̀kọ́ yìí gba ìṣẹ́jú bíi {x}. Àwọn ìbéèrè kúkúrú ní ìparí: {n}.",
+    able: "Nígbà tí a bá parí, o máa lè: {x}" },
+  ig: {
+    ask: "Jụọ ajụjụ",
+    go: "gaa n'ihu",
+    next: "Osote",
+    hello: "Ndewo, abụ m Toni, onye nkuzi AI gị. Enwere m ike imehie. Pịa “{ask}” ka ị kwụsị m mgbe ọ bụla.",
+    welcome: "Nnọọ na ọmụmụ {course}",
+    outcome: "Na ngwụcha ọmụmụ a, ị ga-enwe ike: {x}",
+    free: "Ihe ọmụmụ nke mbụ a bụ n'efu. Iji gaa n'ihu mgbe ọ gasịrị, ị ga-azụ ọmụmụ ahụ.",
+    study: "Ihe ị ga-amụ",
+    count: "Ihe ọmụmụ dị n'ọmụmụ a: {x}.",
+    how: "Otú ihe ọmụmụ ọ bụla si aga",
+    how1: "Ana m akọwa otu mpempe n'otu oge.",
+    how2: "Mgbe ị na-aghọtaghị, pịa “{ask}”.",
+    how3: "Mgbe ị dị njikere, sị “{go}” maọbụ pịa “{next}”.",
+    how4: "Ị nwere ike ịkwụsị ma lọghachi. Ị ga-amalite n'otu ihe ọmụmụ ahụ.",
+    quiz: "Ajụjụ ndị dị mkpirikpi",
+    quiz1: "Na njedebe ihe ọmụmụ ọ bụla, e nwere ajụjụ dị mkpirikpi: {x}.",
+    quiz2: "Kwuo nọmba azịza gị, maọbụ pịa ya.",
+    quiz3: "Ha bụ maka omume. Anaghị agụ ha n'asambodo gị. Ọ bụrụ na ị hie otu, m ga-akọwa ya.",
+    final: "Ule ikpeazụ na asambodo gị",
+    final1: "Mgbe ihe ọmụmụ ikpeazụ gachara, e nwere ule ikpeazụ. Ajụjụ: {x}.",
+    final2: "Iji gafee, ịchọrọ opekata mpe azịza ziri ezi {need} n'ime {x}. Nke ahụ bụ {share}%.",
+    final3: "Mgbe ị gafere, kwuo aha gị, ị ga-enweta asambodo gị.",
+    final4: "Ọ bụrụ na ị gafeghị, anyị ga-eleba anya n'ihe ị hiere. Ị nwere ike ịnwale ọzọ mgbe ọ bụla ịchọrọ, n'efu.",
+    goal: "N'ihe ọmụmụ a, ebumnuche anyị bụ: {x}",
+    expect: "Ihe m na-arịọ gị: gee ntị, nwaa ya onwe gị, zaakwa ajụjụ ndị dị mkpirikpi. Pịa “{ask}” mgbe ihe na-edoghị gị anya.",
+    time: "Ihe ọmụmụ a na-ewe ihe dị ka nkeji {x}. Ajụjụ dị mkpirikpi na njedebe: {n}.",
+    able: "Mgbe anyị gwụchara, ị ga-enwe ike: {x}" }
+});
+const filled = (lang, key, values = {}) => INTRO[lang][key].replace(/\{(\w+)\}/g, (whole, name) => { const value = values[name] ?? INTRO[lang][name]; return value === undefined ? whole : norm(value); });
+const helloOf = lang => filled(lang, "hello");
+// The opening slides. Before the first lesson: what the course gives, what is in it, how a lesson works, the quick questions, and the final test and certificate. Before every lesson:
+// its goal, what is asked of the learner, how long it takes, and what they will be able to do. "about" slides run on by themselves; she stops for questions after "rules" and "intro".
+function openingSlides({ lang, course, source, sourceLesson, packLessons, lesson, free = false }) {
+  const say = (key, values) => filled(lang, key, values);
+  const packLesson = packLessons[lesson];
+  const written = lessonsIn(source).filter(item => item && item.text);
+  const own = sourceLesson && sameLesson(packLesson.title, sourceLesson.title) ? sourceLesson : null;
+  const questions = (packLesson.check || []).length;
+  const intro = { kind: "intro", title: norm(own?.title || packLesson.title), lines: [own?.goal ? say("goal", { x: own.goal }) : "", say("expect"),
+    own?.minutes ? say("time", { x: own.minutes, n: questions }) : "", own?.youCanNow ? say("able", { x: own.youCanNow }) : ""].filter(Boolean) };
+  if (lesson !== 0) return [intro];
+  const names = written.length === packLessons.length ? written.map((item, n) => `${n + 1}. ${norm(item.title)}`) : packLessons.map(item => norm(item.title));
+  const total = Math.min((source?.quiz?.questions || []).length, MAX_QUESTIONS);
+  const about = [
+    { kind: "about", title: say("welcome", { course }), lines: [source?.outcome ? say("outcome", { x: source.outcome }) : "", free ? say("free") : ""].filter(Boolean) },
+    { kind: "about", title: say("study"), lines: [say("count", { x: packLessons.length }), ...names] },
+    { kind: "about", title: say("how"), lines: [say("how1"), say("how2"), say("how3"), say("how4")] },
+    questions ? { kind: "about", title: say("quiz"), lines: [say("quiz1", { x: questions }), say("quiz2"), say("quiz3")] } : null,
+    total ? { kind: "rules", title: say("final"), lines: [say("final1", { x: total }), say("final2", { x: total, need: Math.ceil(total * PASS_SHARE), share: Math.round(PASS_SHARE * 100) }), say("final3"), say("final4")] } : null
+  ];
+  return [...about.filter(slide => slide && slide.lines.length), intro];
+}
+// The same facts, for when a learner asks about the course, the questions, the test or the certificate from any slide.
+const courseFacts = slides => slides.filter(slide => slide.kind === "about" || slide.kind === "rules").map(slide => `${slide.title}: ${slide.lines.join(" ")}`).join("\n");
+
 // ---- what the model is told --------------------------------------------------------------------------------------------------------------
 const noteInstructions = language => [
   `You are ${TEACHER}, an AI teacher. You explain ONE slide to one adult learner who may read slowly, in ${language} only.`,
@@ -122,6 +436,7 @@ const talkInstructions = language => [
   "DO: unclear (noise, a broken fragment, or words not meant for you).",
   "If they are lost or say they do not understand, do not repeat yourself: explain it a different way, with one everyday example.",
   `Otherwise answer them as a warm, patient teacher, in ${language} only, in two or three short sentences of plain everyday words, speaking to them as "you". No lists, symbols or markdown, and no question at the end.`,
+  "A question about the course itself, its quick questions, the final test or the certificate is answered only from HOW THIS COURSE WORKS.",
   "Answer from the slide and the lesson text. If they do not cover it, say it is not in this lesson and, only if you are sure, answer briefly as general knowledge."
 ].join(" ");
 // While a quick-check question is waiting, what the learner said is only sorted here. This step never sees the lesson or the question, so it cannot answer for them.
@@ -201,8 +516,13 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
     if (access.said !== undefined) return fail(402, access.said, "pay");
     if (access.billing?.why === "free-lesson" && wanted > 0) return fail(402, courseBillingText.billingText(lang, "freeDone", { course: pack.name }), "pay");
     const packLesson = lessons[wanted];
-    const sourceLesson = lessonsIn(courseSource(coursesDir, lang, slug)).filter(lesson => lesson && lesson.text)[wanted];
-    return { lang, slug, pack, lessons, lesson: wanted, packLesson, slides: slidesFor({ lang, packLesson, sourceLesson }), progress, saved, tenantId, userId, context };
+    const source = courseSource(coursesDir, lang, slug);
+    const sourceLesson = lessonsIn(source).filter(lesson => lesson && lesson.text)[wanted];
+    // (the opening slides say the goal, so the video's own goal card is not shown a second time)
+    const opening = number => openingSlides({ lang, course: pack.name, source, sourceLesson: lessonsIn(source).filter(item => item && item.text)[number], packLessons: lessons, lesson: number,
+      free: access.billing?.why === "free-lesson" });
+    const slides = [...opening(wanted), ...slidesFor({ lang, packLesson, sourceLesson }).filter(slide => slide.kind !== "start")];
+    return { lang, slug, pack, lessons, lesson: wanted, packLesson, slides, facts: courseFacts(opening(0)), progress, saved, tenantId, userId, context };
   }
 
   async function save(found, { lesson, done }) {
@@ -227,7 +547,7 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
 
   // The words of one of the lesson's own lines, as asked for by its place in the lesson.
   async function lineOf(query, { checks, slide, noteArgs, lang }) {
-    if (query.hello !== undefined) return { text: study.teacherOpening(lang, TEACHER) };
+    if (query.hello !== undefined) return { text: helloOf(lang) };
     if (query.phrase !== undefined) return Object.hasOwn(PHRASES[lang], String(query.phrase)) ? { text: PHRASES[lang][String(query.phrase)] } : { error: "Unknown part." };
     if (query.check !== undefined) {
       const item = checks[Number(query.check)];
@@ -305,7 +625,7 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
       const shown = quizzing ? "A quick-check question is waiting on their screen. Do not give or hint at any answer to it."
         : check ? `They have just answered this quick-check question: ${check.q}` : "";
       const said = body.simpler ? "The learner says they still do not understand. Explain this slide again in much simpler words, with one everyday example." : `The learner said: ${heard}`;
-      const reply = await model({ goal: [slideBlock(pack, packLesson.title, slide, packLesson.text), shown, said].filter(Boolean).join("\n\n"), instructions: talkInstructions(language), lang, tenantId, context });
+      const reply = await model({ goal: [slideBlock(pack, packLesson.title, slide, packLesson.text), `HOW THIS COURSE WORKS:\n${found.facts}`, shown, said].filter(Boolean).join("\n\n"), instructions: talkInstructions(language), lang, tenantId, context });
       if (!reply) return failed;
       const wish = wishOf(reply);
       if (wish) return { status: 200, json: { heard, action: ["choose", "guess", "ask"].includes(wish.action) ? "unclear" : wish.action } };
@@ -338,4 +658,4 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
   return Object.freeze({ handle });
 }
 
-module.exports = Object.freeze({ createToniLesson, slidesFor, courseSource, courseFiles, sentencesOf, LISTEN_FOR, PHRASES, HEADINGS, COURSES_DIR });
+module.exports = Object.freeze({ createToniLesson, slidesFor, openingSlides, courseFacts, helloOf, INTRO, courseSource, courseFiles, sentencesOf, LISTEN_FOR, PHRASES, HEADINGS, COURSES_DIR });

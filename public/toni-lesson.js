@@ -464,8 +464,10 @@
     buttons();
     const following = lesson.slides[at + 1];
     if (following) void fetchAhead([0, ...following.lines.map((_, n) => n + 1)].map(part => () => clip({ lesson: lesson.lesson, slide: at + 1, part })));
-    // (after teaching a slide she asks whether it made sense, and waits)
-    if (lesson.slides[at].kind === "slide") { if (!(await teacherSays("checkin"))) return; }
+    // (the slides about the course run on by themselves, up to the test and certificate, where she stops for questions)
+    if (lesson.slides[at].kind === "about") { await wait(700); if (mine === talk) openSlide(at + 1); return; }
+    // (after the opening, and after teaching a slide, she asks whether it made sense, and waits)
+    if (["rules", "intro", "slide"].includes(lesson.slides[at].kind)) { if (!(await teacherSays("checkin"))) return; }
     await listen();
   }
 
