@@ -96,7 +96,8 @@ services:
     disk:
       name: agrinexus-data
       mountPath: /var/data
-      sizeGB: 5
+      # 25 GB holds Toni's voice for the whole catalogue in ten languages (about 17 GB) and everything else saved here. Render charges $0.25 per GB a month.
+      sizeGB: 25
     envVars:
       - key: NODE_ENV
         value: production

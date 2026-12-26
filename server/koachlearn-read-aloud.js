@@ -160,7 +160,9 @@ async function encodeMp3(pcm) {
 function createReadAloud({ env = process.env, fetchImpl = fetch, speak = speakWithKyro, encode = encodeMp3, hear = hearBack, directory, prices = [], now = Date.now, log = () => {} } = {}) {
   const folder = directory || env.KOACHLEARN_VOICE_DIR || (env.NEXUS_EXPORT_DIR ? path.join(path.dirname(env.NEXUS_EXPORT_DIR), "koachlearn-voice") : path.join(fs.existsSync("/var/data") ? "/var/data" : require("os").tmpdir(), "koachlearn-voice"));
   const dailyNew = Number(env.KOACHLEARN_VOICE_DAILY_NEW || 6000);
-  const maxBytes = Number(env.KOACHLEARN_VOICE_MAX_MB || 2500) * 1024 * 1024;
+  // (the whole catalogue in ten languages is about 17 GB of her voice: at 2.5 GB recordings were thrown away and paid for again, owner, 25 December 2026)
+  const maxBytes = Number(env.KOACHLEARN_VOICE_MAX_MB || 20000) * 1024 * 1024;
+  const SPARE_BYTES = 1024 * 1024 * 1024; // left on the disk for everything else that is saved there
   const monthlyUsd = Number(env.KOACHLEARN_VOICE_MONTHLY_USD ?? 30); // (raised from 10 for the January pilot, owner, 24 December 2026)
   // The month's spending is kept beside the recordings, so a restart does not start it again.
   const spendFile = path.join(folder, "spent.json");
@@ -194,19 +196,40 @@ function createReadAloud({ env = process.env, fetchImpl = fetch, speak = speakWi
     return value;
   }
 
-  // The oldest recordings are dropped when the folder is full.
-  async function makeRoom() {
+  // The recordings not heard for the longest are dropped when the folder is full. The folder is counted once and then added up, so this stays quick with hundreds of
+  // thousands of recordings, and the room is never more than the disk really has.
+  let held = null; // bytes in the folder
+  let trimming = false;
+  async function recordings() {
     const files = [];
     for (const name of (await fs.promises.readdir(folder)).filter(file => file.endsWith(".mp3"))) {
       const stat = await fs.promises.stat(path.join(folder, name)).catch(() => null);
       if (stat) files.push({ name, size: stat.size, at: stat.mtimeMs });
     }
-    let total = files.reduce((sum, file) => sum + file.size, 0);
-    for (const file of files.sort((a, b) => a.at - b.at)) {
-      if (total <= maxBytes) break;
-      await fs.promises.rm(path.join(folder, file.name), { force: true });
-      total -= file.size;
-    }
+    return files;
+  }
+  async function room() {
+    const disk = fs.promises.statfs ? await fs.promises.statfs(folder).catch(() => null) : null;
+    return disk ? Math.min(maxBytes, Math.max(0, held + disk.bavail * disk.bsize - SPARE_BYTES)) : maxBytes;
+  }
+  async function makeRoom(added) {
+    if (held === null) held = (await recordings()).reduce((sum, file) => sum + file.size, 0); // (the new one is already among them)
+    else held += added;
+    if (trimming) return;
+    const limit = await room();
+    if (held <= limit) return;
+    trimming = true;
+    try {
+      const files = await recordings();
+      let total = files.reduce((sum, file) => sum + file.size, 0);
+      // (down to a little under, so it is not done again at the next recording)
+      for (const file of files.sort((a, b) => a.at - b.at)) {
+        if (total <= limit * 0.95) break;
+        await fs.promises.rm(path.join(folder, file.name), { force: true });
+        total -= file.size;
+      }
+      held = total;
+    } finally { trimming = false; }
   }
 
   // One piece of speech: a second try when words went missing, it ran long or it repeated (a third only while it still runs long or repeats).
@@ -237,7 +260,8 @@ function createReadAloud({ env = process.env, fetchImpl = fetch, speak = speakWi
     const bySentence = check && model === FULL_MODEL;
     const file = path.join(folder, `${crypto.createHash("sha256").update([RECORDING_VERSION, VOICE, model, ...(bySentence ? ["by-sentence"] : []), instructions, text].join("\n")).digest("hex").slice(0, 32)}.mp3`);
     const kept = await fs.promises.readFile(file).catch(() => null);
-    if (kept) return { audio: kept };
+    // (heard again, so it is among the last to be dropped)
+    if (kept) { const at = new Date(now()); void fs.promises.utimes?.(file, at, at).catch(() => {}); return { audio: kept }; }
     if (making.has(file)) return making.get(file);
     const today = new Date(now()).toISOString().slice(0, 10);
     if (today !== day) { day = today; made = 0; }
@@ -260,7 +284,7 @@ function createReadAloud({ env = process.env, fetchImpl = fetch, speak = speakWi
       await fs.promises.mkdir(folder, { recursive: true });
       await fs.promises.writeFile(`${file}.part`, audio);
       await fs.promises.rename(`${file}.part`, file);
-      await makeRoom().catch(() => {});
+      await makeRoom(audio.length).catch(() => {});
       return { audio };
     })().catch(() => ({ status: 502 })).finally(() => making.delete(file));
     making.set(file, work);
