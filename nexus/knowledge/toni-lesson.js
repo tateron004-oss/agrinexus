@@ -14,6 +14,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const study = require("./koachlearn-study.js");
+const { createToniTest, ROUTES: TEST_ROUTES } = require("./toni-test.js");
 const { PASS_SHARE, MAX_QUESTIONS } = require("./koachlearn-final-test.js");
 const courseBillingText = require("../billing/course-billing-text.js");
 
@@ -571,7 +572,8 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
     const lessons = study.lessonsOf(pack);
     const progress = await study.readProgress(records, { tenantId, userId });
     const saved = progress?.courses?.[slug] || null;
-    const wanted = query.lesson === undefined || query.lesson === "" || query.lesson === null
+    // ("last": the final test is for whoever may study the whole course, not just a free first lesson)
+    const wanted = query.lesson === "last" ? lessons.length - 1 : query.lesson === undefined || query.lesson === "" || query.lesson === null
       ? (saved ? Math.min(Math.max(Number(saved.lesson) || 0, 0), lessons.length - 1) : 0) : Number(query.lesson);
     if (!Number.isInteger(wanted) || wanted < 0 || wanted >= lessons.length) return fail(404, "Unknown lesson.", "unknown");
     const access = await planner.lessonAccess({ tenantId, userId, context, slug, lesson: wanted, pack, lang });
@@ -623,9 +625,19 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
     return text ? { text } : { error: "Unknown part." };
   }
 
+  // The final test and the certificate, on this same screen (knowledge/toni-test.js)
+  const test = createToniTest({ records, insights, say: spoken, hear: asked => voice.hear(asked), quizOf: (lang, slug) => courseSource(coursesDir, lang, slug)?.quiz,
+    noteLearning: found => planner.noteLearning({ tenantId: found.tenantId, actorId: found.userId }, { name: found.pack.name }, "test") });
+
   async function handle({ method, route, query = {}, body = {}, context }) {
-    const found = await open({ query: method === "POST" ? body : query, context });
+    const testing = TEST_ROUTES.includes(route);
+    const sent = method === "POST" ? body : query;
+    const found = await open({ query: testing ? { ...sent, lesson: "last" } : sent, context });
     if (found.error) return found.error;
+    if (testing) {
+      if (route === "test-heard" && tooMany(found.userId)) return { status: 429, json: { error: "Too many answers at once. Wait a little.", reason: "busy" } };
+      return test.handle({ method, route, query, body, found });
+    }
     const { lang, slug, pack, lesson, packLesson, slides, tenantId, userId } = found;
     const checks = packLesson.check || [];
 

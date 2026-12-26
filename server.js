@@ -61220,7 +61220,7 @@ const staticDelivery = createStaticDelivery({
   extraFiles: { "/vendor/livekit-client/livekit-client.esm.mjs": path.join(ROOT, "node_modules", "livekit-client", "dist", "livekit-client.esm.mjs") }
 });
 
-// "Learn with Toni" (/?study=<language>:<course>) opens her lesson screen, a small page of its own for phones (public/toni-lesson.js). "&full=1" opens the classroom (the final test).
+// "Learn with Toni" (/?study=<language>:<course>) opens her lesson screen, a small page of its own for phones (public/toni-lesson.js). "&test=1" goes to the final test on the same screen; "&full=1" opens the old classroom.
 // TONI_LESSON_SCREEN=0 puts the classroom back.
 function serveStatic(req, res, url) {
   if (url.pathname === "/" && process.env.TONI_LESSON_SCREEN !== "0" && url.searchParams.get("full") !== "1" && /^[a-z]{2}:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(url.searchParams.get("study") || "")) url.pathname = "/toni-lesson.html";
