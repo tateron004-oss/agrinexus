@@ -359,7 +359,7 @@ test("a live conversation knows the lesson, can act on the screen, and is told w
   assert.match(started[0].instructions, /Speak only English/);
   assert.match(started[0].instructions, /THIS IS LESSON 1 OF 2/);
   assert.match(started[0].instructions, /never act on it/);
-  assert.deepEqual(started[0].tools.map(item => item.name), ["go_on", "repeat_slide", "open_lesson", "open_final_test"]);
+  assert.deepEqual(started[0].tools.map(item => item.name), ["go_on", "repeat_slide", "next_slide", "previous_slide", "open_lesson", "open_final_test"]);
   assert.match((await post("talk", { sdp: "v=0", question: 0 })) && started[1].instructions, /never give or hint/);
 });
 

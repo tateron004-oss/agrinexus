@@ -394,6 +394,9 @@
     const call = live; live = null;
     if (!call) return;
     clearTimeout(call.idle); clearInterval(call.watch);
+    call.still?.();
+    // (the server hangs up and counts only the time used; "keepalive" lets it go out even as the page is closing)
+    if (call.id) void fetch(`${API}talk-end`, { method: "POST", keepalive: true, credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ lang, course: slug, lesson: lesson.lesson, id: call.id }) }).catch(() => {});
     call.mic?.getTracks().forEach(track => track.stop());
     try { call.channel?.close(); call.peer?.close(); } catch { /* already gone */ }
     if (call.out) { call.out.srcObject = null; }
@@ -425,6 +428,8 @@
   function doAsked(name, args) {
     if (name === "go_on") return resume();
     if (name === "repeat_slide") { interrupt(); clearAnswer(); return place === "check" ? void openCheck(quiz) : replay(); }
+    if (name === "next_slide") { interrupt(); clearAnswer(); if (place === "slide") return forward(); if (place === "check" && answered) return nextQuestion(); return resume(); }
+    if (name === "previous_slide") { interrupt(); clearAnswer(); return void openSlide(place === "slide" ? Math.max(at - 1, 0) : lesson.slides.length - 1); }
     if (name === "open_lesson") { interrupt(); clearAnswer(); return void load(Math.min(Math.max(Number(args.number) || 1, 1), lesson.total) - 1); }
     if (name === "open_final_test") {
       if (!lesson.done) return status(T.ready);
@@ -451,6 +456,8 @@
       peer.ontrack = event => {
         const stream = event.streams[0];
         out.srcObject = stream; out.play().catch(() => {});
+        // (her lips follow her live voice, worked out on the phone)
+        if (lips && !toni?.here()) { call.still?.(); call.still = lips.follow(stream, ears); }
         // (heard from her face, lips in step, when there is one; straight from the line when there is not: never both, never neither)
         call.watch = setInterval(() => { if (toni?.here()) toni.follow(stream); out.muted = Boolean(toni?.following()); }, 250);
       };
@@ -521,7 +528,7 @@
       await peer.setLocalDescription(await peer.createOffer());
       const made = await post("talk", { lesson: lesson.lesson, slide: place === "slide" ? at : lesson.slides.length - 1, ...(place === "check" ? { question: quiz, answered } : {}), sdp: peer.localDescription.sdp, history: said.slice(-8) });
       if (stale()) return;
-      written = Boolean(made.written); id = made.id;
+      written = Boolean(made.written); id = call.id = made.id;
       await peer.setRemoteDescription({ type: "answer", sdp: made.sdp });
       setTimeout(() => over(T.ready), made.seconds * 1000);
     } catch (error) {

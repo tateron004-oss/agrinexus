@@ -33,25 +33,28 @@
     }
   }
 
+  // how one moment sounds: the sound around `start`, in bands from low to high, and how loud it is
+  const re = new Float64Array(SIZE), im = new Float64Array(SIZE);
+  function rowOf(samples, start) {
+    re.fill(0); im.fill(0);
+    for (let n = 0; n < SIZE; n += 1) re[n] = (samples[start + n] || 0) * (0.5 - 0.5 * Math.cos((2 * Math.PI * n) / (SIZE - 1)));
+    spectrum(re, im);
+    const row = new Array(BANDS + 1);
+    let whole = 1e-9;
+    for (let band = 0; band < BANDS; band += 1) {
+      let sum = 1e-9;
+      for (let bin = EDGES[band]; bin < EDGES[band + 2]; bin += 1) sum += (re[bin] ** 2 + im[bin] ** 2) * (1 - Math.abs(bin - EDGES[band + 1]) / Math.max(1, (EDGES[band + 2] - EDGES[band]) / 2));
+      row[band] = Math.log(Math.max(sum, 1e-9));
+      whole += sum;
+    }
+    row[BANDS] = Math.log(whole);
+    return row;
+  }
+
   // what a line sounds like, one row for every 40 ms, the same however loud the recording is
   function hear(samples, shift = 0) {
-    const count = Math.ceil(samples.length / HOP), rows = [], re = new Float64Array(SIZE), im = new Float64Array(SIZE);
-    for (let at = 0; at < count; at += 1) {
-      re.fill(0); im.fill(0);
-      const start = at * HOP + shift - (SIZE - HOP) / 2;
-      for (let n = 0; n < SIZE; n += 1) re[n] = (samples[start + n] || 0) * (0.5 - 0.5 * Math.cos((2 * Math.PI * n) / (SIZE - 1)));
-      spectrum(re, im);
-      const row = new Array(BANDS + 1);
-      let whole = 1e-9;
-      for (let band = 0; band < BANDS; band += 1) {
-        let sum = 1e-9;
-        for (let bin = EDGES[band]; bin < EDGES[band + 2]; bin += 1) sum += (re[bin] ** 2 + im[bin] ** 2) * (1 - Math.abs(bin - EDGES[band + 1]) / Math.max(1, (EDGES[band + 2] - EDGES[band]) / 2));
-        row[band] = Math.log(Math.max(sum, 1e-9));
-        whole += sum;
-      }
-      row[BANDS] = Math.log(whole);
-      rows.push(row);
-    }
+    const count = Math.ceil(samples.length / HOP), rows = [];
+    for (let at = 0; at < count; at += 1) rows.push(rowOf(samples, at * HOP + shift - (SIZE - HOP) / 2));
     const loudest = rows.map(row => row[BANDS]).sort((a, b) => a - b)[Math.floor(rows.length * 0.95)] || 0;
     for (const row of rows) for (let n = 0; n <= BANDS; n += 1) row[n] = Math.max(-12, row[n] - loudest);
     return rows;
@@ -62,25 +65,28 @@
     return out;
   };
 
+  // the shape the mouth has when this is heard
+  function shapeOf(rows, at, model) {
+    const input = heardWith(rows, at).map((value, n) => (value - model.mean[n]) / model.spread[n]);
+    const hidden = model.w1.map((weights, h) => Math.tanh(weights.reduce((sum, w, n) => sum + w * input[n], model.b1[h])));
+    return model.w2.map((weights, o) => weights.reduce((sum, w, n) => sum + w * hidden[n], model.b2[o]));
+  }
+  // the picture of her mouth that comes closest to it (`near`: the shapes just before, at and just after this moment)
+  function closest(near, model) {
+    const want = near[1].map((value, n) => (near[0][n] + 2 * value + near[2][n]) / 4 * model.lift);
+    let best = 0, least = Infinity;
+    model.mouths.forEach((shape, mouth) => {
+      const far = shape.reduce((sum, value, n) => sum + model.weight[n] * (value - want[n]) ** 2, 0);
+      if (far < least) { least = far; best = mouth; }
+    });
+    return best;
+  }
+
   // the mouth number for every 40 ms of a line
   function mouthsFor(samples, model) {
     const rows = hear(samples, model.shift);
-    const shapes = rows.map((_, at) => {
-      const input = heardWith(rows, at).map((value, n) => (value - model.mean[n]) / model.spread[n]);
-      const hidden = model.w1.map((weights, h) => Math.tanh(weights.reduce((sum, w, n) => sum + w * input[n], model.b1[h])));
-      return model.w2.map((weights, o) => weights.reduce((sum, w, n) => sum + w * hidden[n], model.b2[o]));
-    });
-    return rows.map((row, at) => {
-      if (row[BANDS] < -6.5) return 0; // (quiet: her mouth rests)
-      const near = [shapes[at - 1] || shapes[at], shapes[at], shapes[at + 1] || shapes[at]];
-      const want = near[1].map((value, n) => (near[0][n] + 2 * value + near[2][n]) / 4 * model.lift);
-      let best = 0, least = Infinity;
-      model.mouths.forEach((shape, mouth) => {
-        const far = shape.reduce((sum, value, n) => sum + model.weight[n] * (value - want[n]) ** 2, 0);
-        if (far < least) { least = far; best = mouth; }
-      });
-      return best;
-    });
+    const shapes = rows.map((_, at) => shapeOf(rows, at, model));
+    return rows.map((row, at) => (row[BANDS] < -6.5 ? 0 : closest([shapes[at - 1] || shapes[at], shapes[at], shapes[at + 1] || shapes[at]], model))); // (quiet: her mouth rests)
   }
 
   if (typeof module !== "undefined") { module.exports = { RATE, HOP, BANDS, hear, heardWith, mouthsFor }; return; }
@@ -144,6 +150,50 @@
       requestAnimationFrame(draw);
       return () => { going = false; frame.classList.remove("lips"); };
     }
-    return Object.freeze({ speak, listenTo, ready });
+    // Her lips move with a voice that is arriving live. The sound is listened to as it plays (nothing is added to what the learner hears). -> call what it returns to stop
+    function follow(stream, context) {
+      let going = true, source = null, meter = null, shown = false, rest = 0, loudest = 0, last = 0;
+      const rows = [], shapes = [];
+      try {
+        void context.resume();
+        source = context.createMediaStreamSource(stream);
+        meter = context.createAnalyser(); meter.fftSize = 4096; source.connect(meter);
+      } catch { return () => {}; }
+      const raw = new Float32Array(meter.fftSize), ratio = context.sampleRate / RATE, down = new Float32Array(SIZE);
+      const draw = time => {
+        if (!going) return;
+        requestAnimationFrame(draw);
+        if (!model || loop.readyState < 2 || time - last < (HOP / RATE) * 1000 - 4) return;
+        last = time;
+        meter.getFloatTimeDomainData(raw);
+        // (the newest sound, at the rate the mouths were learned at)
+        const start = Math.max(0, raw.length - Math.ceil(SIZE * ratio));
+        for (let n = 0; n < SIZE; n += 1) {
+          const from = Math.floor(start + n * ratio), to = Math.max(from + 1, Math.floor(start + (n + 1) * ratio));
+          let sum = 0;
+          for (let i = from; i < to; i += 1) sum += raw[i] || 0;
+          down[n] = sum / (to - from);
+        }
+        const row = rowOf(down, 0);
+        const level = row[row.length - 1];
+        loudest = Math.max(level, loudest - 0.03); // (her loudest lately, so that how loud the phone is does not matter)
+        rows.push(row.map(value => Math.max(-12, value - loudest)));
+        if (rows.length > AROUND + 2) rows.shift();
+        // (what comes next is not known yet: the newest moment stands in for it, so her lips do not run late)
+        const now = shapeOf(rows, rows.length - 1, model);
+        shapes.push(now); if (shapes.length > 2) shapes.shift();
+        // (silence: her mouth rests, and after a moment her own listening face is shown again)
+        if (level < -4 || row[row.length - 1] - loudest < -6.5) { rest += 1; if (rest > 8 && shown) { shown = false; frame.classList.remove("lips"); } if (!shown) return; }
+        else rest = 0;
+        const mouth = rest ? 0 : closest([shapes[0], now, now], model);
+        const [dx, dy] = model.head[Math.floor(loop.currentTime * (RATE / HOP)) % model.head.length] || [0, 0];
+        pen.drawImage(loop, 0, 0, model.face, model.face);
+        pen.drawImage(patches[mouth], model.patch.x + dx, model.patch.y + dy);
+        if (!shown) { shown = true; frame.classList.add("lips"); }
+      };
+      void ready.then(ok => { if (ok && going) requestAnimationFrame(draw); });
+      return () => { going = false; frame.classList.remove("lips"); try { source.disconnect(); } catch { /* already gone */ } };
+    }
+    return Object.freeze({ speak, listenTo, follow, ready });
   };
 })();

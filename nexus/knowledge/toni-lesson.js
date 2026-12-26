@@ -476,6 +476,8 @@ const tool = (name, description, properties = {}) => ({ type: "function", name, 
 const TALK_TOOLS = Object.freeze([
   tool("go_on", "Go back to the lesson and carry on from where it stopped. Call it when the learner wants to continue or says they understand."),
   tool("repeat_slide", "Say the slide on the screen again from its start."),
+  tool("next_slide", "Go to the next slide. Call it when the learner asks for the next one or to skip ahead."),
+  tool("previous_slide", "Go back to the slide before this one."),
   tool("open_lesson", "Open another lesson of this course.", { number: { type: "integer", description: "The lesson number, starting at 1." } }),
   tool("open_final_test", "Open the final test. Only when the learner asks for it.")
 ]);
@@ -486,6 +488,7 @@ const talkLiveInstructions = ({ language, pack, lessons, lesson, packLesson, sli
   "If they are lost, do not repeat yourself: explain it another way, with one everyday example.",
   "Help with this course and their learning. For anything else, say kindly that you can help with the lesson, and return to it.",
   "A question about the course, its quick questions, the final test or the certificate is answered only from HOW THIS COURSE WORKS. About the subject, answer from the slide and the lesson text; if they do not cover it, say so, and add general knowledge only if you are sure.",
+  "You are their teacher in the room, not a help page: when they ask for something one of your tools does, do it straight away without asking whether they are sure.",
   "You can do things on their screen only with your tools. Say a few words first, then call the tool. Never say you did something you did not call a tool for. You cannot send messages, set reminders or take payments: say so if asked.",
   waiting ? `A quick-check question is waiting on their screen: never give or hint at its answer. The question: ${waiting}` : "",
   "If nothing has been said yet, ask in one short sentence what they would like to know.",
@@ -586,7 +589,27 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
     const opening = number => openingSlides({ lang, course: pack.name, source, sourceLesson: lessonsIn(source).filter(item => item && item.text)[number], packLessons: lessons, lesson: number,
       free: access.billing?.why === "free-lesson" });
     const slides = [...opening(wanted), ...slidesFor({ lang, packLesson, sourceLesson }).filter(slide => slide.kind !== "start")];
-    return { lang, slug, pack, lessons, lesson: wanted, packLesson, slides, facts: courseFacts(opening(0)), progress, saved, tenantId, userId, context };
+    return { lang, slug, pack, lessons, lesson: wanted, packLesson, slides, facts: courseFacts(opening(0)), progress, saved, tenantId, userId, context, free: access.billing?.why === "free-lesson" };
+  }
+
+  // LIVE TALK HAS A CEILING FOR EACH LEARNER AND COURSE (owner, 25 December 2026: she is to respond as an agent, at a cost that can be planned). Once the minutes are used
+  // she is not silenced: she goes on listening and answering one question at a time, which costs about a cent a question.
+  //   TONI_TALK_MINUTES_PER_COURSE (15), TONI_TALK_FREE_MINUTES (3, on a course's free first lesson)
+  const TALK_RECORD = { recordType: "toni-talk-minutes", workspace: userId => `toni-talk:${userId}` };
+  const LEAST_SECONDS = 30; // less than this is not worth starting
+  async function talkUsed({ tenantId, userId }) {
+    const rows = await records.list({ tenantId, ownerId: userId, workspaceId: TALK_RECORD.workspace(userId), recordType: TALK_RECORD.recordType, limit: 1 }).catch(() => []);
+    return { ...(rows?.[0]?.data?.used || {}) };
+  }
+  async function talkCount({ tenantId, userId, slug }, seconds) {
+    const used = await talkUsed({ tenantId, userId });
+    used[slug] = Math.max(0, (Number(used[slug]) || 0) + seconds);
+    await records.upsertSingleton({ tenantId, ownerId: userId, workspaceId: TALK_RECORD.workspace(userId), recordType: TALK_RECORD.recordType, classification: "standard",
+      data: { used }, provenance: { source: "toni-talk" }, actorId: userId }).catch(() => null);
+  }
+  async function talkLeft(found) {
+    const minutes = Number(found.free ? process.env.TONI_TALK_FREE_MINUTES || 3 : process.env.TONI_TALK_MINUTES_PER_COURSE || 15);
+    return minutes * 60 - (Number((await talkUsed(found))[found.slug]) || 0);
   }
 
   async function save(found, { lesson, done }) {
@@ -645,7 +668,7 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
       await save(found, { lesson, done: false });
       planner.noteLearning({ tenantId, actorId: userId }, { name: pack.name }, "lesson");
       return { status: 200, json: { teacher: TEACHER, course: pack.name, lesson, total: found.lessons.length, title: packLesson.title, done: Boolean(found.saved?.done),
-        slides, talk: Boolean(voice.talk), voiceStop: process.env.TONI_VOICE_STOP !== "0", phrases: PHRASES[lang], checks: checks.map(item => ({ question: item.q, options: item.options })) } };
+        slides, talk: Boolean(voice.talk) && (await talkLeft(found)) >= LEAST_SECONDS, voiceStop: process.env.TONI_VOICE_STOP !== "0", phrases: PHRASES[lang], checks: checks.map(item => ({ question: item.q, options: item.options })) } };
     }
 
     const at = Number(method === "POST" ? body.slide : query.slide);
@@ -734,10 +757,18 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
       const progress = saved?.done ? "THE LEARNER HAS FINISHED EVERY LESSON: the final test is open to them." : "The learner has not finished every lesson yet: the final test opens when they have.";
       const instructions = talkLiveInstructions({ language: study.languageNameOf(lang), pack, lessons: found.lessons, lesson, packLesson, slide, facts: found.facts, progress,
         waiting: check && !body.answered ? check.q : "", history: historyOf(body.history) });
-      const made = await voice.talk.start({ userId, language: lang, sdp: body.sdp, instructions, tools: TALK_TOOLS });
+      const left = await talkLeft(found);
+      if (left < LEAST_SECONDS) return { status: 429, json: { error: "She cannot talk just now.", reason: "used-up" } };
+      const made = await voice.talk.start({ userId, language: lang, sdp: body.sdp, instructions, tools: TALK_TOOLS, seconds: left });
       if (made.error) return { status: made.error === "day" || made.error === "month" ? 429 : 503, json: { error: "She cannot talk just now.", reason: made.error } };
+      await talkCount(found, made.seconds);
       planner.noteLearning({ tenantId, actorId: userId }, { name: pack.name }, "lesson");
       return { status: 200, json: made };
+    }
+    if (method === "POST" && route === "talk-end") {
+      const ended = await voice.talk?.end?.(userId, body.id);
+      if (ended) await talkCount(found, ended.used - ended.length); // (what was not used is given back)
+      return { status: 200, json: { ok: true } };
     }
     if (method === "POST" && route === "say") {
       const language = voice.talk?.mayWrite(userId, body.talk);
