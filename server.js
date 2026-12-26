@@ -372,6 +372,14 @@ async function pgCreateUserHere(fields, space = businessSpaces.currentSpace(), n
   const tenantId = await ensureBusinessTenant(pool, space, name);
   return pgUsers.createUser(pool, { ...fields, tenantId });
 }
+// Toni's live conversations use Kyro's own speech settings for each language (the voice, the model, how a pause is judged).
+let toniTalkMade = null;
+function toniTalkService() {
+  if (!toniTalkMade) toniTalkMade = require("./server/toni-talk.js").createToniTalk({
+    session: (language, userId) => { const { tools, tool_choice, instructions, ...session } = openAiRealtimeSessionConfig({ id: userId }, language); return session; },
+    log: entry => console.warn("[toni talk]", entry.status, entry.why) });
+  return toniTalkMade;
+}
 const authoritativeNexusRuntime = createServerRuntimeAdapter({
   resolveUser: async req => authoritativeRuntimeUser(currentUser(req, await readDb())),
   readJson: readBody,
@@ -385,10 +393,13 @@ const authoritativeNexusRuntime = createServerRuntimeAdapter({
   isRestrictedFrom: userIsRestrictedFrom,
   // Found by the phrase sweep: a danger sign ("I have chest pain") whose tool provider cannot be reached must still be answered in words. Same sentences as the older route; null when the words are not urgent.
   urgentFallback: async (text, authUser) => urgentWordsWithoutProvider(text, authUser),
-  // Toni's lesson screen: her lines are kept recordings in Kyro's voice, each also kept as a video of her saying it; a learner's spoken question is written down by the same transcriber as everywhere else.
+  // Toni's lesson screen: her lines are kept recordings in Kyro's voice; her lips follow them on the learner's phone (public/toni-mouth.js), and a learner's spoken question is written down by the same transcriber as everywhere else.
   lessonVoice: {
     say: (language, text) => readAloudService().say(language, text),
-    film: audio => toniFilmService().of(audio),
+    // (The videos filmed on 24-25 December run a fifth of a second or more behind their own sound, unevenly, so they are no longer played; TONI_FILM_PLAY=1 brings them back.)
+    film: process.env.TONI_FILM_PLAY === "1" ? audio => toniFilmService().of(audio) : null,
+    // (Toni answering live, like Kyro, within each learner's minutes: server/toni-talk.js. TONI_TALK=0 turns it off.)
+    get talk() { return process.env.TONI_TALK !== "0" ? toniTalkService() : null; },
     hear: async ({ audioBase64, mimeType, language, words }) => (await openAiTranscribeAudio({ audioBase64, mimeType, words, filename: /mp4|m4a|aac/.test(mimeType) ? "question.mp4" : /ogg/.test(mimeType) ? "question.ogg" : "question.webm", language }))?.transcript || ""
   }
 });
@@ -53770,7 +53781,8 @@ async function api(req, res, url) {
   const kyroSignUp = url.pathname === "/api/auth/signup";
   if ((kyroSignUp || url.pathname === "/api/koachlearn/signup") && req.method === "POST") {
     if (businessSpaces.currentSpace() !== businessSpaces.DEFAULT_SPACE) return send(res, 409, { error: "That email already has an account.", code: "exists" });
-    if (!authRateLimit(req, "koachlearn-signup", 30, 3_600_000) || !rateBucketCheck("auth:koachlearn-signup:all", 300, 3_600_000)) return send(res, 429, { error: "Too many tries. Wait a little and try again.", code: "busy" });
+    // (100 an hour from one internet connection: a pilot class of 25 signs up together on one Wi-Fi, typos and all; owner, 25 December 2026)
+    if (!authRateLimit(req, "koachlearn-signup", 100, 3_600_000) || !rateBucketCheck("auth:koachlearn-signup:all", 300, 3_600_000)) return send(res, 429, { error: "Too many tries. Wait a little and try again.", code: "busy" });
     const body = await readBody(req);
     const name = businessSpaces.cleanName(body.name);
     const email = teamManagement.emailKey(body.email);
@@ -60459,7 +60471,7 @@ async function api(req, res, url) {
     if (!accountableUser(user)) return send(res, 401, { ok: false, reason: "sign-in" });
     if (!perUserRateLimit(req, user, "teacher-face", 30, 60_000, 10)) return send(res, 429, { ok: false, reason: "busy" });
     if (!nexusGenesisVoiceOriginAllowed(req)) return send(res, 403, { ok: false, reason: "origin" });
-    if (!kyroTeacherFace.on()) return send(res, 200, { ok: false, reason: "off" }, { "cache-control": "no-store" });
+    if (process.env.TONI_LIVE_FACE !== "1" || !kyroTeacherFace.on()) return send(res, 200, { ok: false, reason: "off" }, { "cache-control": "no-store" });
     const body = await readBody(req);
     const result = url.pathname.endsWith("/end") ? kyroTeacherFace.end(db, user.id, body.id) : await kyroTeacherFace.start(db, user.id);
     if (result.detail) console.warn("[teacher-face]", result.detail);
@@ -61209,7 +61221,7 @@ const staticDelivery = createStaticDelivery({
   extraFiles: { "/vendor/livekit-client/livekit-client.esm.mjs": path.join(ROOT, "node_modules", "livekit-client", "dist", "livekit-client.esm.mjs") }
 });
 
-// "Learn with Toni" (/?study=<language>:<course>) opens her lesson screen, a small page of its own for phones (public/toni-lesson.js). "&full=1" opens the classroom (the final test).
+// "Learn with Toni" (/?study=<language>:<course>) opens her lesson screen, a small page of its own for phones (public/toni-lesson.js). "&test=1" goes to the final test on the same screen; "&full=1" opens the old classroom.
 // TONI_LESSON_SCREEN=0 puts the classroom back.
 function serveStatic(req, res, url) {
   if (url.pathname === "/" && process.env.TONI_LESSON_SCREEN !== "0" && url.searchParams.get("full") !== "1" && /^[a-z]{2}:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(url.searchParams.get("study") || "")) url.pathname = "/toni-lesson.html";

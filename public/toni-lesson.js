@@ -20,6 +20,8 @@
   const asked = /^([a-z]{2}):([a-z0-9-]+)$/.exec(new URLSearchParams(location.search).get("study") || "");
   const lang = asked && WORDS[asked[1]] ? asked[1] : "en";
   const slug = asked ? asked[2] : "";
+  // (a link to the final test itself)
+  const wantsTest = new URLSearchParams(location.search).get("test") === "1";
   const T = WORDS[lang];
   const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, name) => values[name]);
   const $ = id => document.getElementById(id);
@@ -81,15 +83,15 @@
       };
       const watch = setInterval(() => {
         if (mine !== turn) return finish(true);
-        stuck = talkVideo.currentTime === last ? stuck + 1 : 0;
+        stuck = !held && talkVideo.currentTime === last ? stuck + 1 : 0;
         last = talkVideo.currentTime;
         if (stuck >= (seen ? 10 : 4)) finish(seen);
       }, 1000);
-      talkVideo.onplaying = () => { if (mine !== turn) return; seen = true; frame.classList.add("filmed"); };
+      talkVideo.onplaying = () => { if (mine !== turn) return; seen = true; frame.classList.add("filmed"); voice = talkVideo; void hearOver(); };
       talkVideo.onended = () => finish(true);
       talkVideo.onerror = () => finish(false);
       // (the phone itself stopped it, a call or an alarm: she stops, and "Go on" picks up the same line)
-      talkVideo.onpause = () => { if (mine !== turn) return finish(true); if (!talkVideo.ended) { pause(); finish(true); } };
+      talkVideo.onpause = () => { if (mine !== turn) return finish(true); if (held === talkVideo) return; if (!talkVideo.ended) { pause(); finish(true); } };
       talkVideo.muted = false;
       talkVideo.src = url;
       talkVideo.play().catch(() => finish(false));
@@ -101,9 +103,11 @@
     if (mine !== turn) return;
     const url = await line.sound();
     if (!url || mine !== turn) return;
+    // (lips on every line: wait a moment for her face)
+    if (toni && !toni.here()) await Promise.race([toni.connect(), wait(5000)]);
+    if (mine !== turn) return;
     if (toni?.here() && (await toni.say(url, () => mine !== turn))) return;
     if (mine !== turn) return;
-    void toni?.connect(); // (for the next line: a line is never switched part way through)
     await playUrl(url, mine);
   }
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -125,21 +129,25 @@
     return clips.get(url);
   }
   async function clip(extra) {
-    const sound = () => fetched("audio", extra, 6);
+    const sound = () => fetched("audio", extra, 6).then(url => { if (url) void lips?.listenTo(url); return url; });
     const video = extra.said === undefined ? await fetched("video", extra, 1) : null;
     return video || (await sound()) ? { video, sound } : null;
   }
   async function fetchAhead(list) { const mine = lesson; for (const get of list) { if (lesson !== mine) return; await get(); } }
-  function stopVoice() { turn += 1; player.pause(); talkVideo.pause(); frame.classList.remove("filmed"); toni?.hush(); face.classList.remove("talking"); }
+  function stopVoice() { turn += 1; held = null; deaf = false; player.pause(); talkVideo.pause(); frame.classList.remove("filmed"); toni?.hush(); face.classList.remove("talking"); }
+  // HER FACE AT NO COST PER LEARNER (owner, 25 December 2026: thousands of learners, and her lips must match what she says). public/toni-mouth.js listens to the line on
+  // the phone and lays the right mouth on her listening loop as it is said. Nothing is paid per minute and any number of learners can watch.
+  const lips = window.createToniMouth?.({ canvas: $("lips"), loop: loopVideo, frame });
+  const moveLips = url => (lips && !toni?.here() ? lips.speak(url, player) : () => {}); // -> call what it returns when the line is over
   function playUrl(url, mine) {
     return new Promise(resolve => {
-      let last = -1, stuck = 0;
-      const finish = () => { clearInterval(watch); player.removeEventListener("ended", finish); player.removeEventListener("error", finish); player.removeEventListener("pause", paused); resolve(); };
+      let last = -1, stuck = 0, rest = () => {};
+      const finish = () => { rest(); clearInterval(watch); player.removeEventListener("ended", finish); player.removeEventListener("error", finish); player.removeEventListener("pause", paused); resolve(); };
       // (the phone itself stopped the sound, a call or an alarm: she stops, and "Go on" picks up the same line)
-      const paused = () => { if (mine !== turn) return finish(); if (player.paused && !player.ended) { pause(); finish(); } };
+      const paused = () => { if (mine !== turn) return finish(); if (held === player) return; if (player.paused && !player.ended) { pause(); finish(); } };
       const watch = setInterval(() => {
         if (mine !== turn) return finish();
-        stuck = player.currentTime === last ? stuck + 1 : 0;
+        stuck = !held && player.currentTime === last ? stuck + 1 : 0;
         last = player.currentTime;
         if (stuck >= 10) finish();
       }, 1000);
@@ -147,7 +155,9 @@
       player.addEventListener("error", finish);
       player.addEventListener("pause", paused);
       player.src = url;
-      player.play().catch(finish);
+      rest = moveLips(url);
+      voice = player;
+      player.play().then(() => { if (mine === turn) void hearOver(); }).catch(finish);
     });
   }
   // Says the items in order from `from`, lighting each one up. -> true when all were said, false when stopped part way.
@@ -163,7 +173,7 @@
       if (item.node) { item.node.classList.add("on"); item.node.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
       const said = await item.clip();
       if (mine !== turn) { if (item.node) item.node.classList.remove("on"); return false; }
-      if (said) { face.classList.add("talking"); $("state").textContent = T.talking; await speak(said, mine); }
+      if (said) { face.classList.add("talking"); $("state").textContent = T.talking; saying = item.node ? item.node.textContent : $("course").textContent; deaf = Boolean(item.deaf); if (deaf) overClose(); await speak(said, mine); deaf = false; }
       else { silent += 1; $("state").textContent = T.noVoice; await wait(Math.min(1200 + (item.node?.textContent.length || 20) * 55, 7000)); }
       face.classList.remove("talking");
       if (item.node) item.node.classList.remove("on");
@@ -186,7 +196,8 @@
   let answered = false;    // the quick-check question on the screen has been answered
   let choose = null;       // answers it
   let onward = null;       // at the end of a lesson: goes to the next one
-  let place = "start";     // start | slide | check | end
+  let place = "start";     // start | slide | check | end | test
+  let testRow = [];        // the buttons of the test screen
   let talk = 0;            // one conversation turn; anything that moves the lesson starts a new one, so a late answer is dropped
   let lock = null;
   const keepAwake = () => { if (navigator.wakeLock && !lock) navigator.wakeLock.request("screen").then(value => { lock = value; value.addEventListener("release", () => { lock = null; }); }).catch(() => {}); };
@@ -221,6 +232,7 @@
   // -> the recording, or null when nothing was said
   async function record() {
     stopListening(false);
+    overClose();
     const mine = talk;
     let stream;
     try {
@@ -271,9 +283,273 @@
     });
   }
 
+  // ---- speaking over her ----------------------------------------------------------------------------------------------------------------
+  // (owner, 25 December 2026: "can i use my voice to tell her to stop?") While her voice sounds the microphone stays open, with the phone's echo cancelling. When the
+  // learner speaks she pauses where she is; if it turns out to be nothing (a noise, or her own voice coming back) she carries on from that spot.
+  let voice = null;     // what her voice is coming from
+  let held = null;      // paused there to hear the learner
+  let saying = "";      // the words she is on
+  let openMic = null;   // the microphone that is open while she talks
+  let falseAlarms = 0;  // noises in a row: after three she stops listening over herself until the next slide
+  let deaf = false;     // she is saying the word that stops her: she does not listen for it in her own voice
+  // the welcome that names that word is only for a learner whose microphone she can hear
+  const welcome = () => ({ lesson: lesson.lesson, hello: mayListen && lesson.voiceStop !== false ? "say" : 1 });
+  const overClose = () => { const was = openMic; openMic = null; was?.close?.(); };
+
+  async function hearOver() {
+    if (openMic || deaf || !mayListen || !ears || !window.MediaRecorder || lesson?.voiceStop === false || falseAlarms >= 3 || asking !== "idle") return;
+    const me = openMic = {};
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+    catch { if (openMic === me) openMic = null; return; }
+    if (openMic !== me) { stream.getTracks().forEach(track => track.stop()); return; }
+    let meter, source;
+    try { void ears.resume(); meter = ears.createAnalyser(); meter.fftSize = 2048; source = ears.createMediaStreamSource(stream); source.connect(meter); }
+    catch { stream.getTracks().forEach(track => track.stop()); openMic = null; return; }
+    const samples = new Uint8Array(meter.fftSize);
+    const level = () => { meter.getByteTimeDomainData(samples); return samples.reduce((top, value) => Math.max(top, Math.abs(value - 128)), 0); };
+    const type = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find(name => MediaRecorder.isTypeSupported?.(name)) || "";
+    let recorder = null, pieces = [], age = 0;
+    const begin = () => {
+      const mine = pieces = [];
+      recorder = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+      recorder.addEventListener("dataavailable", event => { if (event.data.size) mine.push(event.data); });
+      recorder.start(); age = 0;
+    };
+    const shut = () => { clearInterval(timer); stream.getTracks().forEach(track => track.stop()); source.disconnect(); };
+    me.close = () => { shut(); try { if (recorder.state !== "inactive") recorder.stop(); } catch { /* already stopped */ } };
+    let passed = 0, room = 0, hits = 0, spoke = false, quiet = 0, lasted = 0;
+    const finish = send => {
+      if (recording?.finish !== finish) return;
+      recording = null;
+      clearInterval(timer);
+      if (openMic === me) openMic = null;
+      if (!send) return me.close();
+      recorder.addEventListener("stop", () => { shut(); void saidOver(new Blob(pieces, { type: recorder.mimeType || type })); }, { once: true });
+      recorder.stop();
+    };
+    const timer = setInterval(() => {
+      if (openMic !== me && recording?.finish !== finish) return me.close();
+      const now = level();
+      passed += 50; age += 50;
+      // (her own voice left over in the microphone, and the room, set how loud the learner must be)
+      const loud = Math.min(Math.max(room * 2, 14) * (1 + falseAlarms * 0.4), 48);
+      if (spoke) {
+        lasted += 50;
+        quiet = now > loud * 0.7 ? 0 : quiet + 50;
+        if (quiet >= 1200 || lasted >= 15000) finish(true);
+        return;
+      }
+      if (passed <= 560) { room = Math.max(room, Math.min(now, 24)); return; }
+      hits = now > loud ? hits + 1 : Math.max(hits - 0.34, 0);
+      const sounding = voice && !voice.paused && !voice.ended;
+      if (hits >= 3 && sounding) {
+        spoke = true;
+        held = voice; held.pause();
+        frame.classList.remove("filmed");
+        face.classList.remove("talking");
+        recording = { finish };
+        status(T.yourTurn);
+        setAsking("listening");
+      } else if (age >= 4000 && now <= loud) { try { recorder.stop(); begin(); } catch { /* keeps the one it has */ } }
+    }, 50);
+    begin();
+  }
+
+  function goOnSpeaking() {
+    const where = held; held = null;
+    if (!where) return;
+    face.classList.add("talking");
+    status(T.talking);
+    buttons();
+    where.play().then(() => hearOver()).catch(() => pause());
+  }
+
+  async function saidOver(blob) {
+    const mine = talk;
+    setAsking("thinking");
+    status(T.thinking);
+    let reply = null;
+    try {
+      reply = await post("ask", { lesson: lesson.lesson, slide: place === "slide" ? at : lesson.slides.length - 1, ...(place === "check" ? { question: quiz, answered } : {}), text: "", over: true, saying, live: Boolean(lesson.talk), history: said.slice(-6),
+        audioBase64: await base64(blob), mimeType: blob.type });
+    } catch { /* not understood this time: she carries on */ }
+    if (mine !== talk || !held) return;
+    setAsking("idle");
+    if (!reply || reply.action === "carry-on") { falseAlarms += 1; return goOnSpeaking(); }
+    falseAlarms = 0;
+    interrupt();
+    buttons();
+    return act(reply);
+  }
+
+  // ---- talking like Kyro ----------------------------------------------------------------------------------------------------------------
+  // The lesson is filmed; when the learner wants to talk, this is a live conversation: they speak when they like, she stops when they do, she remembers what was said,
+  // and she can go on with the lesson, say a slide again, open a lesson or the final test. It ends itself after a quiet spell, and the server ends it after a few minutes.
+  const QUIET_MS = 25000;
+  const said = []; // what was said today in these conversations, so she does not forget between them
+  let live = null;
+
+  function endLive() {
+    const call = live; live = null;
+    if (!call) return;
+    clearTimeout(call.idle); clearInterval(call.watch);
+    call.still?.();
+    // (the server hangs up and counts only the time used; "keepalive" lets it go out even as the page is closing)
+    if (call.id) void fetch(`${API}talk-end`, { method: "POST", keepalive: true, credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ lang, course: slug, lesson: lesson.lesson, id: call.id }) }).catch(() => {});
+    call.mic?.getTracks().forEach(track => track.stop());
+    try { call.channel?.close(); call.peer?.close(); } catch { /* already gone */ }
+    if (call.out) { call.out.srcObject = null; }
+    toni?.unfollow();
+    face.classList.remove("talking", "hearing");
+    asking = "idle";
+  }
+
+  function bubbleFor(who, words) {
+    if (!words) return;
+    said.push({ who, words }); if (said.length > 20) said.shift();
+    let holder = screen.querySelector("[data-talk]");
+    if (!holder) { holder = make("div"); holder.dataset.talk = "1"; screen.append(holder); }
+    const line = make("p", who === "toni" ? "note" : "line", who === "toni" ? words : `${T.asked}: ${words}`);
+    holder.append(line);
+    while (holder.children.length > 4) holder.firstChild.remove();
+    line.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  // Back to the lesson where it was.
+  function resume() {
+    interrupt(); clearAnswer();
+    // (she has just said so herself, or the learner tapped to go on: no second "let's go on")
+    if (place === "slide") return finished ? forward() : void speakFrom(line);
+    if (place === "check") return answered ? nextQuestion() : void openCheck(quiz);
+    buttons();
+  }
+
+  function doAsked(name, args) {
+    if (name === "go_on") return resume();
+    if (name === "repeat_slide") { interrupt(); clearAnswer(); return place === "check" ? void openCheck(quiz) : replay(); }
+    if (name === "next_slide") { interrupt(); clearAnswer(); if (place === "slide") return forward(); if (place === "check" && answered) return nextQuestion(); return resume(); }
+    if (name === "previous_slide") { interrupt(); clearAnswer(); return void openSlide(place === "slide" ? Math.max(at - 1, 0) : lesson.slides.length - 1); }
+    if (name === "open_lesson") { interrupt(); clearAnswer(); return void load(Math.min(Math.max(Number(args.number) || 1, 1), lesson.total) - 1); }
+    if (name === "open_final_test") {
+      if (!lesson.done) return status(T.ready);
+      endLive(); void openTest();
+    }
+  }
+
+  async function talkLive(first = "") {
+    interrupt();
+    const mine = talk;
+    asking = "live"; status(T.thinking); buttons();
+    const call = live = { idle: 0, watch: 0, wanted: null };
+    const stale = () => live !== call || mine !== talk;
+    const over = message => { if (stale()) return; endLive(); status(message || T.ready); buttons(); };
+    const quietFrom = () => { clearTimeout(call.idle); call.idle = setTimeout(() => over(T.ready), QUIET_MS); };
+    try {
+      call.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      if (stale()) { call.mic.getTracks().forEach(track => track.stop()); return; }
+      mayListen = true;
+      void toni?.connect();
+      const peer = call.peer = new RTCPeerConnection();
+      call.mic.getTracks().forEach(track => peer.addTrack(track, call.mic));
+      const out = call.out = new Audio(); out.autoplay = true;
+      peer.ontrack = event => {
+        const stream = event.streams[0];
+        out.srcObject = stream; out.play().catch(() => {});
+        // (her lips follow her live voice, worked out on the phone)
+        if (lips && !toni?.here()) { call.still?.(); call.still = lips.follow(stream, ears); }
+        // (heard from her face, lips in step, when there is one; straight from the line when there is not: never both, never neither)
+        call.watch = setInterval(() => { if (toni?.here()) toni.follow(stream); out.muted = Boolean(toni?.following()); }, 250);
+      };
+      const channel = call.channel = peer.createDataChannel("oai-events");
+      const send = event => { if (channel.readyState === "open") channel.send(JSON.stringify(event)); };
+      let written = false, id = "";
+      channel.onopen = () => {
+        if (stale()) return;
+        if (first) { send({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text: first }] } }); bubbleFor("learner", first); }
+        // (her opening words can never do anything on the screen: nothing has been asked yet)
+        send({ type: "response.create", ...(first ? {} : { response: { tool_choice: "none" } }) });
+        status(T.yourTurn); quietFrom();
+      };
+      // (a language whose live voice is not good enough writes her words, and they are said in her recorded voice, a sentence at a time so that she starts sooner)
+      const voiced = async piece => {
+        for (let go = 0; go < 2; go += 1) {
+          const response = await fetch(`${API}say`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ lang, course: slug, lesson: lesson.lesson, talk: id, text: piece }), signal: within(30000) }).catch(() => null);
+          if (response?.ok) return URL.createObjectURL(await response.blob());
+          if (response?.status === 404) break;
+        }
+        return "";
+      };
+      const sayWritten = async words => {
+        const pieces = words.split(/(?<=[.!?؟።])\s+/).reduce((list, piece) => { if (list.length && (list[list.length - 1].length < 25 || piece.length < 12)) list[list.length - 1] += ` ${piece}`; else list.push(piece); return list; }, []).map(voiced);
+        const track = call.mic.getAudioTracks()[0];
+        if (track) track.enabled = false; // (so she does not hear herself: the Stop button is how she is stopped here)
+        const own = ++turn;
+        clearTimeout(call.idle); call.aloud = true; buttons();
+        for (const next of pieces) {
+          const url = await next;
+          if (stale() || own !== turn) break;
+          if (!url) continue; // (her words are on the screen all the same)
+          face.classList.add("talking"); status(T.talking);
+          await speak({ sound: async () => url }, own);
+          URL.revokeObjectURL(url);
+        }
+        face.classList.remove("talking"); call.aloud = false;
+        if (track) track.enabled = true;
+        if (stale()) return;
+        buttons();
+        if (call.wanted) return void doAsked(...call.wanted);
+        status(T.yourTurn); quietFrom();
+      };
+      channel.onmessage = message => {
+        if (stale()) return;
+        let event; try { event = JSON.parse(message.data); } catch { return; }
+        const type = event.type || "";
+        if (type === "input_audio_buffer.speech_started") { clearTimeout(call.idle); toni?.quiet(); face.classList.remove("talking"); face.classList.add("hearing"); status(T.yourTurn); }
+        else if (type === "input_audio_buffer.speech_stopped") { face.classList.remove("hearing"); status(T.thinking); }
+        else if (type === "conversation.item.input_audio_transcription.completed") bubbleFor("learner", String(event.transcript || "").trim());
+        else if (type === "output_audio_buffer.started") { clearTimeout(call.idle); face.classList.add("talking"); status(T.talking); }
+        else if (type === "output_audio_buffer.stopped" || type === "output_audio_buffer.cleared") {
+          face.classList.remove("talking");
+          if (call.wanted) return void setTimeout(() => { if (!stale()) doAsked(...call.wanted); }, 900);
+          status(T.yourTurn); quietFrom();
+        }
+        else if (type === "response.done") {
+          const items = event.response?.output || [];
+          const words = items.flatMap(item => item.content || []).map(part => part.transcript || part.text || "").join(" ").trim();
+          bubbleFor("toni", words);
+          const asked = items.find(item => item.type === "function_call");
+          if (asked) { let args = {}; try { args = JSON.parse(asked.arguments || "{}"); } catch { /* none */ } call.wanted = [asked.name, args]; }
+          if (written && words) void sayWritten(words);
+          else if (call.wanted && !words) doAsked(...call.wanted);
+        }
+      };
+      peer.onconnectionstatechange = () => { if (["failed", "closed", "disconnected"].includes(peer.connectionState)) over(T.ready); };
+      await peer.setLocalDescription(await peer.createOffer());
+      const made = await post("talk", { lesson: lesson.lesson, slide: place === "slide" ? at : lesson.slides.length - 1, ...(place === "check" ? { question: quiz, answered } : {}), sdp: peer.localDescription.sdp, history: said.slice(-8) });
+      if (stale()) return;
+      written = Boolean(made.written); id = call.id = made.id;
+      await peer.setRemoteDescription({ type: "answer", sdp: made.sdp });
+      setTimeout(() => over(T.ready), made.seconds * 1000);
+    } catch (error) {
+      if (stale()) return;
+      endLive();
+      if (error.status === 401 || error.status === 402) return problem(error);
+      // (no live conversation this time: she still listens and answers, one question at a time)
+      lesson.talk = false;
+      void openAndListen();
+    }
+  }
+
   // ---- the buttons ---------------------------------------------------------------------------------------------------------------------
-  let asking = "idle"; // idle | listening | thinking
+  let asking = "idle"; // idle | listening | thinking | live
   function buttons() {
+    face.classList.toggle("small", place === "test"); // (in the test the answers need the room)
+    if (place === "test") { controls.replaceChildren(...testRow.map(item => (typeof item === "function" ? item() : item))); controls.hidden = !testRow.length; return; }
+    if (asking === "live") {
+      const back = button("red", T.goOn, () => { unlock(); resume(); });
+      controls.replaceChildren(...(live?.aloud ? [button("outline", T.stop, () => stopVoice()), back] : [back])); controls.hidden = false; return;
+    }
     const ask = button(asking === "listening" ? "red pulse" : "outline", asking === "listening" ? T.listening : asking === "thinking" ? T.thinking : T.ask, askTap);
     const list = [ask];
     if (asking === "listening") list.push(button("plain", T.type, typeQuestion));
@@ -293,6 +569,8 @@
   // Whatever was going on stops: her voice, the microphone and any answer on its way.
   function interrupt() {
     talk += 1;
+    overClose();
+    endLive();
     stopVoice();
     stopListening(false);
     speaking = false;
@@ -308,7 +586,7 @@
     status(text);
     const said = await clip({ lesson: lesson.lesson, phrase: key });
     if (mine !== talk) return false;
-    if (said) { stopVoice(); const own = turn; face.classList.add("talking"); await speak(said, own); face.classList.remove("talking"); if (own !== turn) return false; }
+    if (said) { stopVoice(); const own = turn; face.classList.add("talking"); saying = text; await speak(said, own); face.classList.remove("talking"); if (own !== turn) return false; }
     else await wait(900);
     return mine === talk;
   }
@@ -337,13 +615,14 @@
   // What the learner said (or typed) goes to her; what she understood is done here.
   async function understand({ blob = null, text = "", simpler = false }, misses = 0) {
     const mine = ++talk;
+    overClose();
     stopVoice();
     if (blob?.long || text || simpler) void toni?.connect();
     status(T.thinking);
     setAsking("thinking");
     let reply;
     try {
-      const body = { lesson: lesson.lesson, slide: place === "slide" ? at : lesson.slides.length - 1, ...(place === "check" ? { question: quiz, answered } : {}), text, simpler,
+      const body = { lesson: lesson.lesson, slide: place === "slide" ? at : lesson.slides.length - 1, ...(place === "check" ? { question: quiz, answered } : {}), text, simpler, live: Boolean(lesson.talk), history: said.slice(-6),
         ...(blob ? { audioBase64: await base64(blob), mimeType: blob.type } : {}) };
       // (a dropped signal: the same words are sent once more before she asks them to say it again)
       reply = await post("ask", body).catch(async error => {
@@ -363,20 +642,29 @@
     }
     if (mine !== talk) return;
     setAsking("idle");
+    return act(reply, misses);
+  }
+
+  // What she understood, done.
+  async function act(reply, misses = 0) {
+    const mine = talk;
     switch (reply.action) {
       case "next": if (place === "check") { if (answered) return nextQuestion(); return listen(misses); } if (place === "end") return onward?.click(); return finished ? forward() : carryOn();
       case "again": return place === "check" ? openCheck(quiz) : replay();
       case "back": return place === "slide" ? openSlide(Math.max(at - 1, 0)) : openSlide(lesson.slides.length - 1);
-      case "stop": status(T.stopped); return;
+      case "stop": status(T.stopped); buttons(); return;
       case "choose": return choose?.(reply.choice);
       case "guess": if (await teacherSays("guess")) return listen(misses); return;
       case "answer": return answerAloud(reply);
+      case "talk": return talkLive(reply.heard);
       default: if (misses < 2 && (await teacherSays("missed"))) return listen(misses + 1); if (mine === talk) status(T.ready);
     }
   }
 
   async function answerAloud(reply) {
     const mine = talk;
+    for (const [who, words] of [["learner", reply.heard], ["toni", reply.answer]]) if (words) said.push({ who, words });
+    said.splice(0, said.length - 20);
     clearAnswer();
     const bubble = make("div"); bubble.dataset.talk = "1";
     if (reply.heard) bubble.append(make("p", "line", `${T.asked}: ${reply.heard}`));
@@ -400,7 +688,7 @@
     if (asking === "thinking") return;
     interrupt();
     void toni?.connect(); // (a question is coming)
-    void openAndListen();
+    void (lesson.talk ? talkLive() : openAndListen());
   }
   async function openAndListen() {
     const mine = talk;
@@ -425,7 +713,7 @@
   // ---- the slides ----------------------------------------------------------------------------------------------------------------------
   function openSlide(index, { speak = true } = {}) {
     interrupt();
-    place = "slide"; at = index; line = -1; finished = false;
+    place = "slide"; at = index; line = -1; finished = false; falseAlarms = 0;
     const slide = lesson.slides[at];
     const card = make("div", "card");
     const title = make("h2", "", slide.title);
@@ -433,7 +721,7 @@
     card.append(title, ...lines);
     const part = n => () => clip({ lesson: lesson.lesson, slide: index, part: n });
     items = [title, ...lines].map((node, n) => ({ id: n, node, clip: part(n) }));
-    if (!greeted && index === 0) items.unshift({ id: -1, node: null, clip: () => clip({ lesson: lesson.lesson, hello: 1 }) });
+    if (!greeted && index === 0) items.unshift({ id: -1, node: null, deaf: true, clip: () => clip(welcome()) });
     if (slide.kind === "slide") {
       const note = make("p", "note"); note.hidden = true; card.append(note);
       const written = get("note", { lesson: lesson.lesson, slide: index }).then(answer => { note.textContent = answer.text || ""; note.hidden = !answer.text; return answer.text; }).catch(() => "");
@@ -493,7 +781,7 @@
 
   async function openCheck(index) {
     interrupt();
-    place = "check"; quiz = index; answered = false;
+    place = "check"; quiz = index; answered = false; falseAlarms = 0;
     const item = lesson.checks[index];
     const card = make("div", "card");
     const question = make("h2", "", item.question);
@@ -551,11 +839,174 @@
     }
     if (mine !== talk) return;
     screen.replaceChildren(make("h2", "center", result.done ? T.courseDone : T.finished));
-    if (result.done) { const link = make("a", "button red", T.test); link.href = `/?study=${lang}:${encodeURIComponent(slug)}&full=1&test=1`; onward = link; }
+    if (result.done) onward = button("red", T.test, () => { unlock(); void openTest(); });
     else onward = button("red", T.nextLesson, () => { unlock(); interrupt(); void load(result.next); });
     buttons();
     if (!(await teacherSays("praise"))) return;
     await listen(1);
+  }
+
+  // ---- the final test -------------------------------------------------------------------------------------------------------------------
+  // One question to a screen. She reads it, the learner says the number or taps the answer. Right and wrong are only shown when the test is over.
+  const testSound = (view, what, extra = {}) => ({ video: null, sound: () => fetched("test-audio", { what, id: view.id, ...extra }, 3).then(url => { if (url) void lips?.listenTo(url); return url; }) });
+  async function testScreen(view, card, controlsNow) {
+    interrupt();
+    place = "test"; onward = null; testRow = controlsNow;
+    face.hidden = false;
+    $("course").textContent = lesson.course;
+    $("where").textContent = view.n ? `${view.words.title} · ${view.n} / ${view.total}` : view.words.title;
+    $("bar").firstElementChild.style.width = `${view.n ? Math.round(((view.n - 1) / view.total) * 100) : 100}%`;
+    screen.replaceChildren(card); screen.scrollTop = 0;
+    status(T.talking);
+    buttons();
+  }
+  const sayTest = async (view, node, what, extra) => { const mine = talk; speaking = true; const all = await sayAll([{ node, deaf: true, clip: async () => testSound(view, what, extra) }], 0, () => {}); speaking = false; return all && mine === talk; };
+
+  async function openTest() {
+    interrupt();
+    place = "test"; testRow = []; falseAlarms = 0;
+    face.hidden = false; screen.replaceChildren(make("p", "center", T.loading)); buttons();
+    const mine = talk;
+    let view;
+    try { view = await get("test", {}); }
+    catch (error) {
+      if (mine !== talk) return;
+      if (error.status === 401 || error.status === 402) return problem(error);
+      screen.replaceChildren(make("p", "center", error.said || T.failed));
+      testRow = [button("red", T.retry, () => { unlock(); void openTest(); }), button("", T.back, () => openSlide(0))];
+      return buttons();
+    }
+    if (mine !== talk) return;
+    showTest(view);
+  }
+  function showTest(view) {
+    if (view.stage === "question") return void testQuestion(view);
+    if (view.stage === "name") return void testName(view);
+    if (view.stage === "review") return void testResult(view);
+    return void testCertificate(view);
+  }
+
+  async function testQuestion(view) {
+    const w = view.words;
+    const card = make("div", "card testing");
+    const question = make("h2", "", view.question);
+    let sent = false;
+    const answer = async choice => {
+      if (sent) return;
+      sent = true; interrupt();
+      options.forEach(node => { node.disabled = true; });
+      options[choice].classList.add("picked");
+      const mine = talk;
+      let next;
+      try { next = await post("test", { n: view.n, choice }); }
+      catch (error) {
+        if (mine !== talk) return;
+        if (error.status === 409) return void openTest(); // (the server started again: so does the test)
+        sent = false; options.forEach(node => { node.disabled = false; node.classList.remove("picked"); }); status(T.failed); return buttons();
+      }
+      if (mine === talk) showTest({ words: w, ...next });
+    };
+    const options = view.options.map((text, choice) => button("option", `${choice + 1}. ${text}`, () => { unlock(); void answer(choice); }));
+    card.append(question, ...options, make("p", "note", w.sayNumber));
+    const mic = () => button(asking === "listening" ? "red pulse" : "outline", asking === "listening" ? T.listening : asking === "thinking" ? T.thinking : w.speak, () => {
+      unlock();
+      if (asking === "listening") return stopListening(true);
+      if (asking === "thinking") return;
+      interrupt(); buttons();
+      void (async () => { if (!ears || !mayListen) await openEars(); if (!mayListen) return status(T.noMic); await testHear(view, answer); })();
+    });
+    await testScreen(view, card, [mic, row(button("", T.again, () => { unlock(); void testQuestion(view); }), button("", w.toLessons, () => openSlide(0)))]);
+    if (!(await sayTest(view, question, "question", { n: view.n }))) return;
+    await testHear(view, answer);
+  }
+
+  async function testHear(view, answer, misses = 0) {
+    if (!mayListen) { status(view.words.sayNumber); return buttons(); }
+    const mine = talk;
+    status(T.yourTurn);
+    setAsking("listening");
+    const blob = await record();
+    if (mine !== talk) return;
+    setAsking("idle");
+    if (!blob) return status(view.words.sayNumber);
+    status(T.thinking);
+    setAsking("thinking");
+    let reply = null;
+    try { reply = await post("test-heard", { n: view.n, audioBase64: await base64(blob), mimeType: blob.type }); } catch { /* asked for again below */ }
+    if (mine !== talk) return;
+    setAsking("idle");
+    if (reply && Number.isInteger(reply.choice)) return answer(reply.choice);
+    status(reply?.message || T.failed);
+    if (!misses) { await wait(1800); if (mine === talk) return testHear(view, answer, 1); }
+  }
+
+  const scoreOf = view => view.words.score.replace("{right}", view.right).replace("{total}", view.total);
+
+  async function testName(view) {
+    const w = view.words;
+    const card = make("div", "card");
+    const title = make("h2", "center", w.passed);
+    const box = make("input"); box.type = "text"; box.value = view.name || ""; box.maxLength = 80; box.autocomplete = "name"; box.setAttribute("aria-label", w.nameAsk);
+    const wrong = make("p", "note"); wrong.hidden = true;
+    card.append(title, make("p", "center", scoreOf(view)), make("p", "line", w.nameAsk), box, wrong);
+    const mic = () => button(asking === "listening" ? "red pulse" : "outline", asking === "listening" ? T.listening : asking === "thinking" ? T.thinking : w.sayName, () => {
+      unlock();
+      if (asking === "listening") return stopListening(true);
+      if (asking === "thinking") return;
+      interrupt(); buttons();
+      void (async () => {
+        if (!ears || !mayListen) await openEars();
+        if (!mayListen) return status(T.noMic);
+        const mine = talk;
+        status(T.yourTurn); setAsking("listening");
+        const blob = await record();
+        if (mine !== talk) return;
+        setAsking("idle");
+        if (!blob) return status(T.ready);
+        status(T.thinking); setAsking("thinking");
+        let reply = null;
+        try { reply = await post("test-heard", { name: true, audioBase64: await base64(blob), mimeType: blob.type }); } catch { /* said below */ }
+        if (mine !== talk) return;
+        setAsking("idle");
+        if (reply?.name) box.value = reply.name;
+        status(reply?.name ? T.ready : reply?.message || T.failed);
+      })();
+    });
+    const go = button("red", w.makeCert, async () => {
+      unlock(); interrupt(); go.disabled = true;
+      const mine = talk;
+      try { const made = await post("certificate", { name: box.value }); if (mine === talk) showTest(made); }
+      catch (error) { if (mine !== talk) return; go.disabled = false; wrong.textContent = error.said || T.failed; wrong.hidden = false; }
+    });
+    await testScreen(view, card, [mic, go]);
+    status(T.talking);
+    await sayTest(view, title, "passed");
+    if (place === "test" && asking === "idle") status("");
+  }
+
+  async function testResult(view, at = -1) {
+    const w = view.words;
+    const card = make("div", "card");
+    const item = at < 0 ? null : view.missed[at];
+    const title = make("h2", item ? "" : "center", item ? item.question : w.notYet);
+    if (item) card.append(title, make("p", "line", `${w.rightAnswer} ${item.answer}`), make("p", "note", item.why));
+    else card.append(title, make("p", "center", scoreOf(view)));
+    const last = item && at + 1 >= view.missed.length;
+    const forward = !item ? button("red", w.missed, () => { unlock(); void testResult(view, 0); })
+      : last ? button("red", w.tryAgain, () => { unlock(); void openTest(); })
+      : button("red", T.next, () => { unlock(); void testResult(view, at + 1); });
+    await testScreen(view, card, [forward, button("", w.toLessons, () => openSlide(0))]);
+    await sayTest(view, title, item ? "review" : "notyet", item ? { i: at } : {});
+  }
+
+  async function testCertificate(view) {
+    const w = view.words;
+    const card = make("div", "card center");
+    const title = make("h2", "", w.certReady);
+    const link = make("a", "button red", w.seeCert); link.href = view.certificate.url; link.target = "_blank"; link.rel = "noopener";
+    card.append(title, make("p", "", scoreOf(view)), make("p", "note", `${w.certNumber}: ${view.certificate.number}`));
+    await testScreen(view, card, [link, button("", w.toLessons, () => openSlide(0))]);
+    await sayTest(view, title, "certificate");
   }
 
   // ---- opening -------------------------------------------------------------------------------------------------------------------------
@@ -591,7 +1042,7 @@
     picture.append(keepMoving(moving));
     const box = make("div", "center"); box.append(picture, make("p", "", T.teacher));
     // (the one tap that lets the phone play her voice and hear the learner)
-    show([box], [button("red", T.start, async () => {
+    const open = test => async () => {
       unlock(); keepAwake();
       const ready = make("p", "", T.loading);
       show([box, ready]);
@@ -602,11 +1053,14 @@
       clearTimeout(why);
       void fetchPhrases();
       // (a filmed greeting starts at once; one not filmed yet waits a few seconds for her live face, and no longer)
-      const hello = await clip({ lesson: lesson.lesson, hello: 1 });
+      if (test) return void openTest();
+      const hello = await clip(welcome());
       if (!hello?.video && toni) await Promise.race([toni.connect(), wait(6000)]);
       openSlide(0);
-    })]);
-    void clip({ lesson: lesson.lesson, hello: 1 });
+    };
+    // (someone who has finished every lesson can go straight to the test)
+    show([box], wantsTest ? [button("red", T.test, open(true))] : lesson.done ? [button("red", T.start, open(false)), button("outline", T.test, open(true))] : [button("red", T.start, open(false))]);
+    if (!wantsTest) void clip({ lesson: lesson.lesson, hello: "say" });
   }
 
   // A locked phone or another app: she stops and the microphone closes; "Go on" is there when the learner comes back.

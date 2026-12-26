@@ -65,3 +65,31 @@ test("a recording that says something else is neither kept nor played", async ()
   assert.equal((await get("read.mp3", { part: "0" })).status, 502);
   assert.deepEqual(fs.readdirSync(directory).filter(name => name.endsWith(".mp3")), []);
 });
+
+test("when the folder is full the recording not heard for the longest goes, not the one just heard again", async () => {
+  let ahead = 0;
+  // (room for two recordings of nine bytes, not three)
+  const { get, said, directory } = service({ env: { KOACHLEARN_VOICE_MAX_MB: String(21 / 1024 / 1024) }, now: () => Date.now() + ahead });
+  await get("read.mp3", { part: "0" });
+  await settle(); // (part 1 is made while part 0 plays)
+  ahead = 60000;
+  await get("read.mp3", { part: "0" }); // heard again
+  await settle();
+  const before = said.length;
+  ahead = 0;
+  assert.ok((await get("read.mp3", { price: "$19" })).audio);
+  await settle();
+  assert.equal(fs.readdirSync(directory).filter(name => name.endsWith(".mp3")).length, 2);
+  await get("read.mp3", { part: "0" });
+  await settle();
+  assert.equal(said.filter(text => text === said[0]).length, 1, "the one heard again was kept");
+  assert.ok(said.length >= before + 1);
+});
+
+test("as sold, there is room for far more than two recordings", async () => {
+  const { get, directory } = service();
+  await get("read.mp3", { part: "0" });
+  await get("read.mp3", { price: "$19" });
+  await settle();
+  assert.equal(fs.readdirSync(directory).filter(name => name.endsWith(".mp3")).length, 3);
+});

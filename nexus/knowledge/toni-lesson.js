@@ -14,6 +14,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const study = require("./koachlearn-study.js");
+const { createToniTest, ROUTES: TEST_ROUTES } = require("./toni-test.js");
 const { PASS_SHARE, MAX_QUESTIONS } = require("./koachlearn-final-test.js");
 const courseBillingText = require("../billing/course-billing-text.js");
 
@@ -51,6 +52,10 @@ const LISTEN_FOR = Object.freeze({
   yo: ["tẹ̀síwájú", "Kò yé mi", "Tún sọ", "Dúró", "Kíni", "Kílódé", "Báwo", "ṣàlàyé", "Èkejì"],
   sw: ["endelea", "Sielewi", "Sema tena", "Subiri", "ni nini", "Kwa nini", "Vipi", "eleza"]
 });
+
+// The word her welcome asks a learner to say to stop her. It is told to the speech-to-text whenever they speak over her.
+// (25 Dec 2026, three computer voices each: every one of these was understood all three times with that hint. "pare", "simama" alone were not. No native speaker has checked.)
+const SAY_STOP = Object.freeze({ en: "stop", es: "para", fr: "stop", pt: "para", sw: "simama kwanza", ha: "tsaya", ar: "توقفي", am: "አቁሚ", yo: "dúró", ig: "kwụsị" });
 
 // ---- the slide words ------------------------------------------------------------------------------------------------------------------
 const indexes = new Map();
@@ -118,6 +123,7 @@ const INTRO = Object.freeze({
     go: "go on",
     next: "Next",
     hello: "Hi, I'm Toni, your AI teacher. I can make mistakes. Tap “{ask}” to stop me at any time.",
+    helloSay: "Hi, I'm Toni, your AI teacher. I can make mistakes. To stop me at any time, just say “{say}”, or tap “{ask}”.",
     welcome: "Welcome to {course}",
     outcome: "By the end of this course, you will be able to: {x}",
     free: "This first lesson is free. To go on after it, you buy the course.",
@@ -146,6 +152,7 @@ const INTRO = Object.freeze({
     go: "sigue",
     next: "Siguiente",
     hello: "Hola, soy Toni, tu profesora de IA. Puedo equivocarme. Toca «{ask}» para pararme cuando quieras.",
+    helloSay: "Hola, soy Toni, tu profesora de IA. Puedo equivocarme. Cuando quieras que me detenga, di «{say}», o toca «{ask}».",
     welcome: "Te damos la bienvenida a {course}",
     outcome: "Al terminar este curso podrás: {x}",
     free: "Esta primera lección es gratis. Para seguir después, compras el curso.",
@@ -174,6 +181,7 @@ const INTRO = Object.freeze({
     go: "continue",
     next: "Suivant",
     hello: "Bonjour, je suis Toni, votre enseignante IA. Je peux me tromper. Touchez « {ask} » pour m'arrêter à tout moment.",
+    helloSay: "Bonjour, je suis Toni, votre enseignante IA. Je peux me tromper. Pour m'arrêter à tout moment, dites « {say} », ou touchez « {ask} ».",
     welcome: "Bienvenue dans le cours {course}",
     outcome: "À la fin de ce cours, vous saurez : {x}",
     free: "Cette première leçon est gratuite. Pour continuer ensuite, vous achetez le cours.",
@@ -202,6 +210,7 @@ const INTRO = Object.freeze({
     go: "continue",
     next: "Próximo",
     hello: "Olá, sou a Toni, sua professora de IA. Posso errar. Toque em «{ask}» para me parar quando quiser.",
+    helloSay: "Olá, sou a Toni, sua professora de IA. Posso errar. Quando quiser que eu pare, diga “{say}”, ou toque em “{ask}”.",
     welcome: "Boas-vindas ao curso {course}",
     outcome: "Ao final deste curso, você vai conseguir: {x}",
     free: "Esta primeira lição é grátis. Para continuar depois, você compra o curso.",
@@ -230,6 +239,7 @@ const INTRO = Object.freeze({
     go: "endelea",
     next: "Mbele",
     hello: "Habari, mimi ni Toni, mwalimu wako wa AI. Naweza kukosea. Gusa “{ask}” ili unisimamishe wakati wowote.",
+    helloSay: "Habari, mimi ni Toni, mwalimu wako wa AI. Naweza kukosea. Ili unisimamishe wakati wowote, sema “{say}”, au gusa “{ask}”.",
     welcome: "Karibu kwenye kozi ya {course}",
     outcome: "Mwishoni mwa kozi hii, utaweza: {x}",
     free: "Somo hili la kwanza ni bure. Ili kuendelea baada yake, unanunua kozi.",
@@ -258,6 +268,7 @@ const INTRO = Object.freeze({
     go: "ci gaba",
     next: "Gaba",
     hello: "Sannu, ni ce Toni, malamarku ta AI. Zan iya yin kuskure. Ku taɓa “{ask}” don tsayar da ni a kowane lokaci.",
+    helloSay: "Sannu, ni ce Toni, malamarku ta AI. Zan iya yin kuskure. Don tsayar da ni a kowane lokaci, ku ce “{say}”, ko ku taɓa “{ask}”.",
     welcome: "Barka da zuwa kwas ɗin {course}",
     outcome: "A ƙarshen wannan kwas, za ku iya: {x}",
     free: "Wannan darasi na farko kyauta ne. Don ci gaba bayansa, za ku sayi kwas ɗin.",
@@ -286,6 +297,7 @@ const INTRO = Object.freeze({
     go: "تابعي",
     next: "التالي",
     hello: "مرحبًا، أنا Toni، معلمتك بالذكاء الاصطناعي. قد أخطئ. اضغط «{ask}» لتوقفني في أي وقت.",
+    helloSay: "مرحبًا، أنا Toni، معلمتك بالذكاء الاصطناعي. قد أخطئ. لتوقفني في أي وقت، قل «{say}»، أو اضغط «{ask}».",
     welcome: "أهلًا بك في دورة {course}",
     outcome: "في نهاية هذه الدورة ستتمكن من: {x}",
     free: "هذا الدرس الأول مجاني. للمتابعة بعده، تشتري الدورة.",
@@ -314,6 +326,7 @@ const INTRO = Object.freeze({
     go: "ቀጥዪ",
     next: "ቀጣይ",
     hello: "ሰላም፣ እኔ Toni ነኝ፣ የAI አስተማሪዎ። ልሳሳት እችላለሁ። በማንኛውም ጊዜ ሊያስቆሙኝ «{ask}» የሚለውን ይንኩ።",
+    helloSay: "ሰላም፣ እኔ Toni ነኝ፣ የAI አስተማሪዎ። ልሳሳት እችላለሁ። በማንኛውም ጊዜ ሊያስቆሙኝ ከፈለጉ “{say}” ይበሉ፣ ወይም «{ask}» የሚለውን ይንኩ።",
     welcome: "ወደ {course} ኮርስ እንኳን ደህና መጡ",
     outcome: "በዚህ ኮርስ መጨረሻ ይህን ማድረግ ይችላሉ፦ {x}",
     free: "ይህ የመጀመሪያ ትምህርት ነፃ ነው። ከዚያ በኋላ ለመቀጠል ኮርሱን ይገዛሉ።",
@@ -342,6 +355,7 @@ const INTRO = Object.freeze({
     go: "tẹ̀síwájú",
     next: "Tókàn",
     hello: "Báwo ni, èmi ni Toni, olùkọ́ AI rẹ. Mo lè ṣe àṣìṣe. Tẹ “{ask}” láti dá mi dúró nígbàkúùgbà.",
+    helloSay: "Báwo ni, èmi ni Toni, olùkọ́ AI rẹ. Mo lè ṣe àṣìṣe. Láti dá mi dúró nígbàkúùgbà, sọ pé “{say}”, tàbí tẹ “{ask}”.",
     welcome: "Káàbọ̀ sí ẹ̀kọ́ {course}",
     outcome: "Ní òpin ẹ̀kọ́ yìí, o máa lè: {x}",
     free: "Ẹ̀kọ́ àkọ́kọ́ yìí jẹ́ ọ̀fẹ́. Láti tẹ̀síwájú lẹ́yìn rẹ̀, wàá ra kọ́ọ̀sì náà.",
@@ -370,6 +384,7 @@ const INTRO = Object.freeze({
     go: "gaa n'ihu",
     next: "Osote",
     hello: "Ndewo, abụ m Toni, onye nkuzi AI gị. Enwere m ike imehie. Pịa “{ask}” ka ị kwụsị m mgbe ọ bụla.",
+    helloSay: "Ndewo, abụ m Toni, onye nkuzi AI gị. Enwere m ike imehie. Iji kwụsị m mgbe ọ bụla, kwuo “{say}”, maọbụ pịa “{ask}”.",
     welcome: "Nnọọ na ọmụmụ {course}",
     outcome: "Na ngwụcha ọmụmụ a, ị ga-enwe ike: {x}",
     free: "Ihe ọmụmụ nke mbụ a bụ n'efu. Iji gaa n'ihu mgbe ọ gasịrị, ị ga-azụ ọmụmụ ahụ.",
@@ -395,7 +410,8 @@ const INTRO = Object.freeze({
     able: "Mgbe anyị gwụchara, ị ga-enwe ike: {x}" }
 });
 const filled = (lang, key, values = {}) => INTRO[lang][key].replace(/\{(\w+)\}/g, (whole, name) => { const value = values[name] ?? INTRO[lang][name]; return value === undefined ? whole : norm(value); });
-const helloOf = lang => filled(lang, "hello");
+// "say": the welcome for a learner whose microphone is open to her, naming the word that stops her.
+const helloOf = (lang, say = false) => (say ? filled(lang, "helloSay", { say: SAY_STOP[lang] }) : filled(lang, "hello"));
 // The opening slides. Before the first lesson: what the course gives, what is in it, how a lesson works, the quick questions, and the final test and certificate. Before every lesson:
 // its goal, what is asked of the learner, how long it takes, and what they will be able to do. "about" slides run on by themselves; she stops for questions after "rules" and "intro".
 function openingSlides({ lang, course, source, sourceLesson, packLessons, lesson, free = false }) {
@@ -450,8 +466,58 @@ const quizInstructions = language => [
 // Her instructions for the screen, whether the whole reply is one (the model sometimes leaves the "DO:" off).
 const DO = /^\W*(?:DO\s*:\s*(next|again|back|stop|unclear|guess|ask|choose)\s*(\d{1,2})?|(next|again|back|stop|unclear|guess|ask|choose)\s*(\d{1,2})?\W*$)/i;
 const wishOf = reply => { const found = DO.exec(reply); return found ? { action: (found[1] || found[3]).toLowerCase(), number: Number(found[2] || found[4]) } : null; };
+// TALKING LIKE KYRO (owner, 25 December 2026): a live conversation instead of one answer at a time, where she can also do things on the learner's screen.
+const sortInstructions = language => [
+  `You sort what a learner said (in ${language}) during a lesson. You never answer them. Output exactly one line and nothing else:`,
+  "DO: next (yes, okay, I understand, go on, continue, next) | DO: again (repeat) | DO: back | DO: stop (stop, wait, hold on) |",
+  "DO: unclear (noise, a broken fragment, or words not meant for the teacher) | DO: ask (anything else: a question, a wish, not understanding, or talk to the teacher)."
+].join(" ");
+const tool = (name, description, properties = {}) => ({ type: "function", name, description, parameters: { type: "object", additionalProperties: false, properties, required: Object.keys(properties) } });
+const TALK_TOOLS = Object.freeze([
+  tool("go_on", "Go back to the lesson and carry on from where it stopped. Call it when the learner wants to continue or says they understand."),
+  tool("repeat_slide", "Say the slide on the screen again from its start."),
+  tool("next_slide", "Go to the next slide. Call it when the learner asks for the next one or to skip ahead."),
+  tool("previous_slide", "Go back to the slide before this one."),
+  tool("open_lesson", "Open another lesson of this course.", { number: { type: "integer", description: "The lesson number, starting at 1." } }),
+  tool("open_final_test", "Open the final test. Only when the learner asks for it.")
+]);
+const talkLiveInstructions = ({ language, pack, lessons, lesson, packLesson, slide, facts, progress, waiting, history }) => [
+  `You are ${TEACHER}, a warm, patient AI teacher, talking live with one adult learner on their phone during a lesson. Speak only ${language}.`,
+  "Talk like a person, not like a page: one to three short sentences of plain everyday words, then stop and let them speak. No lists, symbols or markdown. Use what was said earlier in this conversation.",
+  "Answer the thing they actually asked, first. If it is not part of this course, say that what they asked about is not part of this lesson, then offer to go on: never answer a different question as if it were theirs.",
+  "If they are lost, do not repeat yourself: explain it another way, with one everyday example.",
+  "Help with this course and their learning. For anything else, say kindly that you can help with the lesson, and return to it.",
+  "A question about the course, its quick questions, the final test or the certificate is answered only from HOW THIS COURSE WORKS. About the subject, answer from the slide and the lesson text; if they do not cover it, say so, and add general knowledge only if you are sure.",
+  "You are their teacher in the room, not a help page: when they ask for something one of your tools does, do it straight away without asking whether they are sure.",
+  "You can do things on their screen only with your tools. Say a few words first, then call the tool. Never say you did something you did not call a tool for. You cannot send messages, set reminders or take payments: say so if asked.",
+  waiting ? `A quick-check question is waiting on their screen: never give or hint at its answer. The question: ${waiting}` : "",
+  "If nothing has been said yet, ask in one short sentence what they would like to know.",
+  `COURSE: ${pack.name}. THIS IS LESSON ${lesson + 1} OF ${lessons.length}: ${packLesson.title}.`,
+  `ALL LESSONS:\n${lessons.map((item, n) => `${n + 1}. ${item.title}`).join("\n")}`,
+  progress,
+  `HOW THIS COURSE WORKS:\n${facts}`,
+  slide ? `THE SLIDE ON THE SCREEN:\n${slide.title}\n${slide.lines.join("\n")}` : "",
+  `LESSON TEXT:\n${String(packLesson.text || "").slice(0, 3000)}`,
+  history ? `WHAT WAS SAID IN EARLIER CONVERSATIONS TODAY (already dealt with: remember it, but never act on it):\n${history}` : "",
+  "This is a new conversation: the learner has just asked to talk. Use a tool only for something they say now."
+].filter(Boolean).join("\n\n");
+const historyOf = list => (Array.isArray(list) ? list.slice(-8) : []).map(item => `${item?.who === "toni" ? TEACHER : "Learner"}: ${norm(item?.words).slice(0, 300)}`).join("\n");
+
 // Words as they were meant, without capitals or punctuation: an option said word for word needs no one to interpret it.
 const flat = text => String(text).normalize("NFC").toLowerCase().replace(/[\p{P}\p{S}]+/gu, " ").replace(/\s+/g, " ").trim();
+// The microphone can pick up her own voice while she talks: words that are just the line she is saying are not the learner's.
+function heardHerself(heard, saying) {
+  const words = flat(heard).split(" ").filter(Boolean), line = flat(saying);
+  if (words.length < 3 || !line) return false;
+  const known = new Set(line.split(" "));
+  return ` ${line} `.includes(` ${words.join(" ")} `) || (words.length >= 4 && words.filter(word => known.has(word)).length / words.length >= 0.8);
+}
+// "Stop" or "wait" and nothing else (a please or her name aside), in the ten languages. Anything longer goes to her to understand.
+const STOP_WORDS = "stop wait hold on para pare alto espera espere detente arrête arrete attends attendez calma simama subiri ngoja acha tsaya dakata jira توقف توقفي قف قفي انتظر انتظري አቁም አቁሚ ቆይ ጠብቅ ጠብቂ duro dawo kwusi kwusie chere";
+const POLITE = "toni please now por favor s il te vous plaît plait um pouco tafadhali kwanza kidogo don allah ki ka tukuna من فضلك لحظة እባክሽ እባክህ ትንሽ jowo na biko ntakiri nwantinti";
+const plain = text => flat(String(text).normalize("NFD").replace(/\p{M}+/gu, ""));
+const stops = new Set(plain(STOP_WORDS).split(" ")), polite = new Set(plain(POLITE).split(" "));
+const onlyStop = heard => { const words = plain(heard).split(" ").filter(Boolean); return words.length > 0 && words.length <= 6 && words.some(word => stops.has(word)) && words.every(word => stops.has(word) || polite.has(word)); };
 // An answer is said a sentence at a time, so she starts speaking as soon as the first one is ready.
 function sentencesOf(text) {
   const out = [];
@@ -509,7 +575,8 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
     const lessons = study.lessonsOf(pack);
     const progress = await study.readProgress(records, { tenantId, userId });
     const saved = progress?.courses?.[slug] || null;
-    const wanted = query.lesson === undefined || query.lesson === "" || query.lesson === null
+    // ("last": the final test is for whoever may study the whole course, not just a free first lesson)
+    const wanted = query.lesson === "last" ? lessons.length - 1 : query.lesson === undefined || query.lesson === "" || query.lesson === null
       ? (saved ? Math.min(Math.max(Number(saved.lesson) || 0, 0), lessons.length - 1) : 0) : Number(query.lesson);
     if (!Number.isInteger(wanted) || wanted < 0 || wanted >= lessons.length) return fail(404, "Unknown lesson.", "unknown");
     const access = await planner.lessonAccess({ tenantId, userId, context, slug, lesson: wanted, pack, lang });
@@ -522,7 +589,28 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
     const opening = number => openingSlides({ lang, course: pack.name, source, sourceLesson: lessonsIn(source).filter(item => item && item.text)[number], packLessons: lessons, lesson: number,
       free: access.billing?.why === "free-lesson" });
     const slides = [...opening(wanted), ...slidesFor({ lang, packLesson, sourceLesson }).filter(slide => slide.kind !== "start")];
-    return { lang, slug, pack, lessons, lesson: wanted, packLesson, slides, facts: courseFacts(opening(0)), progress, saved, tenantId, userId, context };
+    return { lang, slug, pack, lessons, lesson: wanted, packLesson, slides, facts: courseFacts(opening(0)), progress, saved, tenantId, userId, context, free: access.billing?.why === "free-lesson" };
+  }
+
+  // LIVE TALK HAS A CEILING FOR EACH LEARNER AND COURSE (owner, 25 December 2026: she is to respond as an agent, at a cost that can be planned). The ceiling is the 90
+  // voice minutes every course price already pays for (owner, 29 November 2026; nexus/billing/course-plans.js). Past it she is not silenced: she goes on listening and
+  // answering one question at a time, which costs about a cent a question.
+  //   TONI_TALK_MINUTES_PER_COURSE (90), TONI_TALK_FREE_MINUTES (3, on a course's free first lesson)
+  const TALK_RECORD = { recordType: "toni-talk-minutes", workspace: userId => `toni-talk:${userId}` };
+  const LEAST_SECONDS = 30; // less than this is not worth starting
+  async function talkUsed({ tenantId, userId }) {
+    const rows = await records.list({ tenantId, ownerId: userId, workspaceId: TALK_RECORD.workspace(userId), recordType: TALK_RECORD.recordType, limit: 1 }).catch(() => []);
+    return { ...(rows?.[0]?.data?.used || {}) };
+  }
+  async function talkCount({ tenantId, userId, slug }, seconds) {
+    const used = await talkUsed({ tenantId, userId });
+    used[slug] = Math.max(0, (Number(used[slug]) || 0) + seconds);
+    await records.upsertSingleton({ tenantId, ownerId: userId, workspaceId: TALK_RECORD.workspace(userId), recordType: TALK_RECORD.recordType, classification: "standard",
+      data: { used }, provenance: { source: "toni-talk" }, actorId: userId }).catch(() => null);
+  }
+  async function talkLeft(found) {
+    const minutes = Number(found.free ? process.env.TONI_TALK_FREE_MINUTES || 3 : process.env.TONI_TALK_MINUTES_PER_COURSE || 90);
+    return minutes * 60 - (Number((await talkUsed(found))[found.slug]) || 0);
   }
 
   async function save(found, { lesson, done }) {
@@ -547,7 +635,7 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
 
   // The words of one of the lesson's own lines, as asked for by its place in the lesson.
   async function lineOf(query, { checks, slide, noteArgs, lang }) {
-    if (query.hello !== undefined) return { text: helloOf(lang) };
+    if (query.hello !== undefined) return { text: helloOf(lang, query.hello === "say") };
     if (query.phrase !== undefined) return Object.hasOwn(PHRASES[lang], String(query.phrase)) ? { text: PHRASES[lang][String(query.phrase)] } : { error: "Unknown part." };
     if (query.check !== undefined) {
       const item = checks[Number(query.check)];
@@ -561,9 +649,19 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
     return text ? { text } : { error: "Unknown part." };
   }
 
+  // The final test and the certificate, on this same screen (knowledge/toni-test.js)
+  const test = createToniTest({ records, insights, say: spoken, hear: asked => voice.hear(asked), quizOf: (lang, slug) => courseSource(coursesDir, lang, slug)?.quiz,
+    noteLearning: found => planner.noteLearning({ tenantId: found.tenantId, actorId: found.userId }, { name: found.pack.name }, "test") });
+
   async function handle({ method, route, query = {}, body = {}, context }) {
-    const found = await open({ query: method === "POST" ? body : query, context });
+    const testing = TEST_ROUTES.includes(route);
+    const sent = method === "POST" ? body : query;
+    const found = await open({ query: testing ? { ...sent, lesson: "last" } : sent, context });
     if (found.error) return found.error;
+    if (testing) {
+      if (route === "test-heard" && tooMany(found.userId)) return { status: 429, json: { error: "Too many answers at once. Wait a little.", reason: "busy" } };
+      return test.handle({ method, route, query, body, found });
+    }
     const { lang, slug, pack, lesson, packLesson, slides, tenantId, userId } = found;
     const checks = packLesson.check || [];
 
@@ -571,7 +669,7 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
       await save(found, { lesson, done: false });
       planner.noteLearning({ tenantId, actorId: userId }, { name: pack.name }, "lesson");
       return { status: 200, json: { teacher: TEACHER, course: pack.name, lesson, total: found.lessons.length, title: packLesson.title, done: Boolean(found.saved?.done),
-        slides, phrases: PHRASES[lang], checks: checks.map(item => ({ question: item.q, options: item.options })) } };
+        slides, talk: Boolean(voice.talk) && (await talkLeft(found)) >= LEAST_SECONDS, voiceStop: process.env.TONI_VOICE_STOP !== "0", phrases: PHRASES[lang], checks: checks.map(item => ({ question: item.q, options: item.options })) } };
     }
 
     const at = Number(method === "POST" ? body.slide : query.slide);
@@ -606,9 +704,14 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
       if (tooMany(userId)) return { status: 429, json: { error: "Too many questions at once. Wait a little.", reason: "busy" } };
       let heard = norm(body.text).slice(0, 600);
       if (!heard && body.audioBase64 && String(body.audioBase64).length < 4_000_000) {
-        heard = norm(await voice.hear({ audioBase64: String(body.audioBase64), mimeType: String(body.mimeType || "audio/webm").slice(0, 60), language: lang, words: LISTEN_FOR[lang] }).catch(() => "")).slice(0, 600);
+        heard = norm(await voice.hear({ audioBase64: String(body.audioBase64), mimeType: String(body.mimeType || "audio/webm").slice(0, 60), language: lang, words: body.over ? [...new Set([SAY_STOP[lang], ...(LISTEN_FOR[lang] || [])])] : LISTEN_FOR[lang] }).catch(() => "")).slice(0, 600);
       }
+      // "over": they spoke while she was still talking. Anything not clearly for her means "carry on where you were".
+      const over = Boolean(body.over) && !body.simpler;
+      if (over && (!heard || heardHerself(heard, body.saying))) return { status: 200, json: { heard: "", action: "carry-on" } };
       if (!heard && !body.simpler) return { status: 200, json: { heard: "", action: "unclear" } };
+      const only = action => ({ status: 200, json: { heard, action: over && action === "unclear" ? "carry-on" : action } });
+      if (over && onlyStop(heard)) return only("stop");
       const check = body.question === undefined || body.question === null ? null : checks[Number(body.question)];
       const language = study.languageNameOf(lang);
       const failed = { status: 502, json: { error: "She could not answer just now. Try again.", reason: "answer" } };
@@ -619,22 +722,59 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
         const sorted = await model({ goal: `The learner said: "${heard}"\n\nThe options on their screen, in order:\n${check.options.map((option, n) => `${n + 1}. ${option}`).join("\n")}`, instructions: quizInstructions(language), lang, tenantId, context });
         if (!sorted) return failed;
         const wish = wishOf(sorted) || (/^\W*\d{1,2}\W*$/.test(sorted) ? { action: "choose", number: Number(sorted.replace(/\D/g, "")) } : { action: "unclear" });
-        if (wish.action === "choose") return { status: 200, json: wish.number >= 1 && wish.number <= check.options.length ? { heard, action: "choose", choice: wish.number - 1 } : { heard, action: "unclear" } };
-        if (wish.action !== "ask") return { status: 200, json: { heard, action: wish.action === "next" ? "unclear" : wish.action } };
+        if (wish.action === "choose") return wish.number >= 1 && wish.number <= check.options.length ? { status: 200, json: { heard, action: "choose", choice: wish.number - 1 } } : only("unclear");
+        if (wish.action !== "ask") return only(wish.action === "next" ? "unclear" : wish.action);
+        if (body.live && voice.talk) return { status: 200, json: { heard, action: "talk" } };
+      }
+      const spokeOver = over ? `THE LEARNER SPOKE WHILE YOU WERE STILL TALKING, so you stopped to listen. You were saying: "${norm(body.saying).slice(0, 300)}". If what was heard is not clearly meant for you (other people talking, noise, or your own words heard back), reply DO: unclear.` : "";
+      // (with live talk, what was said is only sorted here: anything that needs an answer is answered in the live conversation, also when they spoke over her)
+      if (body.live && voice.talk && !quizzing && !body.simpler) {
+        const sorted = await model({ goal: [`The learner said: "${heard}"`, spokeOver].filter(Boolean).join("\n\n"), instructions: sortInstructions(language), lang, tenantId, context });
+        const wish = sorted ? wishOf(sorted) : null;
+        return only(wish && ["next", "again", "back", "stop", "unclear"].includes(wish.action) ? wish.action : "talk");
       }
       const shown = quizzing ? "A quick-check question is waiting on their screen. Do not give or hint at any answer to it."
         : check ? `They have just answered this quick-check question: ${check.q}` : "";
       const said = body.simpler ? "The learner says they still do not understand. Explain this slide again in much simpler words, with one everyday example." : `The learner said: ${heard}`;
-      const reply = await model({ goal: [slideBlock(pack, packLesson.title, slide, packLesson.text), `HOW THIS COURSE WORKS:\n${found.facts}`, shown, said].filter(Boolean).join("\n\n"), instructions: talkInstructions(language), lang, tenantId, context });
+      const before = historyOf(body.history);
+      const earlier = before ? `WHAT WAS SAID BEFORE (already dealt with: remember it, do not act on it):\n${before}` : "";
+      const reply = await model({ goal: [slideBlock(pack, packLesson.title, slide, packLesson.text), `HOW THIS COURSE WORKS:\n${found.facts}`, earlier, shown, spokeOver, said].filter(Boolean).join("\n\n"), instructions: talkInstructions(language), lang, tenantId, context });
       if (!reply) return failed;
       const wish = wishOf(reply);
-      if (wish) return { status: 200, json: { heard, action: ["choose", "guess", "ask"].includes(wish.action) ? "unclear" : wish.action } };
+      if (wish) return only(["choose", "guess", "ask"].includes(wish.action) ? "unclear" : wish.action);
       planner.noteLearning({ tenantId, actorId: userId }, { name: pack.name }, "lesson");
       const id = crypto.randomBytes(9).toString("hex");
       const sentences = sentencesOf(reply);
       answers.set(id, { userId, lang, sentences });
       if (answers.size > 500) answers.delete(answers.keys().next().value);
       return { status: 200, json: { heard: body.simpler ? "" : heard, action: "answer", answer: reply, said: id, parts: sentences.length } };
+    }
+
+    // A live conversation: the phone's connection offer goes in, the answer comes back, and what she knows is set here (never by the page).
+    if (method === "POST" && route === "talk") {
+      if (!voice.talk) return { status: 404, json: { error: "Unknown part." } };
+      const check = body.question === undefined || body.question === null ? null : checks[Number(body.question)];
+      const saved = found.saved;
+      const progress = saved?.done ? "THE LEARNER HAS FINISHED EVERY LESSON: the final test is open to them." : "The learner has not finished every lesson yet: the final test opens when they have.";
+      const instructions = talkLiveInstructions({ language: study.languageNameOf(lang), pack, lessons: found.lessons, lesson, packLesson, slide, facts: found.facts, progress,
+        waiting: check && !body.answered ? check.q : "", history: historyOf(body.history) });
+      const left = await talkLeft(found);
+      if (left < LEAST_SECONDS) return { status: 429, json: { error: "She cannot talk just now.", reason: "used-up" } };
+      const made = await voice.talk.start({ userId, language: lang, sdp: body.sdp, instructions, tools: TALK_TOOLS, seconds: left });
+      if (made.error) return { status: made.error === "day" || made.error === "month" ? 429 : 503, json: { error: "She cannot talk just now.", reason: made.error } };
+      await talkCount(found, made.seconds);
+      planner.noteLearning({ tenantId, actorId: userId }, { name: pack.name }, "lesson");
+      return { status: 200, json: made };
+    }
+    if (method === "POST" && route === "talk-end") {
+      const ended = await voice.talk?.end?.(userId, body.id);
+      if (ended) await talkCount(found, ended.used - ended.length); // (what was not used is given back)
+      return { status: 200, json: { ok: true } };
+    }
+    if (method === "POST" && route === "say") {
+      const language = voice.talk?.mayWrite(userId, body.talk);
+      const text = norm(body.text).slice(0, 600);
+      return language && text ? spoken(language, text) : { status: 404, json: { error: "Unknown part." } };
     }
 
     if (method === "POST" && route === "check") {

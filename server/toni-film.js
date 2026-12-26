@@ -137,7 +137,8 @@ function createToniFilm({ env = process.env, fetchImpl = (...args) => fetch(...a
       void fs.promises.utimes(file, at, at).catch(() => {});
       return kept;
     }
-    if (env.TONI_FILM_OFF === "1" || !key() || busy.has(id) || wanted.has(id) || wanted.size >= 500) return null;
+    // No new filming (owner, 25 December 2026: "I dont want to film anything anymore"): her live face says every line, in any course. Videos already made are still played.
+    if (env.TONI_FILM_NEW !== "1" || env.TONI_FILM_OFF === "1" || !key() || busy.has(id) || wanted.has(id) || wanted.size >= 500) return null;
     if (now() - (failed.get(id) || -Infinity) < RETRY_AFTER_MS) return null;
     wanted.set(id, audio);
     next();

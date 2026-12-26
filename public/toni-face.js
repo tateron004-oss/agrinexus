@@ -29,7 +29,35 @@
     const finish = said => { const line = saying; if (!line) return; saying = null; clearInterval(line.watch); line.done(said); };
     const open = () => session?.line?.readyState === 1;
 
+    let live = null; // a live conversation she is following (her words as they are made, not a recorded line)
+    function unfollow() {
+      const tap = live; live = null;
+      if (!tap) return;
+      tap.node.onaudioprocess = null;
+      try { tap.source.disconnect(); tap.node.disconnect(); tap.mute.disconnect(); } catch { /* already gone */ }
+      if (open()) session.line.send("SKIP");
+    }
+    // Her lips follow a live conversation: the sound coming in is passed on as it arrives, and she is heard from the face, in step. -> false when there is no face to follow with
+    function follow(stream) {
+      if (live) return true;
+      if (state !== "here" || !open() || !context?.createScriptProcessor) return false;
+      finish(true);
+      const source = context.createMediaStreamSource(stream), node = context.createScriptProcessor(2048, 1, 1), mute = context.createGain(), step = context.sampleRate / RATE;
+      mute.gain.value = 0;
+      node.onaudioprocess = event => {
+        if (!open()) return;
+        const input = event.inputBuffer.getChannelData(0), out = new Int16Array(Math.floor(input.length / step));
+        for (let n = 0; n < out.length; n += 1) out[n] = Math.max(-1, Math.min(1, input[Math.floor(n * step)])) * 32767;
+        usedAt = Date.now();
+        session.line.send(out.buffer);
+      };
+      source.connect(node); node.connect(mute); mute.connect(context.destination);
+      live = { source, node, mute };
+      if (speaker.paused) speaker.play().catch(() => {});
+      return true;
+    }
     function close(rest = 0) {
+      unfollow();
       run += 1;
       const old = session; session = null;
       state = "off"; ears = null;
@@ -184,8 +212,11 @@
     return Object.freeze({
       // (called from a tap: a phone only lets a tap start sound)
       wake(audioContext) { context = audioContext || context; if (!speaker.srcObject) { speaker.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="; speaker.play().catch(() => {}); } usedAt = Date.now(); },
-      connect, say, hush, close: () => close(0),
-      here: () => state === "here"
+      connect, say, hush, follow, unfollow, close: () => close(0),
+      // (the learner began to speak during a live conversation: she stops at once)
+      quiet: () => { if (live && open()) session.line.send("SKIP"); },
+      here: () => state === "here",
+      following: () => Boolean(live) && state === "here" && !speaker.paused
     });
   };
 })();
