@@ -53780,7 +53780,8 @@ async function api(req, res, url) {
   const kyroSignUp = url.pathname === "/api/auth/signup";
   if ((kyroSignUp || url.pathname === "/api/koachlearn/signup") && req.method === "POST") {
     if (businessSpaces.currentSpace() !== businessSpaces.DEFAULT_SPACE) return send(res, 409, { error: "That email already has an account.", code: "exists" });
-    if (!authRateLimit(req, "koachlearn-signup", 30, 3_600_000) || !rateBucketCheck("auth:koachlearn-signup:all", 300, 3_600_000)) return send(res, 429, { error: "Too many tries. Wait a little and try again.", code: "busy" });
+    // (100 an hour from one internet connection: a pilot class of 25 signs up together on one Wi-Fi, typos and all; owner, 25 December 2026)
+    if (!authRateLimit(req, "koachlearn-signup", 100, 3_600_000) || !rateBucketCheck("auth:koachlearn-signup:all", 300, 3_600_000)) return send(res, 429, { error: "Too many tries. Wait a little and try again.", code: "busy" });
     const body = await readBody(req);
     const name = businessSpaces.cleanName(body.name);
     const email = teamManagement.emailKey(body.email);
