@@ -366,6 +366,9 @@ test("a live conversation knows the lesson, can act on the screen, and is told w
 test("with live talk, a plain wish is still done at once and anything else is taken to the conversation", async () => {
   assert.equal((await talking("DO: next").post("ask", { live: true, text: "go on" })).json.action, "next");
   assert.deepEqual((await talking("DO: ask").post("ask", { live: true, text: "what is a browser" })).json, { heard: "what is a browser", action: "talk" });
+  // speaking over her opens the live conversation too, and talk that is not for her lets her carry on
+  assert.equal((await talking("DO: ask").post("ask", { live: true, over: true, saying: "A router sends the signal around your home.", text: "what is a browser" })).json.action, "talk");
+  assert.equal((await talking("DO: unclear").post("ask", { live: true, over: true, saying: "A router sends the signal around your home.", text: "did you feed the goats" })).json.action, "carry-on");
   // her words are only voiced for a conversation that is open
   assert.ok((await talking("").post("say", { talk: "one", text: "hello" })).audio);
   assert.equal((await talking("").post("say", { talk: "two", text: "hello" })).status, 404);

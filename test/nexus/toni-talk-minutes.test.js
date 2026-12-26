@@ -29,11 +29,11 @@ function screen({ free = false } = {}) {
   return { post, lesson, sent, modelOf, pass: seconds => { clock += seconds * 1000; } };
 }
 
-test("each learner has fifteen minutes of live talk in a course; after them she is asked one question at a time, not silenced", async () => {
+test("each learner has ninety minutes of live talk in a course, the minutes its price pays for; after them she is not silenced", async () => {
   const s = screen();
   assert.equal((await s.lesson()).json.talk, true);
-  for (let n = 0; n < 3; n += 1) assert.equal((await s.post("talk")).json.seconds, 240);
-  assert.equal((await s.post("talk")).json.seconds, 180, "only what is left");
+  for (let n = 0; n < 22; n += 1) assert.equal((await s.post("talk")).json.seconds, 240);
+  assert.equal((await s.post("talk")).json.seconds, 120, "only what is left");
   const over = await s.post("talk");
   assert.equal(over.status, 429);
   assert.equal(over.json.reason, "used-up");
@@ -50,8 +50,9 @@ test("a conversation that ends early is hung up and only its time is counted", a
     await s.post("talk-end", { id: made.id }); // (sent twice: given back once)
   }
   assert.equal(s.sent.filter(one => /hangup$/.test(one.url)).length, 6);
-  // six half-minutes used: twelve minutes are left
-  for (let n = 0; n < 3; n += 1) assert.equal((await s.post("talk")).json.seconds, 240);
+  // six half-minutes used: eighty-seven minutes are left
+  for (let n = 0; n < 21; n += 1) assert.equal((await s.post("talk")).json.seconds, 240);
+  assert.equal((await s.post("talk")).json.seconds, 180);
   assert.equal((await s.post("talk")).status, 429);
 });
 

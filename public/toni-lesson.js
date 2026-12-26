@@ -371,7 +371,7 @@
     status(T.thinking);
     let reply = null;
     try {
-      reply = await post("ask", { lesson: lesson.lesson, slide: place === "slide" ? at : lesson.slides.length - 1, ...(place === "check" ? { question: quiz, answered } : {}), text: "", over: true, saying, history: said.slice(-6),
+      reply = await post("ask", { lesson: lesson.lesson, slide: place === "slide" ? at : lesson.slides.length - 1, ...(place === "check" ? { question: quiz, answered } : {}), text: "", over: true, saying, live: Boolean(lesson.talk), history: said.slice(-6),
         audioBase64: await base64(blob), mimeType: blob.type });
     } catch { /* not understood this time: she carries on */ }
     if (mine !== talk || !held) return;

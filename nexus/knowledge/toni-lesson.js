@@ -592,9 +592,10 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
     return { lang, slug, pack, lessons, lesson: wanted, packLesson, slides, facts: courseFacts(opening(0)), progress, saved, tenantId, userId, context, free: access.billing?.why === "free-lesson" };
   }
 
-  // LIVE TALK HAS A CEILING FOR EACH LEARNER AND COURSE (owner, 25 December 2026: she is to respond as an agent, at a cost that can be planned). Once the minutes are used
-  // she is not silenced: she goes on listening and answering one question at a time, which costs about a cent a question.
-  //   TONI_TALK_MINUTES_PER_COURSE (15), TONI_TALK_FREE_MINUTES (3, on a course's free first lesson)
+  // LIVE TALK HAS A CEILING FOR EACH LEARNER AND COURSE (owner, 25 December 2026: she is to respond as an agent, at a cost that can be planned). The ceiling is the 90
+  // voice minutes every course price already pays for (owner, 29 November 2026; nexus/billing/course-plans.js). Past it she is not silenced: she goes on listening and
+  // answering one question at a time, which costs about a cent a question.
+  //   TONI_TALK_MINUTES_PER_COURSE (90), TONI_TALK_FREE_MINUTES (3, on a course's free first lesson)
   const TALK_RECORD = { recordType: "toni-talk-minutes", workspace: userId => `toni-talk:${userId}` };
   const LEAST_SECONDS = 30; // less than this is not worth starting
   async function talkUsed({ tenantId, userId }) {
@@ -608,7 +609,7 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
       data: { used }, provenance: { source: "toni-talk" }, actorId: userId }).catch(() => null);
   }
   async function talkLeft(found) {
-    const minutes = Number(found.free ? process.env.TONI_TALK_FREE_MINUTES || 3 : process.env.TONI_TALK_MINUTES_PER_COURSE || 15);
+    const minutes = Number(found.free ? process.env.TONI_TALK_FREE_MINUTES || 3 : process.env.TONI_TALK_MINUTES_PER_COURSE || 90);
     return minutes * 60 - (Number((await talkUsed(found))[found.slug]) || 0);
   }
 
@@ -725,18 +726,18 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
         if (wish.action !== "ask") return only(wish.action === "next" ? "unclear" : wish.action);
         if (body.live && voice.talk) return { status: 200, json: { heard, action: "talk" } };
       }
-      // (with live talk, what was said is only sorted here: anything that needs an answer is answered in the live conversation)
+      const spokeOver = over ? `THE LEARNER SPOKE WHILE YOU WERE STILL TALKING, so you stopped to listen. You were saying: "${norm(body.saying).slice(0, 300)}". If what was heard is not clearly meant for you (other people talking, noise, or your own words heard back), reply DO: unclear.` : "";
+      // (with live talk, what was said is only sorted here: anything that needs an answer is answered in the live conversation, also when they spoke over her)
       if (body.live && voice.talk && !quizzing && !body.simpler) {
-        const sorted = await model({ goal: `The learner said: "${heard}"`, instructions: sortInstructions(language), lang, tenantId, context });
+        const sorted = await model({ goal: [`The learner said: "${heard}"`, spokeOver].filter(Boolean).join("\n\n"), instructions: sortInstructions(language), lang, tenantId, context });
         const wish = sorted ? wishOf(sorted) : null;
-        return { status: 200, json: wish && ["next", "again", "back", "stop", "unclear"].includes(wish.action) ? { heard, action: wish.action } : { heard, action: "talk" } };
+        return only(wish && ["next", "again", "back", "stop", "unclear"].includes(wish.action) ? wish.action : "talk");
       }
       const shown = quizzing ? "A quick-check question is waiting on their screen. Do not give or hint at any answer to it."
         : check ? `They have just answered this quick-check question: ${check.q}` : "";
       const said = body.simpler ? "The learner says they still do not understand. Explain this slide again in much simpler words, with one everyday example." : `The learner said: ${heard}`;
       const before = historyOf(body.history);
       const earlier = before ? `WHAT WAS SAID BEFORE (already dealt with: remember it, do not act on it):\n${before}` : "";
-      const spokeOver = over ? `THE LEARNER SPOKE WHILE YOU WERE STILL TALKING, so you stopped to listen. You were saying: "${norm(body.saying).slice(0, 300)}". If what was heard is not clearly meant for you (other people talking, noise, or your own words heard back), reply DO: unclear.` : "";
       const reply = await model({ goal: [slideBlock(pack, packLesson.title, slide, packLesson.text), `HOW THIS COURSE WORKS:\n${found.facts}`, earlier, shown, spokeOver, said].filter(Boolean).join("\n\n"), instructions: talkInstructions(language), lang, tenantId, context });
       if (!reply) return failed;
       const wish = wishOf(reply);

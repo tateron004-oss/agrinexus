@@ -393,12 +393,13 @@ const authoritativeNexusRuntime = createServerRuntimeAdapter({
   isRestrictedFrom: userIsRestrictedFrom,
   // Found by the phrase sweep: a danger sign ("I have chest pain") whose tool provider cannot be reached must still be answered in words. Same sentences as the older route; null when the words are not urgent.
   urgentFallback: async (text, authUser) => urgentWordsWithoutProvider(text, authUser),
-  // Toni's lesson screen: her lines are kept recordings in Kyro's voice, each also kept as a video of her saying it; a learner's spoken question is written down by the same transcriber as everywhere else.
+  // Toni's lesson screen: her lines are kept recordings in Kyro's voice; her lips follow them on the learner's phone (public/toni-mouth.js), and a learner's spoken question is written down by the same transcriber as everywhere else.
   lessonVoice: {
     say: (language, text) => readAloudService().say(language, text),
-    film: audio => toniFilmService().of(audio),
-    // (Toni talking like Kyro, off unless TONI_TALK=1: server/toni-talk.js)
-    get talk() { return process.env.TONI_TALK === "1" ? toniTalkService() : null; },
+    // (The videos filmed on 24-25 December run a fifth of a second or more behind their own sound, unevenly, so they are no longer played; TONI_FILM_PLAY=1 brings them back.)
+    film: process.env.TONI_FILM_PLAY === "1" ? audio => toniFilmService().of(audio) : null,
+    // (Toni answering live, like Kyro, within each learner's minutes: server/toni-talk.js. TONI_TALK=0 turns it off.)
+    get talk() { return process.env.TONI_TALK !== "0" ? toniTalkService() : null; },
     hear: async ({ audioBase64, mimeType, language, words }) => (await openAiTranscribeAudio({ audioBase64, mimeType, words, filename: /mp4|m4a|aac/.test(mimeType) ? "question.mp4" : /ogg/.test(mimeType) ? "question.ogg" : "question.webm", language }))?.transcript || ""
   }
 });

@@ -15,7 +15,7 @@ const FULL_MODEL_LANGUAGES = new Set(["ha", "yo", "ig", "am"]);
 
 function createToniTalk({ env = process.env, fetchImpl = (...args) => fetch(...args), session: kyroSession, directory = "", now = Date.now, log = () => {}, setTimer = setTimeout } = {}) {
   const seconds = Number(env.TONI_TALK_SECONDS || 240);
-  const perDay = Number(env.TONI_TALK_PER_DAY || 20);
+  const perDay = Number(env.TONI_TALK_PER_DAY || 100); // (every question in a lesson can open one: this only stops a runaway page)
   const monthSeconds = Number(env.TONI_TALK_MINUTES_PER_MONTH || 3000) * 60;
   const folder = directory || path.join(fs.existsSync("/var/data") ? "/var/data" : os.tmpdir(), "toni-talk");
   const countFile = path.join(folder, "count.json");

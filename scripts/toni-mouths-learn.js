@@ -1,6 +1,9 @@
 "use strict";
 // Learns Toni's mouth shapes from videos of her talking, for public/toni-mouth.js. Run once, with ffmpeg installed:
-//   node scripts/toni-mouths-learn.js <folder of her talking videos>
+//   node scripts/toni-mouths-learn.js <folder of her talking videos> [folder to write to, public/ if not given]
+// EACH VIDEO IS LINED UP WITH ITS OWN SOUND FIRST (25 December 2026, "the lips moving is close but not quite there"): in her filmed lines the picture runs behind the
+// sound by a different amount in each one, often a fifth of a second, and mouths learned from them as they were came out late and loose. A video whose mouth cannot be
+// matched to its sound at any delay is not learned from.
 // It writes public/toni-mouths.json (a very small model, and where her head is in each picture of her listening loop) and public/toni-mouths.jpg (the mouths).
 const fs = require("fs");
 const path = require("path");
@@ -14,6 +17,7 @@ const EYES = { x: 196, y: 168, w: 120, h: 64 }; // what is matched to find where
 const PATCH = { x: 196, y: 236, w: 120, h: 92, across: 8 };
 const SMALL = { w: 30, h: 23 }; // the mouth as it is compared
 const SHAPES = 10, HIDDEN = 72, MOUTHS = 48, REACH = 14;
+const LATEST = 20, MATCHED = 0.4, OPENING = 1.5; // pictures either way a video may be out; the least match worth learning from; how much opening counts
 
 const ffmpeg = (args, input) => execFileSync("ffmpeg", ["-v", "error", ...args], { maxBuffer: 1 << 30, input });
 function pictures(file) {
@@ -24,6 +28,30 @@ function pictures(file) {
 }
 const sound = file => { const raw = ffmpeg(["-i", file, "-vn", "-f", "s16le", "-ac", "1", "-ar", String(RATE), "-"]); return Float32Array.from({ length: raw.length >> 1 }, (_, n) => raw.readInt16LE(n * 2) / 32768); };
 const grey = (picture, x, y) => { const at = ((y - AREA.y) * AREA.w + (x - AREA.x)) * 3; return picture[at] * 0.3 + picture[at + 1] * 0.59 + picture[at + 2] * 0.11; };
+
+// how open her mouth is: teeth (pale) and the dark inside, in the middle of the picture
+function openOf(patch) {
+  let n = 0;
+  for (let y = 22; y < 72; y += 1) for (let x = 34; x < 86; x += 1) {
+    const at = (y * PATCH.w + x) * 3, r = patch[at], g = patch[at + 1], b = patch[at + 2], top = Math.max(r, g, b);
+    if (top < 70 || (top > 110 && top - Math.min(r, g, b) < 0.32 * top)) n += 1;
+  }
+  return n / (50 * 52);
+}
+// how many pictures the video is out from its sound: where her mouth opening and the loudness agree best
+function outBy(open, audio) {
+  const loud = [];
+  for (let at = 0; at * HOP < audio.length; at += 1) { let sum = 0; for (let n = at * HOP; n < (at + 1) * HOP; n += 1) sum += (audio[n] || 0) ** 2; loud.push(Math.max(-9, Math.log(sum / HOP + 1e-7))); }
+  let best = { by: 0, match: -1 };
+  for (let by = -LATEST; by <= LATEST; by += 1) {
+    const a = [], b = [];
+    for (let n = 0; n < open.length; n += 1) if (n + by >= 0 && n + by < loud.length) { a.push(open[n]); b.push(loud[n + by]); }
+    if (a.length < 20) continue;
+    const found = match(a, b);
+    if (found > best.match) best = { by, match: found };
+  }
+  return best;
+}
 
 // how far her head is from where it was in `base`
 function headOf(base, picture) {
@@ -125,54 +153,51 @@ function main(folder) {
   const loop = pictures(path.join(PUBLIC, "toni-listening.mp4"));
   const base = loop[0];
   const head = loop.map(picture => headOf(base, picture));
-  const files = fs.readdirSync(folder).filter(name => name.endsWith(".mp4")).sort().map(name => path.join(folder, name));
+  const out = process.argv[3] || PUBLIC;
   const clips = [];
-  let count = 0;
-  for (const file of files) {
-    if (count >= 14000) break;
-    const seen = pictures(file);
-    if (seen.length > 900) continue;
+  let count = 0, left = 0;
+  for (const name of fs.readdirSync(folder).filter(item => item.endsWith(".mp4")).sort()) {
+    const file = path.join(folder, name), seen = pictures(file);
+    if (seen.length > 900 || !seen.length) continue;
     const patches = seen.map(picture => patchOf(picture, headOf(base, picture)));
-    clips.push({ audio: sound(file), patches, smalls: patches.map(smallOf) });
+    const audio = sound(file), open = patches.map(openOf), found = outBy(open, audio);
+    if (found.match < MATCHED) { left += 1; continue; }
+    clips.push({ name, audio, patches, open, by: found.by, smalls: patches.map(smallOf) });
     count += patches.length;
   }
-  console.log("videos", clips.length, "pictures", count);
+  console.log("videos", clips.length, "pictures", count, "| not matched to their sound, left out:", left);
   const patches = clips.flatMap(clip => clip.patches);
-  const shapes = ways(clips.flatMap(clip => clip.smalls), SHAPES);
-  const held = clips.map((_, n) => n % 8 === 0); // (kept aside, never learned from: how well it does on lines it has not heard)
-  const build = shift => {
-    const inputs = [], targets = [], tests = [], answers = [];
-    let at = 0;
-    clips.forEach((clip, c) => {
-      const rows = hear(clip.audio, shift);
-      for (let n = 0; n < clip.patches.length; n += 1, at += 1) {
-        if (n >= rows.length) continue;
-        (held[c] ? tests : inputs).push(heardWith(rows, n));
-        (held[c] ? answers : targets).push(shapes[at]);
-      }
-    });
-    const size = inputs[0].length, mean = new Array(size).fill(0), spread = new Array(size).fill(0);
-    for (const row of inputs) for (let n = 0; n < size; n += 1) mean[n] += row[n] / inputs.length;
-    for (const row of inputs) for (let n = 0; n < size; n += 1) spread[n] += (row[n] - mean[n]) ** 2 / inputs.length;
-    for (let n = 0; n < size; n += 1) spread[n] = Math.sqrt(spread[n]) || 1;
-    const scale = row => Float64Array.from(row, (value, n) => (value - mean[n]) / spread[n]);
-    return { inputs: inputs.map(scale), targets, tests: tests.map(scale), answers, mean, spread };
-  };
-  const score = (data, net) => { const got = data.tests.map(input => Array.from(net.run(input))); return shapes[0].map((_, k) => match(got.map(row => row[k]), data.answers.map(row => row[k]))); };
-  // the best fit between sound and picture in time (her videos may run a moment ahead of or behind their sound)
-  let best = null;
-  for (const shift of [-1280, -640, 0, 640, 1280]) {
-    const data = build(shift), net = train(data.inputs, data.targets, 8), result = score(data, net).slice(0, 5).reduce((a, b) => a + Math.max(0, b), 0);
-    console.log("sound shifted", (shift / RATE) * 1000, "ms: match", result.toFixed(3));
-    if (!best || result > best.result) best = { shift, result };
-  }
-  const data = build(best.shift), net = train(data.inputs, data.targets, 36);
-  const found = score(data, net);
-  console.log("match on lines never learned from (1 = exact):", found.map(x => x.toFixed(2)).join(" "));
+  const flat = clips.flatMap(clip => clip.smalls), opens = clips.flatMap(clip => clip.open);
+  const basic = ways(flat, SHAPES);
+  // her mouth's opening is one more thing to follow, on the same scale as the rest, so that it counts when a mouth is chosen
+  const spreadOf = list => { const mean = list.reduce((s, x) => s + x, 0) / list.length; return { mean, size: Math.sqrt(list.reduce((s, x) => s + (x - mean) ** 2, 0) / list.length) }; };
+  const wide = spreadOf(opens), main0 = spreadOf(basic.map(shape => shape[0]));
+  const shapes = basic.map((shape, n) => [...shape, ((opens[n] - wide.mean) / (wide.size || 1)) * main0.size * OPENING]);
+  const held = clips.map(clip => parseInt(clip.name.slice(0, 4), 16) % 8 === 0); // (kept aside, never learned from: how well it does on lines it has not heard)
+  const inputs = [], targets = [], tests = [], answers = [];
+  let at = 0;
+  clips.forEach((clip, c) => {
+    const rows = hear(clip.audio, clip.by * HOP); // (the sound that belongs to each picture)
+    for (let n = 0; n < clip.patches.length; n += 1, at += 1) {
+      if (n + clip.by < 0 || n >= rows.length || (n + clip.by) * HOP >= clip.audio.length) continue;
+      (held[c] ? tests : inputs).push(heardWith(rows, n));
+      (held[c] ? answers : targets).push(shapes[at]);
+    }
+  });
+  const size = inputs[0].length, mean = new Array(size).fill(0), spread = new Array(size).fill(0);
+  for (const row of inputs) for (let n = 0; n < size; n += 1) mean[n] += row[n] / inputs.length;
+  for (const row of inputs) for (let n = 0; n < size; n += 1) spread[n] += (row[n] - mean[n]) ** 2 / inputs.length;
+  for (let n = 0; n < size; n += 1) spread[n] = Math.sqrt(spread[n]) || 1;
+  const scale = row => Float64Array.from(row, (value, n) => (value - mean[n]) / spread[n]);
+  const net = train(inputs.map(scale), targets, 36);
+  const got = tests.map(row => Array.from(net.run(scale(row))));
+  const found = shapes[0].map((_, k) => match(got.map(row => row[k]), answers.map(row => row[k])));
+  console.log("match on lines never learned from (1 = exact), the last is the opening:", found.map(x => x.toFixed(2)).join(" "));
+  const data = { mean, spread };
   // only what follows the sound counts when a mouth is chosen (lighting and the like would only make her flicker)
   const weight = found.map(r => (r > 0.25 ? r * r : 0));
   // the mouths she is given: real ones, spread over the shapes she makes; the first is her mouth at rest
-  const smalls = clips.flatMap(clip => clip.smalls);
+  const smalls = flat;
   const unlike = (x, y) => x.reduce((sum, value, n) => sum + (value - y[n]) ** 2, 0);
   const nearest = (list, want) => list.reduce((pick, item, n) => (unlike(item, want) < unlike(list[pick], want) ? n : pick), 0);
   const restAt = nearest(smalls, smallOf(patchOf(base, [0, 0])));
@@ -190,14 +215,14 @@ function main(folder) {
   // the picture of all the mouths
   const down = Math.ceil(MOUTHS / PATCH.across), sheet = Buffer.alloc(PATCH.w * PATCH.across * PATCH.h * down * 3);
   chosen.forEach((from, n) => { for (let row = 0; row < PATCH.h; row += 1) patches[from].copy(sheet, ((Math.floor(n / PATCH.across) * PATCH.h + row) * PATCH.w * PATCH.across + (n % PATCH.across) * PATCH.w) * 3, row * PATCH.w * 3, (row + 1) * PATCH.w * 3); });
-  ffmpeg(["-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${PATCH.w * PATCH.across}x${PATCH.h * down}`, "-i", "-", "-frames:v", "1", "-q:v", "3", path.join(PUBLIC, "toni-mouths.jpg")], sheet);
+  ffmpeg(["-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${PATCH.w * PATCH.across}x${PATCH.h * down}`, "-i", "-", "-frames:v", "1", "-q:v", "3", path.join(out, "toni-mouths.jpg")], sheet);
   const short = value => Math.round(value * 10000) / 10000;
-  fs.writeFileSync(path.join(PUBLIC, "toni-mouths.json"), JSON.stringify({
-    face: FACE, patch: PATCH, head, shift: best.shift, lift: 1.25, weight: weight.map(short),
+  fs.writeFileSync(path.join(out, "toni-mouths.json"), JSON.stringify({
+    face: FACE, patch: PATCH, head, shift: 0, lift: 1.25, weight: weight.map(short),
     mean: data.mean.map(short), spread: data.spread.map(short), w1: net.w1.map(row => Array.from(row, short)), b1: Array.from(net.b1, short), w2: net.w2.map(row => Array.from(row, short)), b2: Array.from(net.b2, short),
     mouths: chosen.map(from => shapes[from].map(short))
   }));
-  console.log("written", fs.statSync(path.join(PUBLIC, "toni-mouths.json")).size, fs.statSync(path.join(PUBLIC, "toni-mouths.jpg")).size);
+  console.log("written", fs.statSync(path.join(out, "toni-mouths.json")).size, fs.statSync(path.join(out, "toni-mouths.jpg")).size);
 }
 
 main(process.argv[2]);
