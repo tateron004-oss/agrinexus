@@ -163,7 +163,7 @@ function createReadAloud({ env = process.env, fetchImpl = fetch, speak = speakWi
   // (the whole catalogue in ten languages is about 17 GB of her voice: at 2.5 GB recordings were thrown away and paid for again, owner, 25 December 2026)
   const maxBytes = Number(env.KOACHLEARN_VOICE_MAX_MB || 20000) * 1024 * 1024;
   const SPARE_BYTES = 1024 * 1024 * 1024; // left on the disk for everything else that is saved there
-  const monthlyUsd = Number(env.KOACHLEARN_VOICE_MONTHLY_USD ?? 30); // (raised from 10 for the January pilot, owner, 24 December 2026)
+  const monthlyUsd = Number(env.KOACHLEARN_VOICE_MONTHLY_USD ?? 50); // (raised from 10 for the January pilot, then from 30 for more courses, owner, 24 and 25 December 2026)
   // The month's spending is kept beside the recordings, so a restart does not start it again.
   const spendFile = path.join(folder, "spent.json");
   let spent = null;
