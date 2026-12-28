@@ -42,7 +42,7 @@ test("the form is there in all ten languages, with the eight questions and no sp
   assert.deepEqual(Object.keys(WORDS).sort(), ["am", "ar", "en", "es", "fr", "ha", "ig", "pt", "sw", "yo"]);
   for (const [lang, words] of Object.entries(WORDS)) {
     assert.deepEqual(Object.keys(words).sort(), Object.keys(WORDS.en).sort(), lang);
-    const html = renderForm(lang);
+    const html = renderForm(lang).replace(/&#39;/g, "'").replace(/&quot;/g, "\"");
     assert.ok(html.includes(words.title) && html.includes(words.agree) && html.includes(words.free), lang);
     assert.equal(questions(lang).length, 8, lang);
     for (const item of questions(lang)) assert.doesNotMatch(item.question, /skip|saltar|passer|pular|ruka/i, `${lang} ${item.key}`);
