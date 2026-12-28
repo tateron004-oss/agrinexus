@@ -204,7 +204,7 @@ function applySubmission(editable, page, sub, form, now) {
 
 // ---- the HTTP side ----
 // model: the AI model for the front desk (receptionist.js), or null for the owner's written answers only. Unset, it is the runtime planner's own model; KYRO_FRONT_DESK_AI=0 turns it off.
-function createPublicPages({ runtime, env = process.env, now = () => new Date(), notify = null, logger = null, model = undefined }) {
+function createPublicPages({ runtime, env = process.env, now = () => new Date(), notify = null, emailOwner = null, logger = null, model = undefined }) {
   if (typeof runtime !== "function") throw new Error("A way to reach the runtime is required.");
   const secret = env.PUBLIC_PAGES_SECRET || env.SESSION_SECRET || crypto.randomBytes(32).toString("hex");
   const hits = new Map();
@@ -291,6 +291,8 @@ function createPublicPages({ runtime, env = process.env, now = () => new Date(),
         if (!current.page) return send(res, 404, notFoundHtml());
       }
     }
+    // a message left on the chat page also goes to the owner's email (not waited for: the visitor is looking at the page)
+    if (typeof emailOwner === "function" && state.page.kind === "chat") Promise.resolve(emailOwner({ tenantId: current.record.tenant_id, userId: current.record.owner_id, kind: "chat", business: current.record.data.info?.businessName || state.page.title, name: sub.name, contact: sub.contact, message: form.m })).catch(() => {});
     if (typeof notify === "function") {
       try { await notify({ tenantId: current.record.tenant_id, userId: current.record.owner_id, key: `page:${slug}:${at.getTime()}:${crypto.randomBytes(3).toString("hex")}`, title: state.page.kind === "booking" ? `New booking: ${state.page.title}` : state.page.kind === "chat" ? `New chat message: ${state.page.title}` : `New answer: ${state.page.title}`, body: state.page.kind === "booking" ? `${sub.name || "Someone"} booked ${outcome.bookedAt}.` : state.page.kind === "chat" ? `${sub.name || "Someone"} left a message on your chat page.` : state.page.kind === "survey" ? "Someone answered your survey." : `${sub.name || "Someone"} sent the ${state.page.title} form.` }); } catch (error) { logger?.error?.("public_page.notify_failed", { error: { code: error.code, message: error.message } }); }
     }
