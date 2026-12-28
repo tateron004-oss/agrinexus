@@ -38,9 +38,10 @@ test("the spoken reply repeats the task and the time, and never 'remind you to r
     ["remind me tomorrow morning to check the water tank", /^Done\. I will remind you to check the water tank at 8:00 am tomorrow\./],
     ["remind me in an hour to check the pump", /^Done\. I will remind you to check the pump in an hour, at \d{1,2}:\d{2} (?:am|pm) (?:today|tomorrow)\./],
     // (a date a few days ahead of whenever the test runs: a fixed "15 October" became "tomorrow", and then "today", as the calendar moved)
-    [`remind me on ${ahead.day} ${ahead.month} at 10am about the clinic`, new RegExp(`^Done\\. I will remind you about the clinic at 10:00 am on \\w+, ${ahead.day} ${ahead.month}\\.`, "i")],
+    // (in the last days of December that date is in January, and the reply says which year it means)
+    [`remind me on ${ahead.day} ${ahead.month} at 10am about the clinic`, new RegExp(`^Done\\. I will remind you about the clinic at 10:00 am on \\w+, ${ahead.day} ${ahead.month}(?: \\d{4})?(?: \\(that date has already passed this year\\))?\\.`, "i")],
     // (on a Sunday in the person's own time zone, Monday is tomorrow and is said that way; the test runs at any hour in any zone, so both are right)
-    ["remind me next Monday to call the vet", /^Done\. I will remind you to call the vet at 9:00 am (?:on Monday, \d{1,2} \w+|tomorrow)\./]
+    ["remind me next Monday to call the vet", /^Done\. I will remind you to call the vet at 9:00 am (?:on Monday, \d{1,2} \w+(?: \d{4})?|tomorrow)\./]
   ]) {
     const reply = await speak(command);
     assert.match(reply, expected, `${command} -> ${reply}`);
