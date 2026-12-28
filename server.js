@@ -356,31 +356,6 @@ function cleanupSpotifyOAuthStates(now = Date.now()) {
     if (now - Number(entry?.createdAt || 0) > SPOTIFY_OAUTH_STATE_TTL_MS) spotifyOAuthStates.delete(state);
   }
 }
-const NEXUS_AUTHORITATIVE_TENANT_ID = businessSpaces.DEFAULT_TENANT_ID;
-// The newer engine's tenant for the current request: the default tenant, or the business's own. A tenant row must exist before anything references it, so it is created once, the first time a business needs it.
-const currentTenantId = () => businessSpaces.tenantIdFor(businessSpaces.currentSpace());
-const ensuredTenantRows = new Set();
-async function ensureBusinessTenant(pool, space = businessSpaces.currentSpace(), name = businessSpaces.currentContext().name) {
-  const tenantId = businessSpaces.tenantIdFor(space);
-  if (space === businessSpaces.DEFAULT_SPACE || ensuredTenantRows.has(tenantId)) return tenantId;
-  await pool.query("insert into tenants (id, name, slug) values ($1, $2, $3) on conflict do nothing", [tenantId, String(name || space).slice(0, 120) || space, `business-${space}`]);
-  ensuredTenantRows.add(tenantId);
-  return tenantId;
-}
-// A sign-in account written to Postgres belongs to the tenant of the business it was made in.
-async function pgCreateUserHere(fields, space = businessSpaces.currentSpace(), name = businessSpaces.currentContext().name) {
-  const pool = getPgPool();
-  const tenantId = await ensureBusinessTenant(pool, space, name);
-  return pgUsers.createUser(pool, { ...fields, tenantId });
-}
-// Toni's live conversations use Kyro's own speech settings for each language (the voice, the model, how a pause is judged).
-let toniTalkMade = null;
-function toniTalkService() {
-  if (!toniTalkMade) toniTalkMade = require("./server/toni-talk.js").createToniTalk({
-    session: (language, userId) => { const { tools, tool_choice, instructions, ...session } = openAiRealtimeSessionConfig({ id: userId }, language); return session; },
-    log: entry => console.warn("[toni talk]", entry.status, entry.why) });
-  return toniTalkMade;
-}
 // Kyro for Business: a customer's phone or chat message is also emailed to the business owner (nexus/business/owner-message-email.js). Sent as the platform, to the owner's own sign-in
 // address only. A web chat visitor is not signed in, so the request is in the default space: the lookup goes to the business that owns the message, and reads only that one.
 const emailBusinessOwner = createOwnerMessageEmail({
@@ -408,6 +383,31 @@ const emailBusinessOwner = createOwnerMessageEmail({
     return true;
   }
 });
+const NEXUS_AUTHORITATIVE_TENANT_ID = businessSpaces.DEFAULT_TENANT_ID;
+// The newer engine's tenant for the current request: the default tenant, or the business's own. A tenant row must exist before anything references it, so it is created once, the first time a business needs it.
+const currentTenantId = () => businessSpaces.tenantIdFor(businessSpaces.currentSpace());
+const ensuredTenantRows = new Set();
+async function ensureBusinessTenant(pool, space = businessSpaces.currentSpace(), name = businessSpaces.currentContext().name) {
+  const tenantId = businessSpaces.tenantIdFor(space);
+  if (space === businessSpaces.DEFAULT_SPACE || ensuredTenantRows.has(tenantId)) return tenantId;
+  await pool.query("insert into tenants (id, name, slug) values ($1, $2, $3) on conflict do nothing", [tenantId, String(name || space).slice(0, 120) || space, `business-${space}`]);
+  ensuredTenantRows.add(tenantId);
+  return tenantId;
+}
+// A sign-in account written to Postgres belongs to the tenant of the business it was made in.
+async function pgCreateUserHere(fields, space = businessSpaces.currentSpace(), name = businessSpaces.currentContext().name) {
+  const pool = getPgPool();
+  const tenantId = await ensureBusinessTenant(pool, space, name);
+  return pgUsers.createUser(pool, { ...fields, tenantId });
+}
+// Toni's live conversations use Kyro's own speech settings for each language (the voice, the model, how a pause is judged).
+let toniTalkMade = null;
+function toniTalkService() {
+  if (!toniTalkMade) toniTalkMade = require("./server/toni-talk.js").createToniTalk({
+    session: (language, userId) => { const { tools, tool_choice, instructions, ...session } = openAiRealtimeSessionConfig({ id: userId }, language); return session; },
+    log: entry => console.warn("[toni talk]", entry.status, entry.why) });
+  return toniTalkMade;
+}
 const authoritativeNexusRuntime = createServerRuntimeAdapter({
   emailOwner: emailBusinessOwner,
   resolveUser: async req => authoritativeRuntimeUser(currentUser(req, await readDb())),
