@@ -63,7 +63,8 @@ function renderForm(lang, { values = {}, message = "", wrong = [], offered = CHA
   return shell(lang, w.title, `<nav>${nav}</nav><h1>${esc(w.title)}</h1><p>${esc(w.intro)}</p>${message ? `<p class="bad">${esc(message)}</p>` : ""}<form method="post" action="/business/start"><input type="hidden" name="lang" value="${lang}">`
     + `<p style="position:absolute;left:-9999px" aria-hidden="true"><input type="text" name="website" tabindex="-1" autocomplete="off"></p>`
     + `${box("business", w.businessName)}${box("name", w.yourName, ' autocomplete="name"')}${box("email", w.email, ' autocomplete="email"')}<h2>${esc(w.about)}</h2>${asked}`
-    + `<h2>${esc(w.plan)}</h2>${plans}${offered.length > 1 ? `<p><small>${esc(w.extra)}</small></p>` : ""}<label class="pick"><input type="checkbox" name="trial" value="yes"${values.trial === undefined || values.trial === "yes" ? " checked" : ""}><span>${esc(w.free)}</span></label>`
+    + `<h2>${esc(w.plan)}</h2>${plans}${offered.length > 1 ? `<p><small>${esc(w.extra)}</small></p>` : ""}<label class="pick"><input type="checkbox" name="trial" value="yes"${values.trial === "yes" ? " checked" : ""}><span>${esc(w.free)}</span></label>`
+    + `<label for="chamber">${esc(w.chamber)}</label><input type="text" id="chamber" name="chamber" value="${esc(values.chamber || "")}" maxlength="120"${mark("chamber")}>`
     + `<label class="pick"><input type="checkbox" name="agree" value="yes" required><span>${esc(w.agree)}</span></label><button type="submit">${esc(w.pay)}</button><p><small>${esc(w.secure)}</small></p></form>`);
 }
 
@@ -80,7 +81,7 @@ function renderAnswers(lang, { id, token, values = {}, message = "", tone = "bad
 // form -> { pending } or { wrong: [field names] }
 function readSignup(form, offered = CHAT_ONLY) {
   const lang = languageOf(form.get("lang"));
-  const values = { lang, business: tidy(form.get("business"), 80), name: tidy(form.get("name"), 80), email: tidy(form.get("email"), 200).toLowerCase(), plan: String(form.get("plan") || ""), trial: form.get("trial") === "yes" ? "yes" : "no" };
+  const values = { lang, business: tidy(form.get("business"), 80), name: tidy(form.get("name"), 80), email: tidy(form.get("email"), 200).toLowerCase(), plan: String(form.get("plan") || ""), trial: form.get("trial") === "yes" ? "yes" : "no", chamber: tidy(form.get("chamber"), 120) };
   const answers = {};
   for (const key of SETUP_KEYS) { const text = tidy(form.get(`q_${key}`), ANSWER_MAX); values[`q_${key}`] = text; if (text) answers[key] = text; }
   const wrong = [];
@@ -89,6 +90,8 @@ function readSignup(form, offered = CHAT_ONLY) {
   if (!emailOk(values.email)) wrong.push("email");
   if (!answers.what) wrong.push("q_what");
   if (!offered.includes(values.plan)) wrong.push("plan");
+  // the free month is for chamber of commerce members only (owner, 28 December 2026): they say which chamber, and the owner of Kyro can check it
+  if (values.trial === "yes" && values.chamber.length < 3) wrong.push("chamber");
   if (form.get("agree") !== "yes") wrong.push("agree");
   return { values, answers, wrong };
 }
@@ -122,7 +125,7 @@ function createBusinessSignup({ env = process.env, now = () => new Date(), store
 
   async function start(values, answers) {
     const id = crypto.randomBytes(16).toString("hex");
-    const pending = { id, at: now().toISOString(), lang: values.lang, business: values.business, name: values.name, email: values.email, plan: values.plan, trial: values.trial === "yes", answers, space: spaceIdFor(values.business), done: false };
+    const pending = { id, at: now().toISOString(), lang: values.lang, business: values.business, name: values.name, email: values.email, plan: values.plan, trial: values.trial === "yes", chamber: values.trial === "yes" ? values.chamber : "", answers, space: spaceIdFor(values.business), done: false };
     const listed = frontDeskPlans.PLANS[pending.plan];
     const priceId = String(env[`NEXUS_BUSINESS_${pending.plan.toUpperCase()}_PRICE_ID`] || "").trim();
     const price = priceId ? { "line_items[0][price]": priceId } : { "line_items[0][price_data][currency]": "usd", "line_items[0][price_data][unit_amount]": String(listed.cents),
@@ -174,7 +177,7 @@ function createBusinessSignup({ env = process.env, now = () => new Date(), store
     const told = await Promise.resolve(send({ to: done.email, subject: w.welcome(done.business), text })).catch(error => { logger?.error?.("business_signup.welcome_failed", { error: { message: error.message } }); return false; });
     if (!operatorEmail) return told;
     await Promise.resolve(send({ to: operatorEmail, subject: `New business signed up: ${done.business}`, text: [
-      `Business: ${done.business}`, `Owner: ${done.name} <${done.email}>`, `Plan: ${frontDeskPlans.PLANS[done.plan].name}${done.trial ? " (first 30 days free)" : ""}`, `Business id: ${done.space}`, `Chat page: ${done.chatLink}`,
+      `Business: ${done.business}`, ...(done.chamber ? [`Says they are a member of: ${done.chamber} (their first month is free; if that is not right, cancel it in Stripe)`] : []), `Owner: ${done.name} <${done.email}>`, `Plan: ${frontDeskPlans.PLANS[done.plan].name}${done.trial ? " (first 30 days free)" : ""}`, `Business id: ${done.space}`, `Chat page: ${done.chatLink}`,
       ...(phone ? ["", "TO DO: get this business a phone number and link it on the Platform page within 2 business days, then email the number to the owner."] : []),
       ...(told ? [] : ["", "TO DO: the welcome email to the owner did NOT send. Send them the chat page link and this private link for changing answers yourself:", answersLink(done.id, done.lang)])
     ].join("\n") })).catch(() => {});

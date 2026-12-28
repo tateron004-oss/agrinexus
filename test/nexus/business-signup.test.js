@@ -9,7 +9,7 @@ const { BusinessService } = require("../../nexus/business/service.js");
 // 28 December 2026, Kyro for Business: an owner signs up and pays from a plain form, with no Kyro and no password. Every business, name, number and address here is made up.
 
 const ENV = { NEXUS_REAL_PROVIDER_EXECUTION_ENABLED: "true", NEXUS_BUSINESS_BILLING_ENABLED: "true", STRIPE_SECRET_KEY: "sk_test_x", SESSION_SECRET: "test-secret", KYRO_BUSINESS_ORIGIN: "https://shop.example.com", KYRO_SIGNUP_PHONE_PLANS: "1" };
-const FORM = { lang: "en", business: "Sunrise Repairs", name: "Amara Okafor", email: "Owner@Example.com", plan: "starter", trial: "yes", agree: "yes", q_what: "We fix phones", q_pay: "Cash and cards" };
+const FORM = { lang: "en", business: "Sunrise Repairs", name: "Amara Okafor", email: "Owner@Example.com", plan: "starter", trial: "yes", chamber: "Lodi Test Chamber", agree: "yes", q_what: "We fix phones", q_pay: "Cash and cards" };
 
 function harness({ env = ENV, paid = true, inUse = false, limited = false } = {}) {
   let list = [], made = null, sessions = 0;
@@ -88,6 +88,23 @@ test("the owner changes their answers from the private link in the welcome email
   assert.equal((await h.call("POST", "/business/answers", { ...form, t: "x".repeat(32) })).status, 404);
   assert.equal((await h.call("GET", link.replace(/s=[0-9a-f]{32}/, "s=" + "a".repeat(32)))).status, 404, "a link works for its own business only");
   assert.equal(h.changes.length, 1);
+});
+
+test("the free month is for chamber of commerce members only", async () => {
+  const h = harness();
+  const blank = (await h.call("GET", "/business/start")).body;
+  assert.doesNotMatch(blank, /name="trial" value="yes" checked/, "nobody gets it without saying so");
+  assert.ok(blank.includes(WORDS.en.chamber));
+  assert.equal((await h.call("POST", "/business/start", { ...FORM, chamber: "" })).status, 422, "ticked, but no chamber named");
+  assert.equal(h.sessions(), 0);
+  const { trial, chamber, ...paying } = FORM;
+  assert.equal((await h.call("POST", "/business/start", { ...paying, chamber: "Lodi Test Chamber" })).status, 303);
+  assert.equal(h.calls[0].form["subscription_data[trial_period_days]"], undefined, "no tick, no free month");
+  const member = harness();
+  await member.call("POST", "/business/start", FORM);
+  assert.equal(member.calls[0].form["subscription_data[trial_period_days]"], "30");
+  await member.call("GET", "/business/done?session_id=cs_test_1");
+  assert.match(member.mails[1].text, /member of: Lodi Test Chamber/);
 });
 
 test("until plans can really be paid for, nothing can be signed up", async () => {
