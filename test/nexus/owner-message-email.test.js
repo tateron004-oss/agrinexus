@@ -86,7 +86,7 @@ const SERVER = fs.readFileSync(path.join(__dirname, "../../server.js"), "utf8").
 const businessSpaces = require("../../server/businessSpaces.js");
 const SHOP = businessSpaces.tenantIdFor("sunrise");
 function lookup({ users, postgres = false, row = null, closed = false }) {
-  const source = SERVER.slice(SERVER.indexOf("const emailBusinessOwner = "), SERVER.indexOf("const authoritativeNexusRuntime = "));
+  const source = SERVER.slice(SERVER.indexOf("const emailBusinessOwner = "), SERVER.indexOf("\n});\n", SERVER.indexOf("const emailBusinessOwner = ")) + 5);
   let options = null;
   vm.runInNewContext(source, { console, process: { env: {} }, createOwnerMessageEmail: made => { options = made; return () => {}; }, businessSpaces,
     spaceDirectory: { describe: async () => [{ id: "other-shop" }, { id: "sunrise", closedAt: closed ? "2099-01-01" : null }] },
