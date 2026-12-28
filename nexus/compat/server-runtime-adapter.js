@@ -27,6 +27,9 @@ const { createMemoryNotifications, createMemoryRepeatStore } = require("../remin
 const { createMemoryContactStore } = require("../memory/memory-contact-store.js");
 const { createMemoryRecords } = require("../health/memory-records.js");
 const { createPublicPages } = require("../pages/public-pages.js");
+const { BusinessRepository } = require("../business/repository.js");
+const { planFrontDeskSetup } = require("../business/front-desk-setup.js");
+const { normalizeEditable } = require("../business/service.js");
 const { createPhoneFrontDesk } = require("../business/phone-front-desk.js");
 
 function safeDatabaseIdentifier(value) {
@@ -34,7 +37,7 @@ function safeDatabaseIdentifier(value) {
 }
 
 function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, logger = console,
-  createRuntimeFn = createRuntime, checkHealthFn = checkRuntimeHealth, isRestrictedFrom = () => false, memoryContactStore = null, urgentFallback = null, lessonVoice = null, emailOwner = null } = {}) {
+  createRuntimeFn = createRuntime, checkHealthFn = checkRuntimeHealth, isRestrictedFrom = () => false, memoryContactStore = null, urgentFallback = null, lessonVoice = null, emailOwner = null, businessSignupPaid = null } = {}) {
   let runtimePromise = null;
   let lessonScreen = null;
   // A finished interview sent twice (the page gave up waiting and the person said yes again) is saved once.
@@ -67,6 +70,27 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
     notify: async ({ tenantId, userId, key, title, body }) => { const active = await runtime(); return active.notifications.enqueue({ tenantId, userId, channel: "push", scheduledAt: new Date(), idempotencyKey: key, content: { title, body, kind: "phone_message" } }); }
   });
   const phoneFrontDeskTurn = request => phoneFrontDesk.turn(request);
+  // A business that signed up and paid on the website (nexus/business/signup.js): its workspace, its front desk answers, its Ask Us chat page and its plan, made for its own new account.
+  // Safe to run again: the workspace is made once and the answers replace the ones from the last run.
+  async function setUpSignedBusiness({ user, businessName, answers, language, subscription }) {
+    const active = await runtime(); await active.ready;
+    const api = createBusinessApi(active, { env });
+    const context = { tenantId: user.tenantId, userId: user.id, requestId: null };
+    const root = "/api/nexus/runtime/business/clients";
+    const record = (await api.handle({ method: "GET", pathname: root, context })).body.clients[0]
+      || (await api.handle({ method: "POST", pathname: root, context, body: { businessName, consent: true } })).body;
+    // the owner agreed to both on the form: keeping the business's details, and the monthly plan
+    for (const scope of ["business:client-data", "business:billing"]) {
+      if (!await active.consents.active({ tenantId: context.tenantId, subjectId: context.userId, scope }))
+        await active.consents.grant({ tenantId: context.tenantId, subjectId: context.userId, scope, purpose: "Website sign-up", policyVersion: "business-services-v1", receipt: { userConfirmed: true, requestId: null } });
+    }
+    const plan = planFrontDeskSetup({ args: { frontDesk: answers }, editable: record.data.editable, workspace: businessName, today: new Date().toISOString().slice(0, 10) });
+    const editable = plan.apply ? plan.apply(record.data.editable) : record.data.editable;
+    if (language !== "en") editable.phoneLanguages = language;
+    await new BusinessRepository(active.db).update({ tenantId: context.tenantId, recordId: record.record_id, actorId: context.userId, expectedVersion: record.version,
+      data: { ...record.data, editable: normalizeEditable(record.data.info, editable), subscription: subscription(record.data.subscription) }, provenance: { source: "website-signup" } });
+    return { recordId: record.record_id, slug: (editable.pages || []).find(page => page.kind === "chat")?.slug || "" };
+  }
   async function handle(req, res, url, send) {
     if (url.pathname.startsWith("/p/")) return publicPages.handle(req, res, url);
     if (!url.pathname.startsWith("/api/nexus/runtime")) return false;
@@ -597,7 +621,7 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
       if (env.NEXUS_REAL_PROVIDER_EXECUTION_ENABLED !== "true" || env.NEXUS_BUSINESS_BILLING_ENABLED !== "true" || !env.STRIPE_WEBHOOK_SECRET) {
         send(res, 503, { code: "business_provider_unavailable", error: "Business billing webhooks are disabled or unconfigured." }); return true;
       }
-      try { const active = await runtime(); await active.ready; const result = await createBusinessApi(active, { env }).webhook(req); send(res, 200, result); }
+      try { const active = await runtime(); await active.ready; const result = await createBusinessApi(active, { env, onSignupPaid: businessSignupPaid }).webhook(req); send(res, 200, result); }
       catch (error) { send(res, error.status || 503, { code: error.code || "business_webhook_unavailable", error: error.status ? error.message : "Business webhook processing is unavailable." }); }
       return true;
     }
@@ -1057,7 +1081,7 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
       return String(rows.map(row => row.content).find(fact => fact && fact.kind === "location" && typeof fact.value === "string" && fact.value)?.value || "");
     } catch { return ""; }
   }
-  return Object.freeze({ handle, status, businessRequest, healthReadingsStoreFor, savedTownFor, behaviorTurnRequest, behaviorAcknowledgeRequest, behaviorConfirmRequest, requestDeletionRequest, repeatReminderTurnRequest, deliveryRemindersFor, contactBookFor, phoneFrontDeskTurn, memoryHealthReadingRecords: memoryReadings });
+  return Object.freeze({ handle, status, businessRequest, healthReadingsStoreFor, savedTownFor, behaviorTurnRequest, behaviorAcknowledgeRequest, behaviorConfirmRequest, requestDeletionRequest, repeatReminderTurnRequest, deliveryRemindersFor, contactBookFor, phoneFrontDeskTurn, setUpSignedBusiness, memoryHealthReadingRecords: memoryReadings });
 }
 
 async function runObjectiveProbe(probe, { active, env, releaseSha }) {

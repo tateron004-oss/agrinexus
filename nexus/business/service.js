@@ -244,8 +244,8 @@ function filesFor(info, editable, operation, profile = "coach") {
 }
 
 class BusinessService {
-  constructor({ repository, access, consents, providers = {}, agent = null }) {
-    Object.assign(this, { repository, access, consents, providers, agent });
+  constructor({ repository, access, consents, providers = {}, agent = null, onSignupPaid = null }) {
+    Object.assign(this, { repository, access, consents, providers, agent, onSignupPaid });
   }
   async authorize(context, write = false) {
     if (!context?.tenantId || !context.userId) fail("business_identity_required", "Sign in to use business services.", 401);
@@ -536,6 +536,12 @@ class BusinessService {
     if (!["checkout.session.completed", "checkout.session.async_payment_succeeded", "checkout.session.async_payment_failed", "checkout.session.expired"].includes(event.type)) return { received: true, ignored: true };
     const session = event.data?.object;
     const meta = session?.metadata || {};
+    // a sign-up from the website has no workspace yet: nexus/business/signup.js makes it (and reads the checkout from Stripe itself)
+    if (meta.kyroSignup) {
+      if (!this.onSignupPaid || !["checkout.session.completed", "checkout.session.async_payment_succeeded"].includes(event.type)) return { received: true, ignored: true };
+      await this.onSignupPaid(session.id);
+      return { received: true };
+    }
     if (!meta.nexusTenantId || !meta.nexusOwnerId || !meta.nexusRecordId || !Number.isFinite(event.created)) fail("business_webhook_invalid", "Checkout metadata is incomplete.");
     const record = await this.repository.getOwned({ tenantId: meta.nexusTenantId, ownerId: meta.nexusOwnerId, recordId: meta.nexusRecordId });
     const current = record.data.subscription || {};
