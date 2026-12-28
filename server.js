@@ -406,7 +406,7 @@ async function setUpBusinessFromWebsite(pending, paid) {
       subscription: current => ({ ...frontDeskPlans.newPeriod({ ...current, plan: pending.plan, usage: null }, { periodStart: new Date().toISOString(), periodEnd: "" }),
         state: "active", paid: true, provider: "stripe", providerVerified: true, sessionId: paid.sessionId, ...(paid.subscriptionId ? { subscriptionId: paid.subscriptionId } : {}),
         ...(paid.customerId ? { customerId: paid.customerId } : {}), ...(paid.trial ? { trial: true, trialUsed: true } : {}) }) });
-    return { chatLink: `${String(process.env.PUBLIC_BASE_URL || "").replace(/\/+$/, "")}/p/${made.slug}`, ids: { tenantId: user.tenantId, ownerId: user.id, recordId: made.recordId } };
+    return { chatLink: `${String(process.env.KYRO_BUSINESS_ORIGIN || "https://learn.koachlearn.com").replace(/\/+$/, "")}/p/${made.slug}`, ids: { tenantId: user.tenantId, ownerId: user.id, recordId: made.recordId } };
   });
 }
 const platformRecord = work => businessSpaces.runInSpace(businessSpaces.DEFAULT_SPACE, work);

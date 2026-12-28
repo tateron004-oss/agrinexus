@@ -87,6 +87,8 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
     const plan = planFrontDeskSetup({ args: { frontDesk: answers }, editable: record.data.editable, workspace: businessName, today: new Date().toISOString().slice(0, 10) });
     const editable = plan.apply ? plan.apply(record.data.editable) : record.data.editable;
     if (language !== "en") editable.phoneLanguages = language;
+    // the chat page opens in the owner's language (a visitor can pick another)
+    editable.pages = (editable.pages || []).map(page => (page.kind === "chat" ? { ...page, lang: language } : page));
     await new BusinessRepository(active.db).update({ tenantId: context.tenantId, recordId: record.record_id, actorId: context.userId, expectedVersion: record.version,
       data: { ...record.data, editable: normalizeEditable(record.data.info, editable), subscription: subscription(record.data.subscription) }, provenance: { source: "website-signup" } });
     return { recordId: record.record_id, slug: (editable.pages || []).find(page => page.kind === "chat")?.slug || "" };

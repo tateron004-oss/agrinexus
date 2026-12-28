@@ -8,7 +8,7 @@ const { BusinessService } = require("../../nexus/business/service.js");
 
 // 28 December 2026, Kyro for Business: an owner signs up and pays from a plain form, with no Kyro and no password. Every business, name, number and address here is made up.
 
-const ENV = { NEXUS_REAL_PROVIDER_EXECUTION_ENABLED: "true", NEXUS_BUSINESS_BILLING_ENABLED: "true", STRIPE_SECRET_KEY: "sk_test_x", SESSION_SECRET: "test-secret", NEXUS_BUSINESS_RETURN_ORIGIN: "https://shop.example.com" };
+const ENV = { NEXUS_REAL_PROVIDER_EXECUTION_ENABLED: "true", NEXUS_BUSINESS_BILLING_ENABLED: "true", STRIPE_SECRET_KEY: "sk_test_x", SESSION_SECRET: "test-secret", KYRO_BUSINESS_ORIGIN: "https://shop.example.com", KYRO_SIGNUP_PHONE_PLANS: "1" };
 const FORM = { lang: "en", business: "Sunrise Repairs", name: "Amara Okafor", email: "Owner@Example.com", plan: "starter", trial: "yes", agree: "yes", q_what: "We fix phones", q_pay: "Cash and cards" };
 
 function harness({ env = ENV, paid = true, inUse = false, limited = false } = {}) {
@@ -54,6 +54,17 @@ test("the form is there in all ten languages, with the eight questions and no sp
   assert.equal((await h.call("GET", "/business/other")).handled, false);
   assert.match(spaceIdFor("Panadería Doña Rosa & Sons!"), /^panaderia-dona-rosa-sons-[0-9a-f]{4}$/);
   assert.match(spaceIdFor("ሱቅ"), /^business-[0-9a-f]{4}$/);
+});
+
+test("only web chat is offered until the phone front desk has passed a real test", async () => {
+  const h = harness({ env: { ...ENV, KYRO_SIGNUP_PHONE_PLANS: undefined } });
+  const page = await h.call("GET", "/business/start");
+  assert.match(page.body, /value="chat"/);
+  assert.doesNotMatch(page.body, /value="starter"|value="business"|value="pro"|phone minutes/i);
+  assert.equal((await h.call("POST", "/business/start", FORM)).status, 422, "a phone plan posted anyway is refused");
+  assert.equal(h.sessions(), 0);
+  assert.equal((await h.call("POST", "/business/start", { ...FORM, plan: "chat" })).status, 303);
+  assert.equal(h.calls[0].form["line_items[0][price_data][unit_amount]"], "2900");
 });
 
 test("until plans can really be paid for, nothing can be signed up", async () => {

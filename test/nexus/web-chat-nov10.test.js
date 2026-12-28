@@ -150,6 +150,30 @@ test("the chat cannot be abused: a bot's field, a bad token, an unknown action, 
 });
 const publicPagesLimit = () => 40;
 
+test("the chat page is in all ten languages, opens in the business's own, and leaves the owner's words alone", async () => {
+  const chatWords = require("../../nexus/pages/chat-words.js");
+  assert.deepEqual(Object.keys(chatWords.WORDS).sort(), ["am", "ar", "en", "es", "fr", "ha", "ig", "pt", "sw", "yo"]);
+  for (const [lang, words] of Object.entries(chatWords.WORDS)) {
+    assert.deepEqual(Object.keys(words).sort(), Object.keys(chatWords.WORDS.en).sort(), lang);
+    const h = harness();
+    const got = await run(h, "GET", PATH);
+    const page = { slug: "ask-us-k3m9x2qa", kind: "chat", title: "Ask Us", headline: "Ask Us", body: chatWords.WORDS.en.intro, button: "Ask", askConsent: "yes", lang };
+    const html = publicPages.renderPage(page, { token: tokenOf(got.body) }).replace(/&#39;/g, "'");
+    for (const part of [words.title, words.intro, words.ask, words.leave, words.send]) assert.ok(html.includes(part), `${lang}: ${part}`);
+    assert.equal(/dir="rtl"/.test(html), lang === "ar", lang);
+  }
+  const own = publicPages.renderPage({ slug: "x", kind: "chat", title: "Cakes", headline: "Order your cake", body: "We bake daily.", button: "Ask", lang: "fr" }, { token: "t" });
+  assert.match(own, /Order your cake/); assert.match(own, /We bake daily\./);
+  assert.equal(normalizeEditable({}, { pages: [{ slug: "ask-us-k3m9x2qa", kind: "chat", title: "Ask Us", lang: "es" }] }).pages[0].lang, "es");
+  // a visitor picks a language; the answer and the thank-you stay in it
+  const h = harness();
+  const { token } = await open(h);
+  const asked = await run(h, "POST", PATH, { form: { act: "ask", q: "Do you deliver?", website: "", lang: "es", t: token } });
+  assert.match(asked.body, /Usted preguntó:/); assert.match(asked.body, /Delivery is free over 50 dollars/);
+  const sent = await run(h, "POST", PATH, { form: { act: "leave", n: "Wanjiru Njeri", c: "+254733111222", m: "Hola", website: "", lang: "es", t: tokenOf(asked.body) } });
+  assert.match(sent.body, /Su mensaje fue enviado/);
+});
+
 test("the Business page lists the chat answers, the dispatcher knows the new changes, and the server keeps them", () => {
   const root = path.join(__dirname, "..", "..");
   const html = fs.readFileSync(path.join(root, "public", "business-services.html"), "utf8");
