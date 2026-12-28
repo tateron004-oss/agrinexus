@@ -32,7 +32,7 @@ function callerName(said) {
   return name.split(" ").slice(0, 4).join(" ").slice(0, 60);
 }
 
-function createPhoneFrontDesk({ runtime, env = process.env, now = () => new Date(), notify = null, logger = null, model = undefined }) {
+function createPhoneFrontDesk({ runtime, env = process.env, now = () => new Date(), notify = null, emailOwner = null, logger = null, model = undefined }) {
   // the business behind this tenant: its newest active business workspace (one per business space in practice)
   async function business(tenantId) {
     if (!tenantId) return null;
@@ -83,6 +83,8 @@ function createPhoneFrontDesk({ runtime, env = process.env, now = () => new Date
         if (!current) return false;
       }
     }
+    // (not waited for: the caller is on the line, and the message is already saved)
+    if (typeof emailOwner === "function") Promise.resolve(emailOwner({ tenantId: current.record.tenant_id, userId: current.record.owner_id, kind: "phone", business: current.name, name, contact, message })).catch(() => {});
     if (typeof notify === "function") {
       try { await notify({ tenantId: current.record.tenant_id, userId: current.record.owner_id, key: `phone-front-desk:${at.getTime()}:${crypto.randomBytes(3).toString("hex")}`, title: `New phone message: ${name || "a caller"}`, body: `${name || "Someone"} called and left a message. It is in your customers.` }); } catch (error) { logger?.error?.("phone_front_desk.notify_failed", { error: { code: error.code, message: error.message } }); }
     }

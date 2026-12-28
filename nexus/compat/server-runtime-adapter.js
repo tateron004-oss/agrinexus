@@ -34,7 +34,7 @@ function safeDatabaseIdentifier(value) {
 }
 
 function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, logger = console,
-  createRuntimeFn = createRuntime, checkHealthFn = checkRuntimeHealth, isRestrictedFrom = () => false, memoryContactStore = null, urgentFallback = null, lessonVoice = null } = {}) {
+  createRuntimeFn = createRuntime, checkHealthFn = checkRuntimeHealth, isRestrictedFrom = () => false, memoryContactStore = null, urgentFallback = null, lessonVoice = null, emailOwner = null } = {}) {
   let runtimePromise = null;
   let lessonScreen = null;
   // A finished interview sent twice (the page gave up waiting and the person said yes again) is saved once.
@@ -54,12 +54,14 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
   }
   // The owner's public pages ("/p/<code>": a landing page, form, survey or booking page). No sign-in: see nexus/pages/public-pages.js for what keeps that safe.
   const publicPages = createPublicPages({
+    emailOwner,
     runtime: async () => { const active = await runtime(); await active.ready; return active; },
     env, logger,
     notify: async ({ tenantId, userId, key, title, body }) => { const active = await runtime(); return active.notifications.enqueue({ tenantId, userId, channel: "push", scheduledAt: new Date(), idempotencyKey: key, content: { title, body, kind: "page_answer" } }); }
   });
   // Kyro for Business, the phone front desk: a customer calling a business's own number (see nexus/business/phone-front-desk.js; the TwiML is in server.js)
   const phoneFrontDesk = createPhoneFrontDesk({
+    emailOwner,
     runtime: async () => { const active = await runtime(); await active.ready; return active; },
     env, logger,
     notify: async ({ tenantId, userId, key, title, body }) => { const active = await runtime(); return active.notifications.enqueue({ tenantId, userId, channel: "push", scheduledAt: new Date(), idempotencyKey: key, content: { title, body, kind: "phone_message" } }); }

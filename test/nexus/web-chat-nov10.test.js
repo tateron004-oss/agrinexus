@@ -71,14 +71,14 @@ function harness(extra = {}) {
   const page = { slug: "ask-us-k3m9x2qa", kind: "chat", title: "Ask Us", headline: "Ask Us", body: "Ask a question.", button: "Ask", fields: "", status: "on", askConsent: "yes", minutes: 0, daysAhead: 0, zone: NAIROBI, createdOn: "2099-03-01" };
   const editable = normalizeEditable({ businessName: "Mama Grace Bakery" }, { leads: [lead("Grace Otieno", "+254712345678")], pages: [page], chatAnswers: ANSWERS, hours: HOURS, ...extra });
   let record = { tenant_id: "tenant_1", owner_id: "owner_1", record_id: "rec_1", version: 1, data: { info: { businessName: "Mama Grace Bakery" }, editable } };
-  const told = []; let updates = 0;
+  const told = []; const mails = []; let updates = 0;
   const repository = {
     async findPageRecord({ slug }) { return (record.data.editable.pages || []).some(item => item.slug === slug) ? JSON.parse(JSON.stringify(record)) : null; },
     async update({ expectedVersion, data }) { if (expectedVersion !== record.version) throw new Error("Record version conflict"); updates += 1; record = { ...record, version: record.version + 1, data: JSON.parse(JSON.stringify(data)) }; return record; }
   };
   const clock = { at: AT.getTime() };
-  const handler = publicPages.createPublicPages({ runtime: async () => ({ businessRecords: repository }), env: { PUBLIC_PAGES_SECRET: "test-secret" }, now: () => new Date(clock.at), notify: async item => { told.push(item); }, logger: { error() {} } });
-  return { handler, clock, told, updates: () => updates, peek: () => record.data.editable };
+  const handler = publicPages.createPublicPages({ runtime: async () => ({ businessRecords: repository }), env: { PUBLIC_PAGES_SECRET: "test-secret" }, now: () => new Date(clock.at), notify: async item => { told.push(item); }, emailOwner: async item => { mails.push(item); }, logger: { error() {} } });
+  return { handler, clock, told, mails, updates: () => updates, peek: () => record.data.editable };
 }
 function request(method, pathName, { form = null, ip = "10.0.0.1" } = {}) {
   const body = form ? new URLSearchParams(form).toString() : "";
@@ -126,6 +126,8 @@ test("a question it cannot answer says so, offers to take a message, and the mes
   assert.deepEqual({ source: person.source, messageConsent: person.messageConsent }, { source: "page: Ask Us", messageConsent: "yes" });
   assert.match(saved.contactNotes.at(-1).text, /Left a message on the Ask Us chat/);
   assert.match(h.told[0].title, /New chat message: Ask Us/); assert.doesNotMatch(h.told[0].body, /wedding/);
+  // the owner's email carries the whole message (28 December 2026)
+  assert.deepEqual(h.mails, [{ tenantId: "tenant_1", userId: "owner_1", kind: "chat", business: "Mama Grace Bakery", name: "Wanjiru Njeri", contact: "+254733111222", message: "How much is a wedding cake?" }]);
   // a message with no way to reply is sent back with a note and what they typed is kept
   const again = await open(h);
   const bad = await run(h, "POST", PATH, { form: { act: "leave", n: "Nobody", c: "", m: "Hello", website: "", t: again.token } });

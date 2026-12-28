@@ -84,6 +84,7 @@ const { mediaControlWithoutPlayer } = require("./nexus/media/command-route-contr
 const mediaRuntime = require("./server/media/runtime.js");
 const googleCloudTranslationProvider = require("./server/google-cloud-translation-provider.js");
 const cloudinaryProvider = require("./server/cloudinary-provider.js");
+const { createOwnerMessageEmail } = require("./nexus/business/owner-message-email.js");
 const { createServerRuntimeAdapter } = require("./nexus/compat/server-runtime-adapter.js");
 const { deterministicVoiceAnswer } = require("./nexus/compat/voice-planner-bridge.js");
 const { contentGuardReply } = require("./nexus/brain/content-guard.js");
@@ -380,7 +381,35 @@ function toniTalkService() {
     log: entry => console.warn("[toni talk]", entry.status, entry.why) });
   return toniTalkMade;
 }
+// Kyro for Business: a customer's phone or chat message is also emailed to the business owner (nexus/business/owner-message-email.js). Sent as the platform, to the owner's own sign-in
+// address only. A web chat visitor is not signed in, so the request is in the default space: the lookup goes to the business that owns the message, and reads only that one.
+const emailBusinessOwner = createOwnerMessageEmail({
+  logger: console,
+  findOwner: async ({ tenantId, userId }) => {
+    const here = businessSpaces.currentSpace();
+    const space = businessSpaces.tenantIdFor(here) === tenantId ? here
+      : businessSpaces.tenantIdFor(businessSpaces.DEFAULT_SPACE) === tenantId ? businessSpaces.DEFAULT_SPACE
+      : (await spaceDirectory.describe()).find(row => !row.closedAt && businessSpaces.tenantIdFor(row.id) === tenantId)?.id;
+    if (!space) return null;
+    const db = await businessSpaces.runInSpace(space, () => readDb());
+    let account = db.users.find(item => deterministicAuthoritativeUserId(item.id) === userId);
+    if (!account && usingPostgresState()) {
+      const row = await getPgPool().query(`select email from users where id=$1 and tenant_id=$2 limit 1`, [userId, tenantId]);
+      const email = String(row.rows[0]?.email || "").toLowerCase();
+      account = email ? db.users.find(item => String(item.email || "").toLowerCase() === email) : null;
+    }
+    if (!account || account.status === "disabled" || account.status === "deleted") return null;
+    return { email: account.email, language: account.language || db.profile?.accessibilityProfile?.language };
+  },
+  send: async ({ to, subject, text }) => {
+    const env = { ...process.env }; // a copy, so the business-sender swap does not apply: this is system mail, like a password code
+    if (!nexusResendForPasswordMail(env)) return false;
+    await sendNexusResendEmail({ to, subject, text }, env);
+    return true;
+  }
+});
 const authoritativeNexusRuntime = createServerRuntimeAdapter({
+  emailOwner: emailBusinessOwner,
   resolveUser: async req => authoritativeRuntimeUser(currentUser(req, await readDb())),
   readJson: readBody,
   logger: console,
