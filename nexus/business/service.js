@@ -106,7 +106,7 @@ function normalizeEditable(info, input = {}) {
     sequenceSteps: rows(input.sequenceSteps === undefined ? (starter.sequenceSteps || []) : input.sequenceSteps, { sequence: "", step: 1, afterDays: 0, channel: "email", subject: "", message: "" }, 200, new Set(["step", "afterDays"])),
     sequenceRuns: rows(input.sequenceRuns === undefined ? (starter.sequenceRuns || []) : input.sequenceRuns, { sequence: "", customer: "", startedOn: "", nextStep: 1, dueOn: "", status: "active", lastSentOn: "", note: "", claimedAt: "", zone: "" }, 600, new Set(["nextStep"])),
     // Pages the owner's customers can open (pages-voice.js, public-pages.js, 9 November 2026): landing pages, forms, surveys and booking pages, and what visitors sent. Both start empty, so a workspace saved before reads back as it was.
-    pages: rows(input.pages === undefined ? (starter.pages || []) : input.pages, { slug: "", kind: "landing", title: "", headline: "", body: "", button: "", fields: "", status: "on", askConsent: "no", minutes: 0, daysAhead: 0, zone: "", createdOn: "" }, 20, new Set(["minutes", "daysAhead"])),
+    pages: rows(input.pages === undefined ? (starter.pages || []) : input.pages, { slug: "", kind: "landing", title: "", headline: "", body: "", button: "", fields: "", status: "on", askConsent: "no", minutes: 0, daysAhead: 0, zone: "", createdOn: "", lang: "" }, 20, new Set(["minutes", "daysAhead"])),
     // the answers the web chat page gives a visitor, in the owner's own words (nexus/pages/chat-answer.js): a few words on the topic, and the answer
     chatAnswers: rows(input.chatAnswers === undefined ? (starter.chatAnswers || []) : input.chatAnswers, { topic: "", answer: "" }, 100),
     // the languages the owner added to the business phone besides English, e.g. "es,fr" (phone-lines.js, phone-front-desk.js)
@@ -244,8 +244,8 @@ function filesFor(info, editable, operation, profile = "coach") {
 }
 
 class BusinessService {
-  constructor({ repository, access, consents, providers = {}, agent = null }) {
-    Object.assign(this, { repository, access, consents, providers, agent });
+  constructor({ repository, access, consents, providers = {}, agent = null, onSignupPaid = null }) {
+    Object.assign(this, { repository, access, consents, providers, agent, onSignupPaid });
   }
   async authorize(context, write = false) {
     if (!context?.tenantId || !context.userId) fail("business_identity_required", "Sign in to use business services.", 401);
@@ -536,6 +536,12 @@ class BusinessService {
     if (!["checkout.session.completed", "checkout.session.async_payment_succeeded", "checkout.session.async_payment_failed", "checkout.session.expired"].includes(event.type)) return { received: true, ignored: true };
     const session = event.data?.object;
     const meta = session?.metadata || {};
+    // a sign-up from the website has no workspace yet: nexus/business/signup.js makes it (and reads the checkout from Stripe itself)
+    if (meta.kyroSignup) {
+      if (!this.onSignupPaid || !["checkout.session.completed", "checkout.session.async_payment_succeeded"].includes(event.type)) return { received: true, ignored: true };
+      await this.onSignupPaid(session.id);
+      return { received: true };
+    }
     if (!meta.nexusTenantId || !meta.nexusOwnerId || !meta.nexusRecordId || !Number.isFinite(event.created)) fail("business_webhook_invalid", "Checkout metadata is incomplete.");
     const record = await this.repository.getOwned({ tenantId: meta.nexusTenantId, ownerId: meta.nexusOwnerId, recordId: meta.nexusRecordId });
     const current = record.data.subscription || {};

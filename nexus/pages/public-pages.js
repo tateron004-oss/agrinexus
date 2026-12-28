@@ -14,6 +14,7 @@ const crypto = require("node:crypto");
 const scheduling = require("../business/scheduling-voice.js");
 const pagesVoice = require("../business/pages-voice.js");
 const chatAnswer = require("./chat-answer.js");
+const chatWords = require("./chat-words.js");
 const receptionist = require("./receptionist.js");
 const frontDeskPlans = require("../business/front-desk-plans.js");
 const { localClock } = require("../brief/schedule.js");
@@ -46,6 +47,9 @@ const CSS = "body{margin:0;font:17px/1.55 system-ui,-apple-system,Segoe UI,Robot
 function shell(title, inner) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${esc(title)}</title><style>${CSS}</style></head><body><main>${inner}<footer>Made with Kyro</footer></main></body></html>`;
 }
+// the same page shell, marked with the language it is in (Arabic reads right to left)
+const inLanguage = (lang, html) => html.replace('<html lang="en">', () => `<html lang="${lang}"${lang === "ar" ? ' dir="rtl"' : ""}>`);
+const chatNote = (lang, title, text) => inLanguage(lang, shell(title, `<h1>${esc(title)}</h1><p>${esc(text)}</p>`));
 const notFoundHtml = () => shell("Page not available", `<h1>This page is not available</h1><p>The link may be wrong, or the page has been turned off.</p>`);
 
 // ---- reading a visitor's form ----
@@ -118,16 +122,25 @@ function renderForm(page, { token, editable, now, message, values = {} }) {
   const consent = page.askConsent === "yes" ? `<label class="check"><input type="checkbox" name="agree" value="yes"> I agree to get messages from this business. I can tell them to stop at any time.</label>` : "";
   return `<form method="post" action="/p/${esc(page.slug)}" autocomplete="on">${message ? `<p class="bad">${esc(message)}</p>` : ""}${rows.join("")}${consent}<div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div><input type="hidden" name="t" value="${esc(token)}"><button type="submit">${esc(page.button || "Send")}</button><p class="note">What you type is sent to the business that made this page.</p></form>`;
 }
-// the chat page: no script, so a question is a form post and the answer comes back on a fresh page with the question above it, another question box below, and a way to leave a message
-function renderChat(page, { token, message, values = {}, question = "", answer = null, leave = false }) {
-  const hidden = `<div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div><input type="hidden" name="t" value="${esc(token)}">`;
+// the chat page: no script, so a question is a form post and the answer comes back on a fresh page with the question above it, another question box below, and a way to leave a message.
+// It is in the visitor's choice of the ten languages (chat-words.js), the business's own first; what the owner wrote (answers, their own headline or words) is never changed.
+const STARTER_BODY = chatWords.WORDS.en.intro;
+function renderChat(page, { token, message, values = {}, question = "", answer = null, leave = false, lang: chosen = "" }) {
+  const lang = chatWords.languageOf(chosen || page.lang);
+  const w = chatWords.WORDS[lang];
+  const hidden = `<div class="hp" aria-hidden="true"><label for="website">${esc(w.empty)}</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div><input type="hidden" name="t" value="${esc(token)}"><input type="hidden" name="lang" value="${lang}">`;
   const answered = Boolean(answer && answer.text);
-  const thread = question ? `<p class="q"><strong>You asked:</strong> ${esc(question)}</p>${answered ? `<p class="ok">${esc(answer.text)}</p>` : `<p class="bad">I do not have an answer to that. I only know what this business has written down. You can leave a message below and they will reply.</p>`}` : "";
-  const ask = `<form method="post" action="/p/${esc(page.slug)}" autocomplete="off"><input type="hidden" name="act" value="ask"><label for="q">${question ? "Ask something else" : "Ask a question"}</label><input id="q" name="q" maxlength="${CHAT_QUESTION_MAX}" required>${hidden}<button type="submit">${esc(page.button || "Ask")}</button></form>`;
-  const consent = page.askConsent === "yes" ? `<label class="check"><input type="checkbox" name="agree" value="yes"> I agree to get messages from this business. I can tell them to stop at any time.</label>` : "";
+  const thread = question ? `<p class="q"><strong>${esc(w.asked)}</strong> ${esc(question)}</p>${answered ? `<p class="ok">${esc(answer.text)}</p>` : `<p class="bad">${esc(w.noAnswer)}</p>`}` : "";
+  const button = !page.button || page.button === "Ask" ? w.button : page.button;
+  const ask = `<form method="post" action="/p/${esc(page.slug)}" autocomplete="off"><input type="hidden" name="act" value="ask"><label for="q">${esc(question ? w.askMore : w.ask)}</label><input id="q" name="q" maxlength="${CHAT_QUESTION_MAX}" required>${hidden}<button type="submit">${esc(button)}</button></form>`;
+  const consent = page.askConsent === "yes" ? `<label class="check"><input type="checkbox" name="agree" value="yes"> ${esc(w.consent)}</label>` : "";
   const open = leave || (question && !answered);
-  const form = `<details${open ? " open" : ""}><summary>Leave a message for the business</summary><form method="post" action="/p/${esc(page.slug)}" autocomplete="on">${message ? `<p class="bad">${esc(message)}</p>` : ""}<input type="hidden" name="act" value="leave"><label for="n">Your name</label><input id="n" name="n" maxlength="80" autocomplete="name" required value="${esc(values.n)}"><label for="c">Your phone number or email</label><input id="c" name="c" maxlength="120" autocomplete="email" required value="${esc(values.c)}"><label for="m">Your message</label><textarea id="m" name="m" maxlength="${ANSWER_MAX}">${esc(values.m !== undefined ? values.m : question)}</textarea>${consent}${hidden.replace('for="website"', 'for="website2"').replace('id="website"', 'id="website2"')}<button type="submit">Send message</button><p class="note">What you type is sent to the business that made this page.</p></form></details>`;
-  return shell(page.title, `<h1>${esc(page.headline || page.title)}</h1>${paragraphs(page.body)}<p class="note">This is an automatic helper, not a person. It only knows what the business has written down, so it can be out of date.</p>${thread}${ask}${form}`);
+  const said = { "Please enter your name.": w.needName, "Please enter your phone number or email.": w.needContact, "Please type a message.": w.needMessage }[message] || message;
+  const form = `<details${open ? " open" : ""}><summary>${esc(w.leave)}</summary><form method="post" action="/p/${esc(page.slug)}" autocomplete="on">${said ? `<p class="bad">${esc(said)}</p>` : ""}<input type="hidden" name="act" value="leave"><label for="n">${esc(w.name)}</label><input id="n" name="n" maxlength="80" autocomplete="name" required value="${esc(values.n)}"><label for="c">${esc(w.contact)}</label><input id="c" name="c" maxlength="120" autocomplete="email" required value="${esc(values.c)}"><label for="m">${esc(w.message)}</label><textarea id="m" name="m" maxlength="${ANSWER_MAX}">${esc(values.m !== undefined ? values.m : question)}</textarea>${consent}${hidden.replace('for="website"', 'for="website2"').replace('id="website"', 'id="website2"')}<button type="submit">${esc(w.send)}</button><p class="note">${esc(w.sentTo)}</p></form></details>`;
+  const nav = `<p class="note">${Object.keys(chatWords.WORDS).map(code => (code === lang ? `<strong>${esc(chatWords.WORDS[code].language)}</strong>` : `<a style="display:inline-block;white-space:nowrap" href="/p/${esc(page.slug)}?lang=${code}">${esc(chatWords.WORDS[code].language)}</a>`)).join(" · ")}</p>`;
+  const headline = !page.headline || page.headline === "Ask Us" ? w.title : page.headline;
+  const body = !page.body || page.body === STARTER_BODY ? w.intro : page.body;
+  return inLanguage(lang, shell(!page.title || page.title === "Ask Us" ? w.title : page.title, `${nav}<h1>${esc(headline)}</h1>${paragraphs(body)}<p class="note">${esc(w.helper)}</p>${thread}${ask}${form}`));
 }
 function renderPage(page, ctx) {
   if (page.kind === "chat") return renderChat(page, { ...ctx, leave: Boolean(ctx.message) });
@@ -243,7 +256,7 @@ function createPublicPages({ runtime, env = process.env, now = () => new Date(),
     try { state = await found(slug); } catch (error) { logger?.error?.("public_page.lookup_failed", { error: { code: error.code, message: error.message } }); return send(res, 503, shell("Try again later", "<h1>Please try again in a moment</h1>")); }
     if (!state.page) return send(res, 404, notFoundHtml());
     const at = now();
-    if (req.method !== "POST") return send(res, 200, req.method === "HEAD" ? "" : renderPage(state.page, { token: tokenFor(secret, slug, String(at.getTime())), editable: state.editable, now: at }));
+    if (req.method !== "POST") return send(res, 200, req.method === "HEAD" ? "" : renderPage(state.page, { token: tokenFor(secret, slug, String(at.getTime())), editable: state.editable, now: at, lang: url.searchParams?.get("lang") || "" }));
 
     if (!/^application\/x-www-form-urlencoded\b/i.test(String(req.headers["content-type"] || ""))) return send(res, 415, shell("Not allowed", "<h1>Not allowed</h1>"));
     // a chat page's body is read first, because a question (answered, nothing saved) and a message (saved like a form) are limited differently
@@ -252,14 +265,17 @@ function createPublicPages({ runtime, env = process.env, now = () => new Date(),
     if (state.page.kind === "chat") { const failed = await readForm(); if (failed) return failed; }
     const asking = state.page.kind === "chat" && form.act === "ask";
     const limited = asking ? tooMany(`chatip:${slug}:${clientKey(req)}`, CHAT_PER_IP_PER_HOUR) || tooMany(`chatpage:${slug}`, CHAT_PER_PAGE_PER_HOUR) : tooMany(`ip:${slug}:${clientKey(req)}`, PER_IP_PER_HOUR) || tooMany(`page:${slug}`, PER_PAGE_PER_HOUR);
+    if (limited && state.page.kind === "chat") { const w = chatWords.WORDS[chatWords.languageOf(form?.lang || state.page.lang)]; return send(res, 429, chatNote(chatWords.languageOf(form?.lang || state.page.lang), w.title, w.wait), { "retry-after": "3600" }); }
     if (limited) return send(res, 429, shell("Please wait", "<h1>Please try again later</h1><p>Too many answers were sent to this page. Please wait a while.</p>"), { "retry-after": "3600" });
     if (!form) { const failed = await readForm(); if (failed) return failed; }
     // a bot fills the hidden field or posts at once; an old or foreign page has no good token. All of them are told the same, kindly
+    const lang = state.page.kind === "chat" ? chatWords.languageOf(form.lang || state.page.lang) : "";
+    if ((form.website || !tokenOk(secret, slug, form.t, at.getTime())) && lang) return send(res, 400, chatNote(lang, chatWords.WORDS[lang].title, chatWords.WORDS[lang].old));
     if (form.website || !tokenOk(secret, slug, form.t, at.getTime())) return send(res, 400, shell("Please try again", `<h1>Please load the page again</h1><p class="bad">The page was out of date. Open the link again and send it once more.</p>`));
     if (asking) {
       const question = tidy(form.q, CHAT_QUESTION_MAX);
       const freshToken = tokenFor(secret, slug, String(at.getTime() - MIN_FILL_MS - 1));
-      if (!question) return send(res, 422, renderPage(state.page, { token: freshToken, editable: state.editable, now: at }));
+      if (!question) return send(res, 422, renderPage(state.page, { token: freshToken, editable: state.editable, now: at, lang }));
       const businessName = String(state.record.data?.info?.businessName || state.page.title);
       let answer = chatAnswer.answerFor(state.editable, question, businessName);
       // (no written answer matched: the front desk answers from the same written facts, in the customer's language, or the page offers to take a message as before)
@@ -269,11 +285,11 @@ function createPublicPages({ runtime, env = process.env, now = () => new Date(),
         if (frontDesk === undefined) frontDesk = state.active?.planner?.model || null;
         answer = (await receptionist.receptionistAnswer({ model: frontDesk, editable: state.editable, businessName, question, tenantId: state.record.tenant_id })) || answer;
       }
-      return send(res, 200, renderChat(state.page, { token: freshToken, question, answer }));
+      return send(res, 200, renderChat(state.page, { token: freshToken, question, answer, lang }));
     }
     if (state.page.kind === "chat" && form.act !== "leave") return send(res, 400, shell("Please try again", `<h1>Please load the page again</h1>`));
     const sub = readSubmission(state.page, form, at);
-    if (sub.error) return send(res, 422, renderPage(state.page, { token: tokenFor(secret, slug, String(at.getTime() - MIN_FILL_MS - 1)), editable: state.editable, now: at, message: sub.error, values: form }));
+    if (sub.error) return send(res, 422, renderPage(state.page, { token: tokenFor(secret, slug, String(at.getTime() - MIN_FILL_MS - 1)), editable: state.editable, now: at, message: sub.error, values: form, lang }));
 
     let outcome = null; let current = state;
     for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt += 1) {
@@ -296,6 +312,7 @@ function createPublicPages({ runtime, env = process.env, now = () => new Date(),
     if (typeof notify === "function") {
       try { await notify({ tenantId: current.record.tenant_id, userId: current.record.owner_id, key: `page:${slug}:${at.getTime()}:${crypto.randomBytes(3).toString("hex")}`, title: state.page.kind === "booking" ? `New booking: ${state.page.title}` : state.page.kind === "chat" ? `New chat message: ${state.page.title}` : `New answer: ${state.page.title}`, body: state.page.kind === "booking" ? `${sub.name || "Someone"} booked ${outcome.bookedAt}.` : state.page.kind === "chat" ? `${sub.name || "Someone"} left a message on your chat page.` : state.page.kind === "survey" ? "Someone answered your survey." : `${sub.name || "Someone"} sent the ${state.page.title} form.` }); } catch (error) { logger?.error?.("public_page.notify_failed", { error: { code: error.code, message: error.message } }); }
     }
+    if (state.page.kind === "chat") return send(res, 200, chatNote(lang, chatWords.WORDS[lang].thanks, chatWords.WORDS[lang].sent));
     return send(res, 200, thanks(state.page, state.page.kind === "booking" ? `You are booked for ${outcome.bookedAt}. See you then.` : ""));
   }
   return Object.freeze({ handle });

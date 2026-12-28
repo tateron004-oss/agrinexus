@@ -85,6 +85,8 @@ const mediaRuntime = require("./server/media/runtime.js");
 const googleCloudTranslationProvider = require("./server/google-cloud-translation-provider.js");
 const cloudinaryProvider = require("./server/cloudinary-provider.js");
 const { createOwnerMessageEmail } = require("./nexus/business/owner-message-email.js");
+const { createBusinessSignup } = require("./nexus/business/signup.js");
+const frontDeskPlans = require("./nexus/business/front-desk-plans.js");
 const { createServerRuntimeAdapter } = require("./nexus/compat/server-runtime-adapter.js");
 const { deterministicVoiceAnswer } = require("./nexus/compat/voice-planner-bridge.js");
 const { contentGuardReply } = require("./nexus/brain/content-guard.js");
@@ -383,6 +385,62 @@ const emailBusinessOwner = createOwnerMessageEmail({
     return true;
   }
 });
+// Kyro for Business, sign up from the website (nexus/business/signup.js): a plain form, Stripe's payment page, then the business is made here: its own space, its owner's account
+// (a random password nobody needs; "Forgot password" works if they ever want one), its workspace, answers, chat page and plan.
+async function setUpBusinessFromWebsite(pending, paid) {
+  const id = pending.space;
+  if (!(await spaceDirectory.exists(id))) {
+    const stamp = new Date().toISOString();
+    const adminAccount = { id: crypto.randomUUID(), name: pending.name, email: pending.email, password: pgUsers.hashPassword(randomTemporaryPassword()), role: "Admin", country: "United States", language: pending.lang, createdAt: stamp, lastUpdatedAt: stamp };
+    await createBusinessRecord(id, businessSpaces.newSpaceRecord(seedTemplate(), { adminAccount })).catch(error => { if (!/already exists/i.test(error.message)) throw error; });
+    await spaceDirectory.createSpace(id, { name: pending.business });
+  }
+  await spaceDirectory.linkEmail(pending.email, id);
+  forgetSpaceInfo(id);
+  return businessSpaces.runInSpace(id, async () => {
+    const account = (await readDb()).users.find(item => teamManagement.emailKey(item.email) === pending.email);
+    if (!account) throw new Error("the new business's account was not found");
+    if (usingPostgresAuth()) await pgCreateUserHere({ email: pending.email, displayName: pending.name, password: randomTemporaryPassword() }, id, pending.business).catch(error => console.error("[signup] account copy failed:", error.message));
+    const user = await authoritativeRuntimeUser(account);
+    const made = await authoritativeNexusRuntime.setUpSignedBusiness({ user, businessName: pending.business, answers: pending.answers, language: pending.lang,
+      subscription: current => ({ ...frontDeskPlans.newPeriod({ ...current, plan: pending.plan, usage: null }, { periodStart: new Date().toISOString(), periodEnd: "" }),
+        state: "active", paid: true, provider: "stripe", providerVerified: true, sessionId: paid.sessionId, ...(paid.subscriptionId ? { subscriptionId: paid.subscriptionId } : {}),
+        ...(paid.customerId ? { customerId: paid.customerId } : {}), ...(paid.trial ? { trial: true, trialUsed: true } : {}) }) });
+    return { chatLink: `${String(process.env.KYRO_BUSINESS_ORIGIN || "https://learn.koachlearn.com").replace(/\/+$/, "")}/p/${made.slug}`, ids: { tenantId: user.tenantId, ownerId: user.id, recordId: made.recordId } };
+  });
+}
+// the owner's private "change your answers" link: the same business, the same workspace, no sign-in
+async function changeBusinessAnswers(done, answers) {
+  if (!(await spaceDirectory.exists(done.space))) throw new Error("the business is no longer here");
+  return businessSpaces.runInSpace(done.space, async () => {
+    const account = (await readDb()).users.find(item => teamManagement.emailKey(item.email) === done.email);
+    if (!account) throw new Error("the business's account was not found");
+    await authoritativeNexusRuntime.updateSignedAnswers({ user: await authoritativeRuntimeUser(account), answers });
+  });
+}
+const platformRecord = work => businessSpaces.runInSpace(businessSpaces.DEFAULT_SPACE, work);
+const businessSignup = createBusinessSignup({
+  logger: console,
+  operatorEmail: String(process.env.KYRO_OPERATOR_EMAIL || "").trim() || businessSpaces.platformOwnerEmails(process.env)[0] || "",
+  limited: req => !authRateLimit(req, "business-signup", 6, 3600_000),
+  // kept on the platform's own record, outside anything a signed-in person is shown
+  store: {
+    find: async id => ((await platformRecord(() => readDb())).businessSignups || []).find(item => item.id === id) || null,
+    update: change => withSpaceChangeLock(businessSpaces.DEFAULT_SPACE, () => platformRecord(async () => { const db = await readDb(); db.businessSignups = change(db.businessSignups || []); await writeDb(db); }))
+  },
+  emailInUse: email => platformRecord(async () => {
+    const existing = (await readDb()).users.find(item => teamManagement.emailKey(item.email) === email);
+    return Boolean(existing) || await refuseIfRealPostgresAccountExists(email, existing) || (await spaceDirectory.spaceForEmail(email)) !== businessSpaces.DEFAULT_SPACE;
+  }),
+  setUp: setUpBusinessFromWebsite,
+  change: changeBusinessAnswers,
+  send: async ({ to, subject, text }) => {
+    const env = { ...process.env };
+    if (!nexusResendForPasswordMail(env)) return false;
+    await sendNexusResendEmail({ to, subject, text }, env);
+    return true;
+  }
+});
 const NEXUS_AUTHORITATIVE_TENANT_ID = businessSpaces.DEFAULT_TENANT_ID;
 // The newer engine's tenant for the current request: the default tenant, or the business's own. A tenant row must exist before anything references it, so it is created once, the first time a business needs it.
 const currentTenantId = () => businessSpaces.tenantIdFor(businessSpaces.currentSpace());
@@ -410,6 +468,7 @@ function toniTalkService() {
 }
 const authoritativeNexusRuntime = createServerRuntimeAdapter({
   emailOwner: emailBusinessOwner,
+  businessSignupPaid: sessionId => businessSignup.complete(sessionId),
   resolveUser: async req => authoritativeRuntimeUser(currentUser(req, await readDb())),
   readJson: readBody,
   logger: console,
@@ -61644,6 +61703,7 @@ const server = http.createServer(async (req, res) => {
     if (!rateLimit(req)) return send(res, 429, { error: "Too many requests" });
     const route = await resolveRequestSpace(req, url);
     const handle = () => businessSpaces.runInSpace(route.space, async () => {
+      if (await businessSignup.handle(req, res, url)) return;
       if (await authoritativeNexusRuntime.handle(req, res, url, send)) return;
       if (url.pathname.startsWith("/api/")) return await api(req, res, url);
       if (url.pathname.startsWith("/exports/")) return await serveExport(req, res, url);
