@@ -409,6 +409,15 @@ async function setUpBusinessFromWebsite(pending, paid) {
     return { chatLink: `${String(process.env.KYRO_BUSINESS_ORIGIN || "https://learn.koachlearn.com").replace(/\/+$/, "")}/p/${made.slug}`, ids: { tenantId: user.tenantId, ownerId: user.id, recordId: made.recordId } };
   });
 }
+// the owner's private "change your answers" link: the same business, the same workspace, no sign-in
+async function changeBusinessAnswers(done, answers) {
+  if (!(await spaceDirectory.exists(done.space))) throw new Error("the business is no longer here");
+  return businessSpaces.runInSpace(done.space, async () => {
+    const account = (await readDb()).users.find(item => teamManagement.emailKey(item.email) === done.email);
+    if (!account) throw new Error("the business's account was not found");
+    await authoritativeNexusRuntime.updateSignedAnswers({ user: await authoritativeRuntimeUser(account), answers });
+  });
+}
 const platformRecord = work => businessSpaces.runInSpace(businessSpaces.DEFAULT_SPACE, work);
 const businessSignup = createBusinessSignup({
   logger: console,
@@ -424,6 +433,7 @@ const businessSignup = createBusinessSignup({
     return Boolean(existing) || await refuseIfRealPostgresAccountExists(email, existing) || (await spaceDirectory.spaceForEmail(email)) !== businessSpaces.DEFAULT_SPACE;
   }),
   setUp: setUpBusinessFromWebsite,
+  change: changeBusinessAnswers,
   send: async ({ to, subject, text }) => {
     const env = { ...process.env };
     if (!nexusResendForPasswordMail(env)) return false;

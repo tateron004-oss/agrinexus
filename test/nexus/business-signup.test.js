@@ -13,7 +13,7 @@ const FORM = { lang: "en", business: "Sunrise Repairs", name: "Amara Okafor", em
 
 function harness({ env = ENV, paid = true, inUse = false, limited = false } = {}) {
   let list = [], made = null, sessions = 0;
-  const calls = [], mails = [], setUps = [];
+  const calls = [], mails = [], setUps = [], changes = [];
   const fetchImpl = async (url, options = {}) => {
     const form = Object.fromEntries(new URLSearchParams(String(options.body || "")));
     calls.push({ url, method: options.method, form });
@@ -26,6 +26,7 @@ function harness({ env = ENV, paid = true, inUse = false, limited = false } = {}
     store: { find: async id => list.find(item => item.id === id) || null, update: async change => { list = change(list); } },
     emailInUse: async () => inUse,
     setUp: async (pending, payment) => { await new Promise(done => setTimeout(done, 5)); setUps.push({ pending, payment }); return { chatLink: "https://shop.example.com/p/ask-us-abc", ids: { tenantId: "t1", ownerId: "o1", recordId: "r1" } }; },
+    change: async (done, answers) => { changes.push({ done, answers }); },
     send: async mail => { mails.push(mail); return true; } });
   const call = async (method, path, form) => {
     const req = Readable.from(form ? [Buffer.from(new URLSearchParams(form).toString())] : []);
@@ -35,7 +36,7 @@ function harness({ env = ENV, paid = true, inUse = false, limited = false } = {}
     out.handled = await signup.handle(req, res, new URL(path, "https://shop.example.com"));
     return out;
   };
-  return { signup, call, calls, mails, setUps, list: () => list, sessions: () => sessions };
+  return { signup, call, calls, mails, setUps, changes, list: () => list, sessions: () => sessions };
 }
 
 test("the form is there in all ten languages, with the eight questions and no spoken 'say skip'", async () => {
@@ -65,6 +66,28 @@ test("only web chat is offered until the phone front desk has passed a real test
   assert.equal(h.sessions(), 0);
   assert.equal((await h.call("POST", "/business/start", { ...FORM, plan: "chat" })).status, 303);
   assert.equal(h.calls[0].form["line_items[0][price_data][unit_amount]"], "2900");
+});
+
+test("the owner changes their answers from the private link in the welcome email, with no sign-in", async () => {
+  const h = harness();
+  await h.call("POST", "/business/start", FORM);
+  await h.call("GET", "/business/done?session_id=cs_test_1");
+  const link = h.mails[0].text.match(/https:\/\/shop\.example\.com(\/business\/answers\?\S+)/)[1];
+  const page = await h.call("GET", link);
+  assert.equal(page.status, 200);
+  assert.match(page.body, />We fix phones<\/textarea>/);
+  assert.doesNotMatch(page.body, /type="password"|<script/i);
+  const url = new URL(link, "https://shop.example.com");
+  const form = { s: url.searchParams.get("s"), t: url.searchParams.get("t"), lang: "en", q_what: "We fix phones and tablets", q_pay: "" };
+  const saved = await h.call("POST", "/business/answers", form);
+  assert.equal(saved.status, 200);
+  assert.ok(saved.body.includes(WORDS.en.answersSaved));
+  assert.deepEqual(h.changes[0].answers, { what: "We fix phones and tablets" }, "an emptied box is removed");
+  assert.match((await h.call("GET", link)).body, />We fix phones and tablets<\/textarea>/);
+  assert.equal((await h.call("POST", "/business/answers", { ...form, q_what: "" })).status, 422);
+  assert.equal((await h.call("POST", "/business/answers", { ...form, t: "x".repeat(32) })).status, 404);
+  assert.equal((await h.call("GET", link.replace(/s=[0-9a-f]{32}/, "s=" + "a".repeat(32)))).status, 404, "a link works for its own business only");
+  assert.equal(h.changes.length, 1);
 });
 
 test("until plans can really be paid for, nothing can be signed up", async () => {
@@ -98,7 +121,7 @@ test("after payment the business is made once, however many times it is asked, a
   assert.match(page.body, /https:\/\/shop\.example\.com\/p\/ask-us-abc/);
   assert.equal(h.setUps.length, 1);
   assert.deepEqual(h.setUps[0].pending.answers, { what: "We fix phones", pay: "Cash and cards" });
-  assert.deepEqual(h.list()[0].answers, {}, "the answers are not kept a second time once the business holds them");
+  assert.deepEqual(h.list()[0].answers, { what: "We fix phones", pay: "Cash and cards" }, "kept, so the private change link can show them");
   assert.deepEqual(h.mails.map(mail => mail.to), ["owner@example.com", "operator@example.com"]);
   assert.match(h.mails[0].text, /\/business\/cancel\?s=sub_1&t=/);
   assert.match(h.mails[1].text, /TO DO: get this business a phone number/);

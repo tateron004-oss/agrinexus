@@ -93,6 +93,19 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
       data: { ...record.data, editable: normalizeEditable(record.data.info, editable), subscription: subscription(record.data.subscription) }, provenance: { source: "website-signup" } });
     return { recordId: record.record_id, slug: (editable.pages || []).find(page => page.kind === "chat")?.slug || "" };
   }
+  // the owner changes their answers from the private link in their welcome email (signup.js). The form is the whole truth: an emptied box is removed, opening hours included
+  async function updateSignedAnswers({ user, answers }) {
+    const active = await runtime(); await active.ready;
+    const api = createBusinessApi(active, { env });
+    const context = { tenantId: user.tenantId, userId: user.id, requestId: null };
+    const record = (await api.handle({ method: "GET", pathname: "/api/nexus/runtime/business/clients", context })).body.clients[0];
+    if (!record) throw new Error("the business's workspace was not found");
+    const base = { ...record.data.editable, hours: [] };
+    const plan = planFrontDeskSetup({ args: { frontDesk: answers }, editable: base, workspace: record.data.info?.businessName || "", today: new Date().toISOString().slice(0, 10) });
+    if (!plan.apply) throw new Error("the answers could not be saved");
+    await new BusinessRepository(active.db).update({ tenantId: context.tenantId, recordId: record.record_id, actorId: context.userId, expectedVersion: record.version,
+      data: { ...record.data, editable: normalizeEditable(record.data.info, plan.apply(base)) }, provenance: { source: "website-answers" } });
+  }
   async function handle(req, res, url, send) {
     if (url.pathname.startsWith("/p/")) return publicPages.handle(req, res, url);
     if (!url.pathname.startsWith("/api/nexus/runtime")) return false;
@@ -1083,7 +1096,7 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
       return String(rows.map(row => row.content).find(fact => fact && fact.kind === "location" && typeof fact.value === "string" && fact.value)?.value || "");
     } catch { return ""; }
   }
-  return Object.freeze({ handle, status, businessRequest, healthReadingsStoreFor, savedTownFor, behaviorTurnRequest, behaviorAcknowledgeRequest, behaviorConfirmRequest, requestDeletionRequest, repeatReminderTurnRequest, deliveryRemindersFor, contactBookFor, phoneFrontDeskTurn, setUpSignedBusiness, memoryHealthReadingRecords: memoryReadings });
+  return Object.freeze({ handle, status, businessRequest, healthReadingsStoreFor, savedTownFor, behaviorTurnRequest, behaviorAcknowledgeRequest, behaviorConfirmRequest, requestDeletionRequest, repeatReminderTurnRequest, deliveryRemindersFor, contactBookFor, phoneFrontDeskTurn, setUpSignedBusiness, updateSignedAnswers, memoryHealthReadingRecords: memoryReadings });
 }
 
 async function runObjectiveProbe(probe, { active, env, releaseSha }) {

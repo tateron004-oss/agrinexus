@@ -6,6 +6,7 @@
 //   * POST /business/start    checks it, keeps it, and sends the owner to Stripe Checkout.
 //   * GET  /business/done     after payment: the business is set up (once), and the owner is shown their chat page.
 //   * GET/POST /business/cancel   the signed cancel link from the welcome email: the plan stops at the end of the paid period.
+//   * GET/POST /business/answers  the signed "change your answers" link from the welcome email: the same questions, filled in. No Kyro, no password.
 // Nothing is made until Stripe says the checkout finished (a card is taken even for the free first month), so the form alone cannot create accounts. The payment webhook
 // calls complete() too, for an owner who closes the tab after paying.
 
@@ -22,7 +23,7 @@ const KEEP_MAX = 500;
 // web chat only until the phone front desk has passed a real test (owner, 28 December 2026); KYRO_SIGNUP_PHONE_PLANS=1 offers the phone plans too
 const CHAT_ONLY = Object.freeze(["chat"]);
 const ORIGIN = "https://learn.koachlearn.com";
-const PATHS = Object.freeze(["/business/start", "/business/done", "/business/cancel"]);
+const PATHS = Object.freeze(["/business/start", "/business/done", "/business/cancel", "/business/answers"]);
 
 const esc = value => String(value ?? "").replace(/[&<>"'`]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;", "`": "&#96;" }[ch]));
 const tidy = (value, max) => String(value ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
@@ -68,6 +69,14 @@ function renderForm(lang, { values = {}, message = "", wrong = [], offered = CHA
 
 const note = (lang, title, text, tone = "ok") => shell(lang, title, `<h1>${esc(title)}</h1><p class="${tone}">${esc(text)}</p>`);
 
+// the owner's own answers again, from the private link: the same questions, filled in
+function renderAnswers(lang, { id, token, values = {}, message = "", tone = "bad", wrong = [] }) {
+  const w = WORDS[lang];
+  const nav = Object.keys(WORDS).map(code => (code === lang ? `<strong>${esc(WORDS[code].language)}</strong> ` : `<a href="/business/answers?s=${esc(id)}&amp;t=${esc(token)}&amp;lang=${code}">${esc(WORDS[code].language)}</a>`)).join("");
+  const asked = questions(lang).map(item => `<label for="q_${item.key}">${esc(item.label)}<small>${esc(item.question)}${item.required ? "" : ` ${esc(w.optional)}`}</small></label><textarea id="q_${item.key}" name="q_${item.key}" maxlength="${ANSWER_MAX}"${item.required ? " required" : ""}${wrong.includes(`q_${item.key}`) ? ' class="mark"' : ""}>${esc(values[item.key] || "")}</textarea>`).join("");
+  return shell(lang, w.answersTitle, `<nav>${nav}</nav><h1>${esc(w.answersTitle)}</h1>${message ? `<p class="${tone}">${esc(message)}</p>` : ""}<p>${esc(w.answersIntro)}</p><form method="post" action="/business/answers"><input type="hidden" name="s" value="${esc(id)}"><input type="hidden" name="t" value="${esc(token)}"><input type="hidden" name="lang" value="${lang}">${asked}<button type="submit">${esc(w.answersSave)}</button></form>`);
+}
+
 // form -> { pending } or { wrong: [field names] }
 function readSignup(form, offered = CHAT_ONLY) {
   const lang = languageOf(form.get("lang"));
@@ -90,8 +99,8 @@ function spaceIdFor(business) {
   return `${plain || "business"}-${crypto.randomBytes(3).toString("hex").slice(0, 4)}`;
 }
 
-//   store: { find(id), update(fn(list) -> list) }     emailInUse(email)     setUp(pending, paid) -> { chatLink }     send({ to, subject, text }) -> boolean
-function createBusinessSignup({ env = process.env, now = () => new Date(), store, emailInUse, setUp, send, operatorEmail = "", logger = null, fetchImpl = fetch, limited = () => false }) {
+//   store: { find(id), update(fn(list) -> list) }     emailInUse(email)     setUp(pending, paid) -> { chatLink }     change(done, answers)     send({ to, subject, text }) -> boolean
+function createBusinessSignup({ env = process.env, now = () => new Date(), store, emailInUse, setUp, change = null, send, operatorEmail = "", logger = null, fetchImpl = fetch, limited = () => false }) {
   const offered = env.KYRO_SIGNUP_PHONE_PLANS === "1" ? frontDeskPlans.PLAN_IDS : CHAT_ONLY;
   const origin = () => {
     try { const url = new URL(env.KYRO_BUSINESS_ORIGIN || ORIGIN); return url.protocol === "https:" && url.pathname === "/" && !url.search && !url.username ? url.origin : ""; } catch { return ""; }
@@ -106,7 +115,10 @@ function createBusinessSignup({ env = process.env, now = () => new Date(), store
   };
   const cancelToken = id => crypto.createHmac("sha256", env.SESSION_SECRET).update(`business-cancel|${id}`).digest("base64url").slice(0, 32);
   const cancelLink = (id, lang) => `${origin()}/business/cancel?s=${encodeURIComponent(id)}&t=${cancelToken(id)}&lang=${lang}`;
-  const tokenMatches = (id, token) => { const a = Buffer.from(String(token || "")), b = Buffer.from(cancelToken(id)); return a.length === b.length && crypto.timingSafeEqual(a, b); };
+  const answersToken = id => crypto.createHmac("sha256", env.SESSION_SECRET).update(`business-answers|${id}`).digest("base64url").slice(0, 32);
+  const answersLink = (id, lang) => `${origin()}/business/answers?s=${id}&t=${answersToken(id)}&lang=${lang}`;
+  const same = (given, right) => { const a = Buffer.from(String(given || "")), b = Buffer.from(right); return a.length === b.length && crypto.timingSafeEqual(a, b); };
+  const tokenMatches = (id, token) => same(token, cancelToken(id));
 
   async function start(values, answers) {
     const id = crypto.randomBytes(16).toString("hex");
@@ -121,7 +133,7 @@ function createBusinessSignup({ env = process.env, now = () => new Date(), store
       success_url: `${origin()}/business/done?lang=${pending.lang}&session_id={CHECKOUT_SESSION_ID}`, cancel_url: `${origin()}/business/start?lang=${pending.lang}` });
     const url = new URL(session.url);
     if (url.protocol !== "https:" || url.hostname !== "checkout.stripe.com") throw new Error("stripe gave no checkout address");
-    await store.update(list => [...list.filter(item => item.done || now() - Date.parse(item.at) < KEEP_UNPAID_MS), pending].slice(-KEEP_MAX));
+    await store.update(list => [...list.filter(item => item.done), ...list.filter(item => !item.done && now() - Date.parse(item.at) < KEEP_UNPAID_MS).slice(-KEEP_MAX), pending]);
     return url.href;
   }
 
@@ -144,7 +156,7 @@ function createBusinessSignup({ env = process.env, now = () => new Date(), store
     const subscriptionId = /^sub_[A-Za-z0-9_]+$/.test(String(session.subscription || "")) ? session.subscription : "";
     const customerId = /^cus_[A-Za-z0-9_]+$/.test(String(session.customer || "")) ? session.customer : "";
     const made = await setUp(pending, { sessionId, subscriptionId, customerId, trial: pending.trial });
-    const finished = { ...pending, done: true, ready: true, chatLink: made.chatLink, answers: {} };
+    const finished = { ...pending, done: true, ready: true, chatLink: made.chatLink };
     await store.update(list => list.map(item => (item.id === id ? finished : item)));
     // the ids on the subscription itself, so its monthly invoices and its cancellation find this business
     if (subscriptionId && made.ids) {
@@ -158,13 +170,13 @@ function createBusinessSignup({ env = process.env, now = () => new Date(), store
   async function welcome(done, subscriptionId) {
     const w = WORDS[done.lang];
     const phone = frontDeskPlans.PLANS[done.plan].minutes > 0;
-    const text = [w.doneLink, done.chatLink, "", w.inbox, ...(phone ? ["", w.donePhone] : []), "", w.change, ...(subscriptionId ? ["", w.cancelLine, cancelLink(subscriptionId, done.lang)] : [])].join("\n");
+    const text = [w.doneLink, done.chatLink, "", w.inbox, ...(phone ? ["", w.donePhone] : []), "", w.change, answersLink(done.id, done.lang), ...(subscriptionId ? ["", w.cancelLine, cancelLink(subscriptionId, done.lang)] : [])].join("\n");
     const told = await Promise.resolve(send({ to: done.email, subject: w.welcome(done.business), text })).catch(error => { logger?.error?.("business_signup.welcome_failed", { error: { message: error.message } }); return false; });
     if (!operatorEmail) return told;
     await Promise.resolve(send({ to: operatorEmail, subject: `New business signed up: ${done.business}`, text: [
       `Business: ${done.business}`, `Owner: ${done.name} <${done.email}>`, `Plan: ${frontDeskPlans.PLANS[done.plan].name}${done.trial ? " (first 30 days free)" : ""}`, `Business id: ${done.space}`, `Chat page: ${done.chatLink}`,
       ...(phone ? ["", "TO DO: get this business a phone number and link it on the Platform page within 2 business days, then email the number to the owner."] : []),
-      ...(told ? [] : ["", "TO DO: the welcome email to the owner did NOT send. Send them the chat page link yourself."])
+      ...(told ? [] : ["", "TO DO: the welcome email to the owner did NOT send. Send them the chat page link and this private link for changing answers yourself:", answersLink(done.id, done.lang)])
     ].join("\n") })).catch(() => {});
     return told;
   }
@@ -190,6 +202,22 @@ function createBusinessSignup({ env = process.env, now = () => new Date(), store
         if (req.method !== "POST") return reply(res, 200, shell(lang, w.cancelTitle, `<h1>${esc(w.cancelTitle)}</h1><p>${esc(w.cancelAsk)}</p><form method="post" action="/business/cancel"><input type="hidden" name="s" value="${esc(id)}"><input type="hidden" name="t" value="${esc(token)}"><input type="hidden" name="lang" value="${lang}"><button type="submit">${esc(w.cancelButton)}</button></form>`));
         await stripe(`subscriptions/${encodeURIComponent(id)}`, { cancel_at_period_end: "true" });
         return reply(res, 200, note(lang, w.cancelTitle, w.cancelled));
+      }
+      if (url.pathname === "/business/answers") {
+        const form = req.method === "POST" ? new URLSearchParams(await readBody(req)) : null;
+        const params = form || url.searchParams;
+        lang = languageOf(params.get("lang"));
+        const id = String(params.get("s") || ""), token = String(params.get("t") || ""), w = WORDS[lang];
+        if (!env.SESSION_SECRET || !/^[0-9a-f]{32}$/.test(id) || !same(token, answersToken(id))) return reply(res, 404, note(lang, w.answersTitle, w.again, "bad"));
+        const done = await store.find(id);
+        if (!done?.done || !change) return reply(res, 404, note(lang, w.answersTitle, w.again, "bad"));
+        if (!form) return reply(res, 200, renderAnswers(lang, { id, token, values: done.answers }));
+        const answers = {};
+        for (const key of SETUP_KEYS) { const text = tidy(form.get(`q_${key}`), ANSWER_MAX); if (text) answers[key] = text; }
+        if (!answers.what) return reply(res, 422, renderAnswers(lang, { id, token, values: answers, message: w.missing, wrong: ["q_what"] }));
+        await change(done, answers);
+        await store.update(list => list.map(item => (item.id === id ? { ...item, answers } : item)));
+        return reply(res, 200, renderAnswers(lang, { id, token, values: answers, message: w.answersSaved, tone: "ok" }));
       }
       if (url.pathname === "/business/done") {
         const w = WORDS[lang];
@@ -223,4 +251,4 @@ function createBusinessSignup({ env = process.env, now = () => new Date(), store
   return Object.freeze({ handle, complete, open });
 }
 
-module.exports = Object.freeze({ createBusinessSignup, renderForm, readSignup, questions, spaceIdFor, PATHS, ORIGIN });
+module.exports = Object.freeze({ createBusinessSignup, renderForm, renderAnswers, readSignup, questions, spaceIdFor, PATHS, ORIGIN });
