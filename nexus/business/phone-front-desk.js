@@ -15,6 +15,7 @@ const receptionist = require("../pages/receptionist.js");
 const { readSubmission, applySubmission } = require("../pages/public-pages.js");
 const { normalizeEditable } = require("./service.js");
 const frontDeskPlans = require("./front-desk-plans.js");
+const { tenantIdFor } = require("../../server/businessSpaces.js");
 // OTHER LANGUAGES ON THE PHONE (phone-lines.js): when the owner has added one ("add French to my business phone"), the greeting offers it by number and the whole call is then spoken and heard
 // in it. The owner's written answers may be in English, so a question in another language goes to the AI, which answers in the caller's language from those facts only.
 const { PHONE_LANGUAGES, PHONE_MESSAGE_WORDS, PHONE_DONE_WORDS, PHONE_NAME_LEADS, phoneLanguagesOf } = require("./phone-lines.js");
@@ -25,6 +26,22 @@ const PHONE_PAGE = Object.freeze({ slug: "phone-front-desk", kind: "chat", title
 const MESSAGE_WORDS = /\b(?:leave (?:\w+ )?(?:a |an )?(?:\w+ )?message|take a message|call me back|(?:speak|talk) (?:to|with)|(?:a|an) (?:real |live )?(?:person|human|operator)|representative)\b/i;
 const DONE_WORDS = /^(?:no|nope|no,? thanks?(?: you)?|no,? that'?s (?:all|it)|that'?s (?:all|it)|nothing(?: else)?|goodbye|bye(?: bye)?|i'?m good|all good)[.!]?$/i;
 const NAME_LEAD = /^(?:(?:hi|hello|hey|yes|yeah|sure|ok|okay)[,.]?\s+)?(?:my name is|my name's|the name is|this is|it is|it's|i am|i'm|call me)\s+/i;
+
+// THE DEMO LINE (owner, 27 December 2026: "get the demo shop ready so I can test the phone"). The platform's own demonstration shop answers its phone without a plan, so it can be tried and
+// shown without a card, and it is given these sample details the first time it is called (never over anything it has already been taught). Every other business still needs a phone plan.
+// KYRO_DEMO_PHONE_SPACE names another business, or "0" for none.
+function demoPhoneSpace(env = process.env) {
+  const space = String(env.KYRO_DEMO_PHONE_SPACE ?? "kyro-demo").trim();
+  return space === "0" ? "" : space;
+}
+const DEMO_ANSWERS = Object.freeze({
+  what: "This is a sample shop that shows how Kyro answers a business phone. The sample services are haircuts and braiding",
+  area: "This is a sample shop, so there is no address to visit",
+  price: "A haircut is 25 dollars and braiding starts at 80 dollars",
+  hours: "Monday to Friday 9 to 6, Saturday 10 to 2",
+  book: "To book, leave your name and number and we will call you back to set a time",
+  pay: "We take cash and cards"
+});
 
 const tidy = (value, max) => String(value || "").replace(/\s+/g, " ").trim().slice(0, max);
 function callerName(said) {
@@ -43,7 +60,8 @@ function createPhoneFrontDesk({ runtime, env = process.env, now = () => new Date
     const record = (rows || []).find(row => row && row.state !== "deleted" && !row.deleted_at && row.data);
     if (!record) return null;
     // once paid plans are on, only a business on a plan with phone minutes has the phone front desk (front-desk-plans.js); the others keep the old decline
-    if (!frontDeskPlans.access(record.data.subscription, env).phone) return null;
+    const demo = Boolean(demoPhoneSpace(env)) && tenantId === tenantIdFor(demoPhoneSpace(env));
+    if (!demo && !frontDeskPlans.access(record.data.subscription, env).phone) return null;
     const editable = normalizeEditable(record.data.info || {}, record.data.editable || {});
     const name = tidy(record.data.info?.businessName, 120) || "this business";
     return { active, repository, record, editable, name };
@@ -138,6 +156,8 @@ function createPhoneFrontDesk({ runtime, env = process.env, now = () => new Date
       return reply(words.noAnswer(name), "name", { ...kept, question: said });
     }
     if (step === "name") {
+      // asking for a message again is not a name ("Thank you, I want to leave" was heard in a practice call)
+      if (MESSAGE_WORDS.test(said) || PHONE_MESSAGE_WORDS[lang]?.test(said)) return reply(words.askName, "name", kept);
       const caller = callerName(said);
       if (!caller) return reply(words.nameAgain, "name", kept);
       return reply(words.say(caller), "message", { ...kept, name: caller });
@@ -152,4 +172,4 @@ function createPhoneFrontDesk({ runtime, env = process.env, now = () => new Date
   return Object.freeze({ turn, business });
 }
 
-module.exports = Object.freeze({ createPhoneFrontDesk, callerName, MESSAGE_WORDS, DONE_WORDS, STEPS });
+module.exports = Object.freeze({ createPhoneFrontDesk, demoPhoneSpace, DEMO_ANSWERS, callerName, MESSAGE_WORDS, DONE_WORDS, STEPS });

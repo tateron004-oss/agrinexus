@@ -30,7 +30,7 @@ const { createPublicPages } = require("../pages/public-pages.js");
 const { BusinessRepository } = require("../business/repository.js");
 const { planFrontDeskSetup } = require("../business/front-desk-setup.js");
 const { normalizeEditable } = require("../business/service.js");
-const { createPhoneFrontDesk } = require("../business/phone-front-desk.js");
+const { createPhoneFrontDesk, DEMO_ANSWERS } = require("../business/phone-front-desk.js");
 
 function safeDatabaseIdentifier(value) {
   return String(value || "").replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 128);
@@ -92,6 +92,23 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
     await new BusinessRepository(active.db).update({ tenantId: context.tenantId, recordId: record.record_id, actorId: context.userId, expectedVersion: record.version,
       data: { ...record.data, editable: normalizeEditable(record.data.info, editable), subscription: subscription(record.data.subscription) }, provenance: { source: "website-signup" } });
     return { recordId: record.record_id, slug: (editable.pages || []).find(page => page.kind === "chat")?.slug || "" };
+  }
+  // the platform's demo shop gets sample details the first time its phone is called, and only while nobody has taught it anything (phone-front-desk.js, the demo line)
+  async function setUpDemoBusiness({ user, businessName }) {
+    const active = await runtime(); await active.ready;
+    const api = createBusinessApi(active, { env });
+    const context = { tenantId: user.tenantId, userId: user.id, requestId: null };
+    const root = "/api/nexus/runtime/business/clients";
+    const record = (await api.handle({ method: "GET", pathname: root, context })).body.clients[0]
+      || (await api.handle({ method: "POST", pathname: root, context, body: { businessName, consent: true } })).body;
+    if ((record.data.editable?.chatAnswers || []).length || (record.data.editable?.hours || []).length) return false;
+    const plan = planFrontDeskSetup({ args: { frontDesk: DEMO_ANSWERS }, editable: record.data.editable, workspace: businessName, today: new Date().toISOString().slice(0, 10) });
+    if (!plan.apply) return false;
+    // a caller can press 2 for Spanish
+    const editable = { ...plan.apply(record.data.editable), phoneLanguages: "es" };
+    await new BusinessRepository(active.db).update({ tenantId: context.tenantId, recordId: record.record_id, actorId: context.userId, expectedVersion: record.version,
+      data: { ...record.data, editable: normalizeEditable(record.data.info, editable) }, provenance: { source: "demo-phone-line" } });
+    return true;
   }
   // the owner changes their answers from the private link in their welcome email (signup.js). The form is the whole truth: an emptied box is removed, opening hours included
   async function updateSignedAnswers({ user, answers }) {
@@ -1096,7 +1113,7 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
       return String(rows.map(row => row.content).find(fact => fact && fact.kind === "location" && typeof fact.value === "string" && fact.value)?.value || "");
     } catch { return ""; }
   }
-  return Object.freeze({ handle, status, businessRequest, healthReadingsStoreFor, savedTownFor, behaviorTurnRequest, behaviorAcknowledgeRequest, behaviorConfirmRequest, requestDeletionRequest, repeatReminderTurnRequest, deliveryRemindersFor, contactBookFor, phoneFrontDeskTurn, setUpSignedBusiness, updateSignedAnswers, memoryHealthReadingRecords: memoryReadings });
+  return Object.freeze({ setUpDemoBusiness, handle, status, businessRequest, healthReadingsStoreFor, savedTownFor, behaviorTurnRequest, behaviorAcknowledgeRequest, behaviorConfirmRequest, requestDeletionRequest, repeatReminderTurnRequest, deliveryRemindersFor, contactBookFor, phoneFrontDeskTurn, setUpSignedBusiness, updateSignedAnswers, memoryHealthReadingRecords: memoryReadings });
 }
 
 async function runObjectiveProbe(probe, { active, env, releaseSha }) {
