@@ -2,7 +2,7 @@
 
 // KYRO FOR BUSINESS, THE MONTHLY PLANS (prices approved by the owner, 6 Dec 2026: "yes to the prices"). One place for what each plan costs and includes, what a business may use
 // right now, and how many phone minutes it has used this month.
-//   * Web Chat $29: the AI front desk on the business's web chat page.
+//   * Web Chat $29: the AI front desk on the business's web chat page, and the office tools: flyers, posts, booking page, customers, quotes, invoices (owner, 28 Dec 2026).
 //   * Starter $99 (100 phone minutes), Business $249 (500), Pro $499 (1,500): the web chat, plus the phone front desk on the business's own number.
 //   * Extra phone minutes are $0.35 each. They are counted, never cut off mid-month, and shown to the owner and in the record so they can be invoiced.
 // Until business billing is switched on (NEXUS_BUSINESS_BILLING_ENABLED=true), nothing is gated: the front desk works for every business, so it can be tried before anyone pays.
@@ -66,7 +66,7 @@ function planNamed(text = "") {
 
 function planLine(plan) {
   return plan.minutes ? `${plan.name}, ${dollars(plan.cents)} a month: the web chat front desk and the phone front desk with ${plan.minutes.toLocaleString("en-US")} phone minutes`
-    : `${plan.name}, ${dollars(plan.cents)} a month: the AI front desk on your web chat page`;
+    : `${plan.name}, ${dollars(plan.cents)} a month: the AI front desk on your web chat page, and the office tools`;
 }
 const ALL_PLANS_LINE = PLAN_IDS.map(id => planLine(PLANS[id])).join("; ");
 
