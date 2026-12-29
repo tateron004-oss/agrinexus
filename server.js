@@ -85,6 +85,7 @@ const mediaRuntime = require("./server/media/runtime.js");
 const googleCloudTranslationProvider = require("./server/google-cloud-translation-provider.js");
 const cloudinaryProvider = require("./server/cloudinary-provider.js");
 const { createOwnerMessageEmail } = require("./nexus/business/owner-message-email.js");
+const { demoPhoneSpace } = require("./nexus/business/phone-front-desk.js");
 const { createBusinessSignup } = require("./nexus/business/signup.js");
 const frontDeskPlans = require("./nexus/business/front-desk-plans.js");
 const { createServerRuntimeAdapter } = require("./nexus/compat/server-runtime-adapter.js");
@@ -20080,6 +20081,18 @@ async function phoneRecordedSpeech(body, language = "", env = process.env) {
     }
   }
 }
+// The demo line (nexus/business/phone-front-desk.js): the demo shop's sample details are made the first time its number is called, for its own Admin account. A failure here never ends the call.
+async function readyDemoPhoneLine(db) {
+  const space = demoPhoneSpace(process.env);
+  if (!space || businessSpaces.currentSpace() !== space) return;
+  try {
+    const account = (db.users || []).find(item => item.role === "Admin" && item.status !== "deleted");
+    if (!account) return;
+    await authoritativeNexusRuntime.setUpDemoBusiness({ user: await authoritativeRuntimeUser(account), businessName: businessSpaces.currentContext().name || "Kyro Demo Shop" });
+  } catch (error) {
+    console.error("[phone] the demo line could not be set up:", error.message);
+  }
+}
 async function phoneFrontDeskStep(db, body, startStep = "") {
   const language = phoneFrontDeskLanguage(process.env);
   const session = getPhoneVoiceSession(db, `front-desk:${phoneSessionKey(body)}`);
@@ -20094,6 +20107,7 @@ async function phoneFrontDeskStep(db, body, startStep = "") {
     await writeDb(db);
     return goodbye("This call has reached its maximum length. Please call again if you need anything else. Goodbye.");
   }
+  if (startStep) await readyDemoPhoneLine(db);
   let turn = null;
   try {
     turn = await authoritativeNexusRuntime.phoneFrontDeskTurn({ tenantId: currentTenantId(), step: startStep || session.frontDeskStep || "start", speech: sanitizePilotText(body.SpeechResult || body.speechResult || (body.RecordingUrl ? await phoneRecordedSpeech(body, session.frontDeskMemo?.lang) : ""), 400),

@@ -172,3 +172,25 @@ test("the owner hears the phone messages by voice, and the owner's own call and 
     `"Sunrise Repairs" has 1 phone message. Latest: Amara Okafor, ${CALLER}, 2099-03-04 10:00: Please call me about the screen price.`);
   assert.match(pagesVoice.readPage("phoneMessages", { command: "x", editable: { pageResponses: [] }, workspace: "Sunrise Repairs" }), /no phone messages yet/);
 });
+
+test("the demo shop answers its phone without a plan, and no other business does", async () => {
+  const { demoPhoneSpace, DEMO_ANSWERS } = require("../../nexus/business/phone-front-desk.js");
+  const { tenantIdFor } = require("../../server/businessSpaces.js");
+  const paidOn = { NEXUS_REAL_PROVIDER_EXECUTION_ENABLED: "true", NEXUS_BUSINESS_BILLING_ENABLED: "true", STRIPE_SECRET_KEY: "sk_test_made_up" };
+  const [demo] = await call(harness({ env: paidOn }).desk, [], { tenantId: tenantIdFor("kyro-demo") });
+  assert.match(demo.say, /reached Sunrise Repairs/);
+  const [other] = await call(harness({ env: paidOn }).desk, [], { tenantId: tenantIdFor("another-shop") });
+  assert.equal(other, null, "a business with no plan still gets the old decline");
+  const [off] = await call(harness({ env: { ...paidOn, KYRO_DEMO_PHONE_SPACE: "0" } }).desk, [], { tenantId: tenantIdFor("kyro-demo") });
+  assert.equal(off, null);
+  assert.equal(demoPhoneSpace({}), "kyro-demo");
+  assert.ok(DEMO_ANSWERS.what && DEMO_ANSWERS.hours);
+});
+
+test("a caller asked for their name who asks to leave a message is asked for the name again", async () => {
+  const h = harness({ model: fakeModel("NO_ANSWER") });
+  const heard = await call(h.desk, ["How much is it?", "I want to leave a message", "Amara Okafor"]);
+  assert.equal(heard[2].next, "name");
+  assert.match(heard[2].say, /What is your name\?/);
+  assert.match(heard[3].say, /^Thank you, Amara Okafor/);
+});
