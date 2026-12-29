@@ -133,6 +133,7 @@ const { normaliseSpoken } = require("../speech/normalise.js");
 const { businessWritingRequest, writeBusinessDocument } = require("../documents/business-writing.js");
 const { spreadsheetRequest, moneyCsv, customersCsv, wordsFor } = require("../documents/spreadsheet-export.js");
 const { looksLikeBusinessAsk } = require("../../public/kyro-business-asks.js");
+const { ownerRequestInEnglish, ownerHandout } = require("../business/owner-language.js");
 const { parseSwahiliReminder, parseSwahiliRepeating, parseSwahiliStop, parseSwahiliList, parseSwahiliCalendar, NEED_TIME_SW, NEED_TASK_SW, NEED_DAY_SW, UNSUPPORTED_REPEAT_SW, NEED_EVENT_DAY_SW, NEED_EVENT_TITLE_SW, stoppedReplySw } = require("../reminders/swahili-reminder.js");
 
 class OpenEndedPlanner {
@@ -1310,6 +1311,27 @@ class OpenEndedPlanner {
     }
     // "Save my sales and expenses as a spreadsheet": the person's own recorded money and contacts, as a file with a Download button (documents/spreadsheet-export.js). Before the books and business
     // answers below, which would otherwise read the figures aloud instead.
+    // A business owner working in another language: the business rules read English (see business/owner-language.js). Only for a person with a business workspace.
+    if (!command.ownerEnglish && context?.deterministicOnly !== true && String(command.locale || "en").slice(0, 2).toLowerCase() !== "en"
+      && typeof this.businessWorkspaces?.count === "function" && (await this.businessWorkspaces.count(context).catch(() => null)) > 0) {
+      const theirs = await ownerRequestInEnglish({ model: this.model, text: command.text, tenantId: command.tenantId });
+      if (theirs.english) {
+        const plan = await this.planCleaned({ command: { ...command, text: theirs.english, ownerEnglish: true }, context, priorTask, conversationHistory });
+        // the owner's language goes with a business step, so what is saved for customers (a campaign's closing line) is in it
+        const language = String(command.locale).slice(0, 2).toLowerCase();
+        return plan?.steps?.some(step => step.toolId === "business.manage") ? Object.freeze({ ...plan, steps: plan.steps.map(step => (step.toolId === "business.manage" ? { ...step, input: { ...step.input, args: { ...step.input?.args, language } } } : step)) }) : plan;
+      }
+      if (theirs.handout) {
+        // a flyer or a post is written in the owner's language and saved as the same designed Word file an English one is
+        const made = await ownerHandout({ model: this.model, text: command.text, locale: command.locale, tenantId: command.tenantId });
+        const catalog = made ? await this.catalog() : null;
+        if (catalog?.tools.some(tool => tool.toolId === "documents.create") && catalog.applications.some(app => app.applicationId === "documents")) {
+          const design = designFor(handoutRequest(theirs.handout)?.kind || "flyer");
+          return Object.freeze({ goal: String(command.text || "").trim(), application: "documents", riskTier: "low", clarification: null, planningAttempts: 1,
+            steps: [{ clientStepId: "owner-handout", title: made.title, toolId: "documents.create", input: { title: made.title, content: made.content, format: requestedDocumentFormat(command.text) || "docx", design, reopenAfterSave: true }, dependsOn: [], fallbackToolIds: [] }] });
+        }
+      }
+    }
     // Said or typed in another language ("Hazme una factura para Juan", "Tengeneza risiti"): put into English once, so the same rules decide; the document is still written in the person's language.
     const english = context?.deterministicOnly === true ? "" : await this.englishBusinessAsk(command);
     const asked = english || command.text;

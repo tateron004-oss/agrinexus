@@ -35,6 +35,12 @@ const SEND_CAP = 50;
 const MESSAGE_MIN = 5;
 const MESSAGE_MAX = 400;
 const STOP_LINE = "To stop getting these messages, just tell us and we will remove you.";
+// the same line under a message an owner wrote in another language (campaign.lang)
+const STOP_LINES = Object.freeze({
+  es: "Para dejar de recibir estos mensajes, avísenos y le quitaremos.", fr: "Pour ne plus recevoir ces messages, dites-le-nous et nous vous retirerons.", pt: "Para deixar de receber estas mensagens, avise-nos e retiramos o seu contacto.",
+  sw: "Ili usipokee ujumbe huu tena, tuambie tu nasi tutakuondoa.", ha: "Don daina samun waɗannan saƙonni, ka gaya mana kawai za mu cire ka.", ar: "لإيقاف هذه الرسائل، أخبرنا فقط وسنزيلك من القائمة.",
+  am: "እነዚህን መልእክቶች ለማቆም ይንገሩን፤ እናስወግድዎታለን።", yo: "Tí o kò bá fẹ́ gba àwọn ìfiránṣẹ́ wọ̀nyí mọ́, sọ fún wa a ó yọ ọ́ kúrò.", ig: "Iji kwụsị ịnata ozi ndị a, gwa anyị, anyị ga-ewepụ gị."
+});
 const NOT_SEEN = "I cannot see who opened an email or read a text; I only know what was sent, what failed, and the replies you tell me about.";
 
 // when a scheduled campaign may go out, in minutes after local midnight
@@ -138,7 +144,9 @@ function sendPlanFor(editable, campaign) {
   const reachable = todo.filter(row => usable(campaign.channel, row.contact));
   const skipped = todo.filter(row => !usable(campaign.channel, row.contact));
   const batch = reachable.slice(0, SEND_CAP);
-  const body = `${campaign.message} ${STOP_LINE}`.replace(/\s+/g, " ").trim();
+  // (a message saved without its closing full stop gets one before the stop line in another language)
+  const message = STOP_LINES[campaign.lang] && !/[.!?。።؟]$/.test(String(campaign.message).trim()) ? `${String(campaign.message).trim()}.` : campaign.message;
+  const body = `${message} ${STOP_LINES[campaign.lang] || STOP_LINE}`.replace(/\s+/g, " ").trim();
   const messages = batch.map(row => ({ channel: campaign.channel, to: usable(campaign.channel, row.contact), message: body, subject: campaign.subject || campaign.name, customer: row.name }));
   return { consenting, todo, reachable, skipped, batch, body, messages };
 }
@@ -225,7 +233,7 @@ function planCampaignWrite(intent, ctx) {
     const reachable = audience.filter(row => usable(channel, row.contact));
     return {
       prompt: `I can save the ${campaignTitle} campaign in ${name} to go by ${channel === "sms" ? "text" : "email"}: "${message}" It will not be sent until you say so. Right now ${plural(reachable.length, "customer")} who agreed to get messages ${reachable.length === 1 ? "has" : "have"} a usable ${channel === "sms" ? "phone number" : "email address"}. Should I save it?`,
-      apply: current => ({ ...current, campaigns: [...(current.campaigns || []), { name: campaignTitle, channel, subject: campaignTitle, message, status: "draft", createdOn: today, sentOn: "" }] }),
+      apply: current => ({ ...current, campaigns: [...(current.campaigns || []), { name: campaignTitle, channel, subject: campaignTitle, message, status: "draft", createdOn: today, sentOn: "", ...(ctx.language ? { lang: ctx.language } : {}) }] }),
       done: `Saved the ${campaignTitle} campaign in ${name}. It has not been sent. Say "send the ${campaignTitle} campaign" when you are ready.`
     };
   }

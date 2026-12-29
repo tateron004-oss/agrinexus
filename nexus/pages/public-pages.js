@@ -15,6 +15,7 @@ const scheduling = require("../business/scheduling-voice.js");
 const pagesVoice = require("../business/pages-voice.js");
 const chatAnswer = require("./chat-answer.js");
 const chatWords = require("./chat-words.js");
+const bookingWords = require("./booking-words.js");
 const receptionist = require("./receptionist.js");
 const frontDeskPlans = require("../business/front-desk-plans.js");
 const { localClock } = require("../brief/schedule.js");
@@ -97,16 +98,27 @@ function slotsFor(editable, page, now) {
 const clockWords = time => { const [h, m] = time.split(":").map(Number); return `${((h + 11) % 12) + 1}${m ? `:${pad(m)}` : ""} ${h < 12 ? "AM" : "PM"}`; };
 
 // ---- the page ----
-function renderForm(page, { token, editable, now, message, values = {} }) {
+const dayWords = (lang, day, today) => (lang === "en" ? describeDay(day, today) : new Intl.DateTimeFormat(lang === "ar" ? "ar-u-nu-latn" : lang, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`)));
+const timeWords = (lang, time) => (lang === "en" ? clockWords(time) : time);
+// the language of a booking page, form or survey: what the visitor picked, else the page's own, else their browser's
+function visitorLanguage(chosen, page, accept = "") {
+  const known = value => (value && Object.prototype.hasOwnProperty.call(bookingWords.WORDS, value) ? value : "");
+  return known(chosen) || known(page.lang) || String(accept).split(",").map(item => known(item.trim().slice(0, 2).toLowerCase())).find(Boolean) || "en";
+}
+const languageNav = (page, lang) => `<p class="note">${Object.keys(chatWords.WORDS).map(code => (code === lang ? `<strong>${esc(chatWords.WORDS[code].language)}</strong>` : `<a style="display:inline-block;white-space:nowrap" href="/p/${esc(page.slug)}?lang=${code}">${esc(chatWords.WORDS[code].language)}</a>`)).join(" · ")}</p>`;
+function renderForm(page, { token, editable, now, message, values = {}, lang = "en" }) {
+  const w = bookingWords.WORDS[lang], c = chatWords.WORDS[lang];
+  // (a message the page itself raised is shown in the visitor's language)
+  const said = { "Please enter your name.": c.needName, "Please enter your phone number or email.": c.needContact, "Please choose a time.": w.needTime, "Sorry, that time was just taken. Please choose another.": w.taken, "Please fill in at least one answer.": w.needAnswer, "Please give a phone number or email so they can reply.": w.needReply, "That is too long. Please shorten it.": w.long }[message] || message;
   const fields = pagesVoice.fieldList(page);
   const rows = [];
   if (page.kind === "booking") {
     const { slots, today } = slotsFor(editable, page, now);
-    if (!slots.length) rows.push(`<p class="bad">There are no free times in the next few days. Please try again later.</p>`);
+    if (!slots.length) rows.push(`<p class="bad">${esc(w.none)}</p>`);
     else {
-      rows.push(`<p class="day">Choose a time</p>`);
-      for (const day of slots) rows.push(`<p class="day">${esc(describeDay(day.day, today))}</p><div class="slots">${day.times.map(time => `<label class="slot"><input type="radio" name="slot" value="${esc(`${day.day}T${time}`)}" required> ${esc(clockWords(time))}</label>`).join("")}</div>`);
-      rows.push(`<label for="n">Your name</label><input id="n" name="n" maxlength="80" autocomplete="name" required value="${esc(values.n)}"><label for="c">Your phone number or email</label><input id="c" name="c" maxlength="120" autocomplete="email" required value="${esc(values.c)}"><label for="q">Anything we should know (optional)</label><textarea id="q" name="q" maxlength="${ANSWER_MAX}">${esc(values.q)}</textarea>`);
+      rows.push(`<p class="day">${esc(w.choose)}</p>`);
+      for (const day of slots) rows.push(`<p class="day">${esc(dayWords(lang, day.day, today))}</p><div class="slots">${day.times.map(time => `<label class="slot"><input type="radio" name="slot" value="${esc(`${day.day}T${time}`)}" required> ${esc(timeWords(lang, time))}</label>`).join("")}</div>`);
+      rows.push(`<label for="n">${esc(c.name)}</label><input id="n" name="n" maxlength="80" autocomplete="name" required value="${esc(values.n)}"><label for="c">${esc(c.contact)}</label><input id="c" name="c" maxlength="120" autocomplete="email" required value="${esc(values.c)}"><label for="q">${esc(w.note)}</label><textarea id="q" name="q" maxlength="${ANSWER_MAX}">${esc(values.q)}</textarea>`);
     }
   } else {
     fields.forEach((label, index) => {
@@ -115,12 +127,13 @@ function renderForm(page, { token, editable, now, message, values = {} }) {
       const shown = label.replace(/\s*\((?:1-5|yes\/no)\)\s*$/i, "");
       const long = /message|comment|tell|why|what|how|anything|improve|note|describe|question/i.test(label) && !rating && !yesno;
       const value = values[key] || "";
-      rows.push(`<label for="${key}">${esc(shown)}</label>${rating ? `<select id="${key}" name="${key}"><option value="">Choose</option>${[1, 2, 3, 4, 5].map(n => `<option value="${n}"${String(n) === value ? " selected" : ""}>${n}${n === 1 ? " (poor)" : n === 5 ? " (great)" : ""}</option>`).join("")}</select>` : yesno ? `<select id="${key}" name="${key}"><option value="">Choose</option><option${value === "Yes" ? " selected" : ""}>Yes</option><option${value === "No" ? " selected" : ""}>No</option></select>` : long ? `<textarea id="${key}" name="${key}" maxlength="${ANSWER_MAX}">${esc(value)}</textarea>` : `<input id="${key}" name="${key}" maxlength="${ANSWER_MAX}" value="${esc(value)}">`}`);
+      rows.push(`<label for="${key}">${esc(shown)}</label>${rating ? `<select id="${key}" name="${key}"><option value="">${esc(w.option)}</option>${[1, 2, 3, 4, 5].map(n => `<option value="${n}"${String(n) === value ? " selected" : ""}>${n}${n === 1 ? ` (${esc(w.poor)})` : n === 5 ? ` (${esc(w.great)})` : ""}</option>`).join("")}</select>` : yesno ? `<select id="${key}" name="${key}"><option value="">${esc(w.option)}</option><option value="Yes"${value === "Yes" ? " selected" : ""}>${esc(w.yes)}</option><option value="No"${value === "No" ? " selected" : ""}>${esc(w.no)}</option></select>` : long ? `<textarea id="${key}" name="${key}" maxlength="${ANSWER_MAX}">${esc(value)}</textarea>` : `<input id="${key}" name="${key}" maxlength="${ANSWER_MAX}" value="${esc(value)}">`}`);
     });
   }
   if (!rows.length) return "";
-  const consent = page.askConsent === "yes" ? `<label class="check"><input type="checkbox" name="agree" value="yes"> I agree to get messages from this business. I can tell them to stop at any time.</label>` : "";
-  return `<form method="post" action="/p/${esc(page.slug)}" autocomplete="on">${message ? `<p class="bad">${esc(message)}</p>` : ""}${rows.join("")}${consent}<div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div><input type="hidden" name="t" value="${esc(token)}"><button type="submit">${esc(page.button || "Send")}</button><p class="note">What you type is sent to the business that made this page.</p></form>`;
+  const consent = page.askConsent === "yes" ? `<label class="check"><input type="checkbox" name="agree" value="yes"> ${esc(c.consent)}</label>` : "";
+  const button = !page.button || page.button === "Book this time" ? (page.kind === "booking" ? w.book : w.send) : page.button === "Send" ? w.send : page.button === "Send my answers" ? w.sendAnswers : page.button;
+  return `<form method="post" action="/p/${esc(page.slug)}" autocomplete="on">${said ? `<p class="bad">${esc(said)}</p>` : ""}${rows.join("")}${consent}<div class="hp" aria-hidden="true"><label for="website">${esc(c.empty)}</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div><input type="hidden" name="t" value="${esc(token)}"><input type="hidden" name="lang" value="${lang}"><button type="submit">${esc(button)}</button><p class="note">${esc(c.sentTo)}</p></form>`;
 }
 // the chat page: no script, so a question is a form post and the answer comes back on a fresh page with the question above it, another question box below, and a way to leave a message.
 // It is in the visitor's choice of the ten languages (chat-words.js), the business's own first; what the owner wrote (answers, their own headline or words) is never changed.
@@ -144,10 +157,12 @@ function renderChat(page, { token, message, values = {}, question = "", answer =
 }
 function renderPage(page, ctx) {
   if (page.kind === "chat") return renderChat(page, { ...ctx, leave: Boolean(ctx.message) });
-  const intro = `<h1>${esc(page.headline || page.title)}</h1>${paragraphs(page.body)}`;
-  return shell(page.title, intro + renderForm(page, ctx));
+  const lang = visitorLanguage(ctx.lang, page, ctx.accept);
+  const body = String(page.body || "").replace(/^Pick a time that suits you\./, bookingWords.WORDS[lang].pick);
+  const intro = `${languageNav(page, lang)}<h1>${esc(page.headline || page.title)}</h1>${paragraphs(body)}`;
+  return inLanguage(lang, shell(page.title, intro + renderForm(page, { ...ctx, lang })));
 }
-const thanks = (page, extra = "") => shell(page.title, `<h1>Thank you</h1><p class="ok">${esc(extra || (page.kind === "survey" ? "Your answers were sent." : "Your message was sent. They will be in touch."))}</p>`);
+const thanks = (page, extra = "", lang = "en") => inLanguage(lang, shell(page.title, `<h1>${esc(lang === "en" ? "Thank you" : chatWords.WORDS[lang].thanks)}</h1><p class="ok">${esc(extra || (page.kind === "survey" ? bookingWords.WORDS[lang].answered : chatWords.WORDS[lang].sent))}</p>`));
 
 // ---- what a submission does to the workspace ----
 const CONTACT_LABEL = /phone|mobile|email|e-mail|contact|whatsapp|number/i;
@@ -256,7 +271,8 @@ function createPublicPages({ runtime, env = process.env, now = () => new Date(),
     try { state = await found(slug); } catch (error) { logger?.error?.("public_page.lookup_failed", { error: { code: error.code, message: error.message } }); return send(res, 503, shell("Try again later", "<h1>Please try again in a moment</h1>")); }
     if (!state.page) return send(res, 404, notFoundHtml());
     const at = now();
-    if (req.method !== "POST") return send(res, 200, req.method === "HEAD" ? "" : renderPage(state.page, { token: tokenFor(secret, slug, String(at.getTime())), editable: state.editable, now: at, lang: url.searchParams?.get("lang") || "" }));
+    const accept = String(req.headers["accept-language"] || "");
+    if (req.method !== "POST") return send(res, 200, req.method === "HEAD" ? "" : renderPage(state.page, { token: tokenFor(secret, slug, String(at.getTime())), editable: state.editable, now: at, lang: url.searchParams?.get("lang") || "", accept }));
 
     if (!/^application\/x-www-form-urlencoded\b/i.test(String(req.headers["content-type"] || ""))) return send(res, 415, shell("Not allowed", "<h1>Not allowed</h1>"));
     // a chat page's body is read first, because a question (answered, nothing saved) and a message (saved like a form) are limited differently
@@ -269,8 +285,8 @@ function createPublicPages({ runtime, env = process.env, now = () => new Date(),
     if (limited) return send(res, 429, shell("Please wait", "<h1>Please try again later</h1><p>Too many answers were sent to this page. Please wait a while.</p>"), { "retry-after": "3600" });
     if (!form) { const failed = await readForm(); if (failed) return failed; }
     // a bot fills the hidden field or posts at once; an old or foreign page has no good token. All of them are told the same, kindly
-    const lang = state.page.kind === "chat" ? chatWords.languageOf(form.lang || state.page.lang) : "";
-    if ((form.website || !tokenOk(secret, slug, form.t, at.getTime())) && lang) return send(res, 400, chatNote(lang, chatWords.WORDS[lang].title, chatWords.WORDS[lang].old));
+    const lang = state.page.kind === "chat" ? chatWords.languageOf(form.lang || state.page.lang) : visitorLanguage(form.lang, state.page, accept);
+    if ((form.website || !tokenOk(secret, slug, form.t, at.getTime())) && (state.page.kind === "chat" || lang !== "en")) return send(res, 400, chatNote(lang, chatWords.WORDS[lang].title, chatWords.WORDS[lang].old));
     if (form.website || !tokenOk(secret, slug, form.t, at.getTime())) return send(res, 400, shell("Please try again", `<h1>Please load the page again</h1><p class="bad">The page was out of date. Open the link again and send it once more.</p>`));
     if (asking) {
       const question = tidy(form.q, CHAT_QUESTION_MAX);
@@ -296,8 +312,8 @@ function createPublicPages({ runtime, env = process.env, now = () => new Date(),
       const dayCount = (current.editable.pageResponses || []).filter(row => String(row.at).slice(0, 10) === sub.day).length;
       if (dayCount >= PER_WORKSPACE_PER_DAY) return send(res, 429, shell("Closed for today", "<h1>This page cannot take more answers today</h1><p>Please try again tomorrow.</p>"));
       const made = applySubmission(current.editable, current.page, sub, form, at);
-      if (made.error) return send(res, 422, renderPage(current.page, { token: tokenFor(secret, slug, String(at.getTime() - MIN_FILL_MS - 1)), editable: current.editable, now: at, message: made.error, values: form }));
-      if (made.conflict) return send(res, 409, renderPage(current.page, { token: tokenFor(secret, slug, String(at.getTime() - MIN_FILL_MS - 1)), editable: current.editable, now: at, message: "Sorry, that time was just taken. Please choose another.", values: form }));
+      if (made.error) return send(res, 422, renderPage(current.page, { token: tokenFor(secret, slug, String(at.getTime() - MIN_FILL_MS - 1)), editable: current.editable, now: at, message: made.error, values: form, lang }));
+      if (made.conflict) return send(res, 409, renderPage(current.page, { token: tokenFor(secret, slug, String(at.getTime() - MIN_FILL_MS - 1)), editable: current.editable, now: at, message: "Sorry, that time was just taken. Please choose another.", values: form, lang }));
       try {
         await current.repository.update({ tenantId: current.record.tenant_id, recordId: current.record.record_id, actorId: current.record.owner_id, expectedVersion: current.record.version, data: { ...current.record.data, editable: made.editable }, provenance: { source: "public-page" } });
         outcome = made; break;
@@ -313,7 +329,9 @@ function createPublicPages({ runtime, env = process.env, now = () => new Date(),
       try { await notify({ tenantId: current.record.tenant_id, userId: current.record.owner_id, key: `page:${slug}:${at.getTime()}:${crypto.randomBytes(3).toString("hex")}`, title: state.page.kind === "booking" ? `New booking: ${state.page.title}` : state.page.kind === "chat" ? `New chat message: ${state.page.title}` : `New answer: ${state.page.title}`, body: state.page.kind === "booking" ? `${sub.name || "Someone"} booked ${outcome.bookedAt}.` : state.page.kind === "chat" ? `${sub.name || "Someone"} left a message on your chat page.` : state.page.kind === "survey" ? "Someone answered your survey." : `${sub.name || "Someone"} sent the ${state.page.title} form.` }); } catch (error) { logger?.error?.("public_page.notify_failed", { error: { code: error.code, message: error.message } }); }
     }
     if (state.page.kind === "chat") return send(res, 200, chatNote(lang, chatWords.WORDS[lang].thanks, chatWords.WORDS[lang].sent));
-    return send(res, 200, thanks(state.page, state.page.kind === "booking" ? `You are booked for ${outcome.bookedAt}. See you then.` : ""));
+    const [day, time] = String(form.slot || "").split("T");
+    const when = state.page.kind !== "booking" ? "" : lang === "en" ? outcome.bookedAt : `${dayWords(lang, day, day)}, ${timeWords(lang, time)}`;
+    return send(res, 200, thanks(state.page, when ? bookingWords.WORDS[lang].booked.replace("{when}", () => when) : "", lang));
   }
   return Object.freeze({ handle });
 }
