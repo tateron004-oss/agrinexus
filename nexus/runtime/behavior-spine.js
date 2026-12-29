@@ -19,11 +19,12 @@ const { consentLanguage } = require("../consent/consent-words.js");
 const NOT_SENT_CODES = new Set(["communications_provider_unavailable", "communications_send_blocked", "automation_not_found", "automation_blocked", "automation_unreachable", "automation_restricted", "automation_incomplete"]);
 
 class BehaviorSpine {
-  constructor({ agent, engine, tasks, conversations, workspaceStates, businessPreview, reminderCancelPreview, translatePrompt }) {
+  constructor({ agent, engine, tasks, conversations, workspaceStates, businessPreview, reminderCancelPreview, translatePrompt, translateReply }) {
     if (!agent?.command || !engine?.executeTask || !tasks?.get || !workspaceStates?.stage || !workspaceStates?.acknowledge) {
       throw new Error("The authoritative agent, task engine, and task repository are required.");
     }
     Object.assign(this, { agent, engine, tasks, conversations, workspaceStates, businessPreview: typeof businessPreview === "function" ? businessPreview : null, reminderCancelPreview: typeof reminderCancelPreview === "function" ? reminderCancelPreview : null, translatePrompt: typeof translatePrompt === "function" ? translatePrompt : null });
+    this.translateReply = typeof translateReply === "function" ? translateReply : null;
   }
 
   async turn({ input, context }) {
@@ -52,7 +53,7 @@ class BehaviorSpine {
         response: planned.plan.clarification, outcome: { verified: false, reason: "clarification_required" } });
     }
 
-    const execution = await this.engine.executeTask({ context, taskId: planned.task.taskId });
+    const execution = await this.engine.executeTask({ context, taskId: planned.task.taskId }).catch(error => this.ownerProblem(error, planned.plan, planned.command));
     const task = await this.tasks.get({ tenantId: context.tenantId, taskId: planned.task.taskId, includeSteps: true });
     return this.resolveExecution({ command: planned.command, plan: planned.plan, execution, task, context });
   }
@@ -117,7 +118,7 @@ class BehaviorSpine {
     }
     let execution;
     try {
-      execution = await this.engine.executeTask({ context, taskId });
+      execution = await this.engine.executeTask({ context, taskId }).catch(problem => this.ownerProblem(problem, plan, command));
     } catch (error) {
       // A send that verifiably went nowhere (the provider is off, or refused the request before sending) must not use up a slot in
       // the person's daily cap: release the consent that was recorded for it, but only one recorded by this very confirmation.
@@ -231,6 +232,24 @@ class BehaviorSpine {
     return { ...granted, justGranted: true };
   }
 
+  // A business answer is built in English from the owner's records; in another language it is translated (the English stays if that cannot be done, so nothing is lost).
+  async ownerReply(plan, task, command, context) {
+    const language = String(command?.locale || "en").slice(0, 2).toLowerCase();
+    const answer = businessAnswerResponse(plan, task) || (language === "sw" ? "" : documentSavedResponse(plan, task, context));
+    if (!answer || language === "en" || !this.translateReply) return "";
+    try { return String(await this.translateReply(answer, language) || "").trim(); } catch { return ""; }
+  }
+
+  // Why a business request could not be done ("Nothing was sent ...") is put into the owner's language too; the failure itself is unchanged.
+  async ownerProblem(error, plan, command) {
+    const language = String(command?.locale || "en").slice(0, 2).toLowerCase();
+    if (language !== "en" && this.translateReply && (plan?.steps || []).some(step => /^business\./.test(String(step?.toolId || "")))) {
+      const said = await this.translateReply(String(error?.message || ""), language).catch(() => null);
+      if (said) error.message = said;
+    }
+    throw error;
+  }
+
   async resolveExecution({ command, plan, execution, task, context }) {
     if (execution.state === "awaiting_confirmation") {
       return envelope({ command, plan, task, execution, state: "confirmation_required", completed: false,
@@ -238,8 +257,9 @@ class BehaviorSpine {
         outcome: { verified: false, reason: "confirmation_required", pendingStepId: execution.pendingStepId } });
     }
     if (execution.state === "awaiting_render") {
+      const owners = await this.ownerReply(plan, task, command, context);
       const result = envelope({ command, plan, task, execution, state: "render_required", completed: false,
-        response: reminderSetResponse(plan, context) || healthSavedResponse(plan, context) || placesFoundResponse(plan, task, context) || documentSavedResponse(plan, task, context) || businessAnswerResponse(plan, task) || reminderCancelledResponse(plan, task) || automationSentResponse(plan, task) || "Nexus completed the governed execution and is rendering the verified result.",
+        response: owners || reminderSetResponse(plan, context) || healthSavedResponse(plan, context) || placesFoundResponse(plan, task, context) || documentSavedResponse(plan, task, context) || businessAnswerResponse(plan, task) || reminderCancelledResponse(plan, task) || automationSentResponse(plan, task) || "Nexus completed the governed execution and is rendering the verified result.",
         outcome: { verified: true, renderVerified: false, reason: "renderer_acknowledgement_required" } });
       await this.workspaceStates.stage({ tenantId: context.tenantId, ownerId: context.userId,
         taskId: task.taskId, outcome: result.render });

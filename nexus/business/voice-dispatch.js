@@ -1272,7 +1272,7 @@ async function run({ command = "", args = {}, confirmed, businessRequest, timeZo
     if (!resolved.client) return { status: "needs-input", response: "You do not have a business or nonprofit workspace yet. Tell me its name and I can start one.", missingInformation: ["businessName"] };
     const workspace = resolved.client.data?.info?.businessName || "your workspace";
     const editable = resolved.client.data.editable;
-    const ctx = { command, editable, workspace, today: todayIn(new Date(), timeZone), formatMoney, nowClock: timeIn(new Date(), timeZone), timeZone: validTimeZone(timeZone || DEFAULT_TIME_ZONE), canSend: canSend === true };
+    const ctx = { command, editable, workspace, today: todayIn(new Date(), timeZone), formatMoney, nowClock: timeIn(new Date(), timeZone), timeZone: validTimeZone(timeZone || DEFAULT_TIME_ZONE), canSend: canSend === true, language: args?.language || "" };
     if (campaignVoice.CAMPAIGN_READ_INTENTS.includes(intent)) {
       const response = campaignVoice.readCampaign(intent, ctx);
       return { status: "completed", localOnly: true, response, summary: response };

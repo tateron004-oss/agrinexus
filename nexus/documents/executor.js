@@ -71,7 +71,9 @@ function existingDesign(row) {
 // pictureDeps: injected in tests (the uploads store, the picture finder, the file reader)
 function createDocumentsCreateExecutor({ env = process.env, documents = null, pictureDeps = {} } = {}) {
   return async function execute({ input = {}, context, taskId }) {
-    const rawContent = String(input.content || input.text || input.command || "");
+    // (a planner can hand over a flyer's parts as an object: its words are kept, in order, rather than saved as "[object Object]")
+    const given = input.content && typeof input.content === "object" ? Object.values(input.content).flat().filter(part => typeof part === "string").join("\n") : input.content;
+    const rawContent = String(given || input.text || input.command || "");
     // Found live: this truncated over-length content with no signal anywhere in the result -- for most
     // callers a bounded echo of a long AI generation, but for a caller like healthwork/privacy.js's
     // "export all my patient records" (explicitly presented to the user as the backup to take before an
