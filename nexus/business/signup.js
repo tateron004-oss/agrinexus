@@ -173,7 +173,7 @@ function createBusinessSignup({ env = process.env, now = () => new Date(), store
   async function welcome(done, subscriptionId) {
     const w = WORDS[done.lang];
     const phone = frontDeskPlans.PLANS[done.plan].minutes > 0;
-    const text = [w.doneLink, done.chatLink, "", w.inbox, ...(phone ? ["", w.donePhone] : []), "", w.change, answersLink(done.id, done.lang), ...(subscriptionId ? ["", w.cancelLine, cancelLink(subscriptionId, done.lang)] : [])].join("\n");
+    const text = [w.doneLink, done.chatLink, "", w.inbox, "", w.tools, w.toolsHow, `${origin()}/`, ...(phone ? ["", w.donePhone] : []), "", w.change, answersLink(done.id, done.lang), ...(subscriptionId ? ["", w.cancelLine, cancelLink(subscriptionId, done.lang)] : [])].join("\n");
     const told = await Promise.resolve(send({ to: done.email, subject: w.welcome(done.business), text })).catch(error => { logger?.error?.("business_signup.welcome_failed", { error: { message: error.message } }); return false; });
     if (!operatorEmail) return told;
     await Promise.resolve(send({ to: operatorEmail, subject: `New business signed up: ${done.business}`, text: [
