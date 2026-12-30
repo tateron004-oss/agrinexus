@@ -28,3 +28,14 @@ test("a short line of figures, written out differently, is still played", async 
   const out = await speakOnce("$29", said("twenty nine dollars"));
   assert.ok(out.audio.length > 0);
 });
+
+test("Amharic is read from the message alone, and a dropped last letter does not silence it", async () => {
+  let seen = "";
+  const line = "እባክዎ ትምህርቱን እንቀጥል።";
+  const out = await kyroSpeech.say(line, { apiKey: "test-key", instructions: `${kyroSpeech.INSTRUCTIONS} Do not read markdown symbols.`,
+    speak: async (text, instructions) => { seen = instructions; return { pcm: sound(1.5), transcript: "እባክዎ ትምህርቱን እንቀጥ", usage: {} }; }, encode: async pcm => Buffer.from("mp3:" + pcm.length) });
+  assert.ok(out.audio.length > 0);
+  assert.ok(!seen.includes(line), seen);
+  assert.ok(seen.includes("The next message is exactly what Kyro has to say") && seen.endsWith("Do not read markdown symbols."), seen);
+  await assert.rejects(speakOnce("ስምዎ ማን ነው?", said("My name is Kyro. I am your assistant and I am here to help you with your farm and your work today.")), /did not say what was written/);
+});
