@@ -119,7 +119,7 @@ function request(method, path, { form = null, headers = {}, ip = "10.0.0.1", raw
   const req = Readable.from(body ? [Buffer.from(body)] : []);
   Object.assign(req, { method, headers: { ...(form || raw !== null ? { "content-type": "application/x-www-form-urlencoded" } : {}), "x-forwarded-for": ip, ...headers }, socket: { remoteAddress: ip } });
   const res = { status: 0, headers: {}, body: "", writeHead(status, h) { this.status = status; this.headers = h; }, end(chunk) { this.body += chunk || ""; } };
-  return { req, res, url: { pathname: path } };
+  return { req, res, url: new URL(path, "http://pages.test") };
 }
 const run = async (h, method, path, options) => { const r = request(method, path, options); const handled = await h.handler.handle(r.req, r.res, r.url); return { handled, status: r.res.status, headers: r.res.headers, body: r.res.body }; };
 const tokenOf = html => /name="t" value="([^"]+)"/.exec(html)[1];
@@ -252,9 +252,15 @@ test("it is rate limited: five an hour from one address to one page, and a limit
 test("a booking page shows only free times, books one with no double-booking, and the loser is told", async () => {
   const booking = pageRow({ slug: "haircut-b4k1n9gx", kind: "booking", title: "Book a Haircut", headline: "Book a Haircut", body: "Pick a time that suits you.", fields: "", button: "Book this time", minutes: 30, daysAhead: 14 });
   const h = harness([booking], { hours: [{ day: "wednesday", open: "09:00", close: "12:00" }, { day: "thursday", open: "09:00", close: "11:00" }], appointments: [{ title: "Vet", start: "x", end: "", notes: "", status: "scheduled", calendarEventId: "", calendarLink: "", startAt: "2099-03-04T10:30", durationMinutes: 30, customer: "Peter", service: "", confirmation: "" }] });
-  const got = await run(h, "GET", "/p/haircut-b4k1n9gx");
-  assert.equal(got.status, 200);
-  const values = [...got.body.matchAll(/name="slot" value="([^"]+)"/g)].map(m => m[1]);
+  // a day first: the first screen has the days and no times
+  const days = await run(h, "GET", "/p/haircut-b4k1n9gx");
+  assert.equal(days.status, 200);
+  assert.equal(days.body.includes('name="slot"'), false);
+  assert.ok(days.body.includes("day=2099-03-04") && days.body.includes("day=2099-03-05"));
+  assert.equal(days.body.includes("day=2099-03-06"), false, "a closed day (Friday) is not offered");
+  const got = await run(h, "GET", "/p/haircut-b4k1n9gx?day=2099-03-04");
+  const next = await run(h, "GET", "/p/haircut-b4k1n9gx?day=2099-03-05");
+  const values = [...(got.body + next.body).matchAll(/name="slot" value="([^"]+)"/g)].map(m => m[1]);
   assert.ok(values.includes("2099-03-04T11:00") && values.includes("2099-03-05T09:00"));
   assert.equal(values.includes("2099-03-04T09:00"), false, "a time that has passed today is not offered");
   assert.equal(values.includes("2099-03-04T10:30"), false, "a time that is taken is not offered");
@@ -271,13 +277,13 @@ test("a booking page shows only free times, books one with no double-booking, an
   assert.match(saved.contactNotes.at(-1).text, /Booked online: Book a Haircut, today at 11 AM/);
   assert.match(h.told[0].title, /New booking: Book a Haircut/);
   // the same time again, by someone else: refused, shown the times that are left
-  const second = await open(h, "/p/haircut-b4k1n9gx");
+  const second = await open(h, "/p/haircut-b4k1n9gx?day=2099-03-04");
   const clash = await run(h, "POST", "/p/haircut-b4k1n9gx", { form: { slot: "2099-03-04T11:00", n: "Late One", c: "late@example.com", website: "", t: second.token }, ip: "10.0.0.9" });
   assert.equal(clash.status, 409); assert.match(clash.body, /that time was just taken/);
   assert.equal(saved.appointments.length, 2);
   assert.equal(h.peek().appointments.length, 2, "nothing was booked for the second");
   // a time that is not offered, a made-up one, and no name or contact
-  const third = await open(h, "/p/haircut-b4k1n9gx");
+  const third = await open(h, "/p/haircut-b4k1n9gx?day=2099-03-05");
   assert.equal((await run(h, "POST", "/p/haircut-b4k1n9gx", { form: { slot: "2099-03-06T10:00", n: "A", c: "a@example.com", website: "", t: third.token }, ip: "10.0.0.8" })).status, 409);
   assert.equal((await run(h, "POST", "/p/haircut-b4k1n9gx", { form: { slot: "not a time", n: "A", c: "a@example.com", website: "", t: third.token }, ip: "10.0.0.8" })).status, 422);
   assert.equal((await run(h, "POST", "/p/haircut-b4k1n9gx", { form: { slot: "2099-03-05T09:00", n: "", c: "a@example.com", website: "", t: third.token }, ip: "10.0.0.7" })).status, 422);
@@ -286,8 +292,8 @@ test("a booking page shows only free times, books one with no double-booking, an
 test("two people sending at the same moment cannot both take a time: the save is versioned and the second is checked again", async () => {
   const booking = pageRow({ slug: "haircut-b4k1n9gx", kind: "booking", title: "Book a Haircut", fields: "", minutes: 30, daysAhead: 14 });
   const h = harness([booking], { hours: [{ day: "wednesday", open: "09:00", close: "12:00" }] });
-  const a = await open(h, "/p/haircut-b4k1n9gx");
-  const b = await open(h, "/p/haircut-b4k1n9gx");
+  const a = await open(h, "/p/haircut-b4k1n9gx?day=2099-03-04");
+  const b = await open(h, "/p/haircut-b4k1n9gx?day=2099-03-04");
   const form = token => ({ slot: "2099-03-04T11:00", n: "X", c: "x@example.com", website: "", t: token });
   const [one, two] = await Promise.all([run(h, "POST", "/p/haircut-b4k1n9gx", { form: form(a.token), ip: "10.0.0.5" }), run(h, "POST", "/p/haircut-b4k1n9gx", { form: form(b.token), ip: "10.0.0.6" })]);
   assert.deepEqual([one.status, two.status].sort(), [200, 409]);

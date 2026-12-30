@@ -27,6 +27,9 @@ const { createMemoryNotifications, createMemoryRepeatStore } = require("../remin
 const { createMemoryContactStore } = require("../memory/memory-contact-store.js");
 const { createMemoryRecords } = require("../health/memory-records.js");
 const { createPublicPages } = require("../pages/public-pages.js");
+const { createMorningEmail, zoneOf } = require("../business/morning-email.js");
+const autoBooking = require("../business/auto-booking.js");
+const frontDeskPlans = require("../business/front-desk-plans.js");
 const { BusinessRepository } = require("../business/repository.js");
 const { planFrontDeskSetup } = require("../business/front-desk-setup.js");
 const { normalizeEditable } = require("../business/service.js");
@@ -37,7 +40,7 @@ function safeDatabaseIdentifier(value) {
 }
 
 function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, logger = console,
-  createRuntimeFn = createRuntime, checkHealthFn = checkRuntimeHealth, isRestrictedFrom = () => false, memoryContactStore = null, urgentFallback = null, lessonVoice = null, emailOwner = null, businessSignupPaid = null } = {}) {
+  createRuntimeFn = createRuntime, checkHealthFn = checkRuntimeHealth, isRestrictedFrom = () => false, memoryContactStore = null, urgentFallback = null, lessonVoice = null, emailOwner = null, businessSignupPaid = null, findOwner = null, sendMail = null } = {}) {
   let runtimePromise = null;
   let lessonScreen = null;
   // A finished interview sent twice (the page gave up waiting and the person said yes again) is saved once.
@@ -58,10 +61,25 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
   // The owner's public pages ("/p/<code>": a landing page, form, survey or booking page). No sign-in: see nexus/pages/public-pages.js for what keeps that safe.
   const publicPages = createPublicPages({
     emailOwner,
+    // the owner's "Cancel this booking" button (morning-email.js, made just below)
+    cancelLink: (recordId, key) => (env.SESSION_SECRET && sendMail ? morningEmail.cancelLink(recordId, key) : ""),
     runtime: async () => { const active = await runtime(); await active.ready; return active; },
     env, logger,
     notify: async ({ tenantId, userId, key, title, body }) => { const active = await runtime(); return active.notifications.enqueue({ tenantId, userId, channel: "push", scheduledAt: new Date(), idempotencyKey: key, content: { title, body, kind: "page_answer" } }); }
   });
+  // Kyro for Business, the morning email and the follow-ups the owner approves from it, with no sign-in (see nexus/business/morning-email.js).
+  const records = async () => { const active = await runtime(); await active.ready; return new BusinessRepository(active.db); };
+  const morningEmail = createMorningEmail({
+    env, logger, findOwner, send: sendMail,
+    origin: () => String(env.KYRO_BUSINESS_ORIGIN || "https://learn.koachlearn.com").replace(/\/+$/, ""),
+    active: record => frontDeskPlans.access(record.data.subscription, env).chat,
+    repository: {
+      list: async () => (await records()).listMorningEmailWorkspaces(),
+      get: async recordId => (await records()).findBusinessRecord({ recordId }),
+      update: async (record, data) => (await records()).update({ tenantId: record.tenant_id, recordId: record.record_id, actorId: record.owner_id, expectedVersion: record.version, data, provenance: { source: "morning-email" } })
+    }
+  });
+  const sendMorningEmails = () => (findOwner && sendMail ? morningEmail.sendDue() : Promise.resolve({ checked: 0, sent: 0 }));
   // Kyro for Business, the phone front desk: a customer calling a business's own number (see nexus/business/phone-front-desk.js; the TwiML is in server.js)
   const phoneFrontDesk = createPhoneFrontDesk({
     emailOwner,
@@ -72,7 +90,7 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
   const phoneFrontDeskTurn = request => phoneFrontDesk.turn(request);
   // A business that signed up and paid on the website (nexus/business/signup.js): its workspace, its front desk answers, its Ask Us chat page and its plan, made for its own new account.
   // Safe to run again: the workspace is made once and the answers replace the ones from the last run.
-  async function setUpSignedBusiness({ user, businessName, answers, language, subscription }) {
+  async function setUpSignedBusiness({ user, businessName, answers, language, subscription, zone = "", booking = null }) {
     const active = await runtime(); await active.ready;
     const api = createBusinessApi(active, { env });
     const context = { tenantId: user.tenantId, userId: user.id, requestId: null };
@@ -89,9 +107,11 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
     if (language !== "en") editable.phoneLanguages = language;
     // the chat page opens in the owner's language (a visitor can pick another)
     editable.pages = (editable.pages || []).map(page => (page.kind === "chat" ? { ...page, lang: language } : page));
+    // the booking page, from the days and times the owner ticked (auto-booking.js)
+    const booked = autoBooking.sync(editable, booking, { slug: record.data.bookingSlug, zone: zoneOf(zone), lang: language, today: new Date().toISOString().slice(0, 10) });
     await new BusinessRepository(active.db).update({ tenantId: context.tenantId, recordId: record.record_id, actorId: context.userId, expectedVersion: record.version,
-      data: { ...record.data, editable: normalizeEditable(record.data.info, editable), subscription: subscription(record.data.subscription) }, provenance: { source: "website-signup" } });
-    return { recordId: record.record_id, slug: (editable.pages || []).find(page => page.kind === "chat")?.slug || "" };
+      data: { ...record.data, editable: normalizeEditable(record.data.info, booked.editable), bookingSlug: booked.slug, subscription: subscription(record.data.subscription), morningEmail: { ...(record.data.morningEmail || {}), on: true, zone, lang: language } }, provenance: { source: "website-signup" } });
+    return { recordId: record.record_id, slug: (editable.pages || []).find(page => page.kind === "chat")?.slug || "", bookingSlug: booking ? booked.slug : "" };
   }
   // the platform's demo shop gets sample details the first time its phone is called, and only while nobody has taught it anything (phone-front-desk.js, the demo line)
   async function setUpDemoBusiness({ user, businessName }) {
@@ -111,7 +131,7 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
     return true;
   }
   // the owner changes their answers from the private link in their welcome email (signup.js). The form is the whole truth: an emptied box is removed, opening hours included
-  async function updateSignedAnswers({ user, answers }) {
+  async function updateSignedAnswers({ user, answers, booking = null }) {
     const active = await runtime(); await active.ready;
     const api = createBusinessApi(active, { env });
     const context = { tenantId: user.tenantId, userId: user.id, requestId: null };
@@ -120,11 +140,15 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
     const base = { ...record.data.editable, hours: [] };
     const plan = planFrontDeskSetup({ args: { frontDesk: answers }, editable: base, workspace: record.data.info?.businessName || "", today: new Date().toISOString().slice(0, 10) });
     if (!plan.apply) throw new Error("the answers could not be saved");
+    const language = record.data.morningEmail?.lang || "en";
+    const booked = autoBooking.sync(plan.apply(base), booking, { slug: record.data.bookingSlug, zone: zoneOf(record.data.morningEmail?.zone), lang: language, today: new Date().toISOString().slice(0, 10) });
     await new BusinessRepository(active.db).update({ tenantId: context.tenantId, recordId: record.record_id, actorId: context.userId, expectedVersion: record.version,
-      data: { ...record.data, editable: normalizeEditable(record.data.info, plan.apply(base)) }, provenance: { source: "website-answers" } });
+      data: { ...record.data, editable: normalizeEditable(record.data.info, booked.editable), bookingSlug: booked.slug }, provenance: { source: "website-answers" } });
+    return { bookingSlug: booking ? booked.slug : "" };
   }
   async function handle(req, res, url, send) {
     if (url.pathname.startsWith("/p/")) return publicPages.handle(req, res, url);
+    if (["/business/follow-up", "/business/morning", "/business/booking"].includes(url.pathname)) return morningEmail.handle(req, res, url);
     if (!url.pathname.startsWith("/api/nexus/runtime")) return false;
     if (url.pathname === "/api/nexus/runtime/status" && req.method === "GET") { const result = await status(); send(res, result.ok ? 200 : 503, result); return true; }
     if (url.pathname === "/api/nexus/runtime/production-acceptance" && req.method === "GET") {
@@ -1113,7 +1137,7 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
       return String(rows.map(row => row.content).find(fact => fact && fact.kind === "location" && typeof fact.value === "string" && fact.value)?.value || "");
     } catch { return ""; }
   }
-  return Object.freeze({ setUpDemoBusiness, handle, status, businessRequest, healthReadingsStoreFor, savedTownFor, behaviorTurnRequest, behaviorAcknowledgeRequest, behaviorConfirmRequest, requestDeletionRequest, repeatReminderTurnRequest, deliveryRemindersFor, contactBookFor, phoneFrontDeskTurn, setUpSignedBusiness, updateSignedAnswers, memoryHealthReadingRecords: memoryReadings });
+  return Object.freeze({ setUpDemoBusiness, handle, status, businessRequest, healthReadingsStoreFor, savedTownFor, behaviorTurnRequest, behaviorAcknowledgeRequest, behaviorConfirmRequest, requestDeletionRequest, repeatReminderTurnRequest, deliveryRemindersFor, contactBookFor, phoneFrontDeskTurn, setUpSignedBusiness, updateSignedAnswers, sendMorningEmails, memoryHealthReadingRecords: memoryReadings });
 }
 
 async function runObjectiveProbe(probe, { active, env, releaseSha }) {
