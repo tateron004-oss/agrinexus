@@ -4,7 +4,7 @@
 //
 //   node scripts/live-voice-suite/run.js --url https://nexus-genesis-certified.onrender.com
 //   options: --writes (also the cases that save something)  --risky (also the emergency words)  --only id,id  --area documents,lists  --no-sound  --show (a visible window)  --out report.json
-//   sign-in: KYRO_TEST_EMAIL and KYRO_TEST_PASSWORD (a test account: never a real person's); with neither set it starts as a guest ("Start as User"), which some screens refuse
+//   sign-in: KYRO_TEST_EMAIL and KYRO_TEST_PASSWORD (a test account: never a real person's); with neither set it starts as a guest (the way the front page's "Tap to talk" does), which some screens refuse
 //   no password handy: open the site in your own browser, sign in, and paste the output of `node scripts/live-voice-suite/print-bundle.js` into the console (see docs/LIVE_VOICE_SUITE.md)
 // Exit code: 0 all passed, 1 a case failed, 2 the voice session could not be started or sign-in failed.
 const fs = require("node:fs");
@@ -61,16 +61,27 @@ async function waitForPage(client, timeoutMs = 45000) {
   throw new Error("The page did not finish loading.");
 }
 
-// True once the page holds a real session (the page's own state request is answered, not refused with 401). Pressed again once after 25 seconds when nothing came.
+// A guest comes in through "Tap to talk" (the front page since 23 December 2026). The old "Start as User" button is hidden, and this test looked for it: from then until 29 December 2026
+// every nightly run stopped before its first case. The button must be there and ready; the guest is then started by the same page function it calls, so the test keeps its own pretend microphone.
+const DOOR_READY = "(() => { const b = document.getElementById('doorTalkBtn'); return Boolean(b && !b.disabled && b.getBoundingClientRect().width > 0); })()";
+const START_GUEST = "(() => { if (typeof startGuestUserSession !== 'function') return false; localStorage.setItem('agrinexusGuestDisplayName', 'Voice Checker'); startGuestUserSession({ automatic: true }); return true; })()";
+async function waitForDoor(client, { seconds = 30 } = {}) {
+  for (let waited = 0; waited < seconds; waited += 1) {
+    try { if (await client.evaluate(DOOR_READY)) return true; } catch { /* still loading */ }
+    await sleep(1000);
+  }
+  return false;
+}
+
+// True once the page holds a real session (the page's own state request is answered, not refused with 401). Started again once after 25 seconds when nothing came.
 async function waitForGuestSession(client, { seconds = 60, retryAfter = 25 } = {}) {
-  const press = "(() => { const b = [...document.querySelectorAll('button')].find(x => /start as user/i.test(x.innerText) && x.getBoundingClientRect().width > 0); if (b) b.click(); return !!b; })()";
   let pressedAgain = false;
   for (let waited = 0; waited < seconds; waited += 2) {
     await sleep(2000);
     let status = 0;
     try { status = await client.evaluate("fetch('/api/state', { credentials: 'same-origin' }).then(r => r.status).catch(() => 0)"); } catch { status = 0; }
     if (status === 200) { await sleep(1500); return true; }
-    if (!pressedAgain && waited >= retryAfter) { pressedAgain = true; try { await client.evaluate(press); } catch { /* the loop goes on */ } }
+    if (!pressedAgain && waited >= retryAfter) { pressedAgain = true; try { await client.evaluate(START_GUEST); } catch { /* the loop goes on */ } }
   }
   return false;
 }
@@ -95,13 +106,10 @@ async function main(argv) {
       if (login !== 200) { console.error(`Sign-in was refused (HTTP ${login}). Check KYRO_TEST_EMAIL and KYRO_TEST_PASSWORD.`); return 2; }
       await client.send("Page.navigate", { url: `${options.url}/?voice-suite=${Date.now()}#dashboard` }); await waitForPage(client); await sleep(3000);
     } else {
-      await sleep(3000);
-      // the guest start asks for a name first
-      await client.evaluate("(() => { const f = [...document.querySelectorAll('input')].find(x => /your name|type your name/i.test(x.placeholder || x.getAttribute('aria-label') || '') && x.getBoundingClientRect().width > 0); if (f) { f.focus(); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(f, 'Voice Checker'); f.dispatchEvent(new Event('input', { bubbles: true })); } return !!f; })()");
-      const started =await client.evaluate("(() => { const b = [...document.querySelectorAll('button')].find(x => /start as user/i.test(x.innerText) && x.getBoundingClientRect().width > 0); if (b) b.click(); return !!b; })()");
-      if (!started) { console.error("There is no 'Start as User' button to start a guest session with."); return 2; }
-      // (found by the 5 November 2026 runs: a fixed 6 seconds was not always enough on the live host, and the first case then began with no session and failed with "Sign in required" (about 2 runs in 8). The session is now waited for, and the button pressed once more if it never came.)
-      if (!(await waitForGuestSession(client))) { console.error("The guest session did not start (no sign-in after 60 seconds, and the button pressed twice)."); return 2; }
+      if (!(await waitForDoor(client))) { console.error("The front page's 'Tap to talk' button is missing or greyed out."); return 2; }
+      if (!(await client.evaluate(START_GUEST))) { console.error("The page has no way to start a guest session."); return 2; }
+      // (found by the 5 November 2026 runs: a fixed 6 seconds was not always enough on the live host, and the first case then began with no session and failed with "Sign in required" (about 2 runs in 8). The session is now waited for, and the start is tried once more if it never came.)
+      if (!(await waitForGuestSession(client))) { console.error("The guest session did not start (no sign-in after 60 seconds, tried twice)."); return 2; }
       await waitForPage(client);
     }
     await client.evaluate(buildInstallScript());

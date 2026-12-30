@@ -1,5 +1,5 @@
 "use strict";
-// Talking to Kyro in Hausa, Amharic, Yoruba and Igbo (full languages from 25 Nov 2026). Each case switches the language by voice, says a short sentence in that language (the pretend voice reads
+// Talking to Kyro in the nine languages other than English (Hausa, Amharic, Yoruba and Igbo from 25 Nov 2026; Spanish, French, Portuguese, Swahili and Arabic added 29 Dec 2026). Each case switches the language by voice, says a short sentence in that language (the pretend voice reads
 // it as that language: OpenAI's speech has no tuned voice for these four, so it sounds foreign, and the owner said "i dont care how it sounds. i want it to work"), checks Kyro answers in the same
 // language and never says the language is not supported, then switches back to English so the next case starts as before. They change the account's language and put it back.
 // (patterns are sent as text: the cases travel to the page as JSON)
@@ -25,6 +25,11 @@ const language = (code, name, sentence, answeredIn, nativeName = name) => ({
 });
 
 module.exports = Object.freeze([
+  language("es", "Spanish", "Hola Kyro. Quiero aprender sobre la agricultura.", /\b(?:hola|claro|quieres|puedo|sobre|cultivos|granja|usted)\b|[¿¡ñ]/i, "Español"),
+  language("fr", "French", "Bonjour Kyro. Je veux apprendre l'agriculture.", /\b(?:bonjour|vous|je|apprendre|voulez|pouvez|avec|très)\b/i, "Français"),
+  language("pt", "Portuguese", "Olá Kyro. Quero aprender sobre agricultura.", /\b(?:você|vou|posso|sobre|aprender|uma|com|quer)\b|[ãõ]/i, "Português"),
+  language("sw", "Swahili", "Habari Kyro. Nataka kujifunza kuhusu kilimo.", /\b(?:habari|sawa|kuhusu|kilimo|unataka|nitakusaidia|ninaweza|karibu|gani)\b/i, "Kiswahili"),
+  language("ar", "Arabic", "مرحبا كيرو. أريد أن أتعلم عن الزراعة.", /[\u0600-\u06ff]/, "العربية"),
   // Hausa: "Hello Kyro. I want to learn about farming." Answered in Hausa: everyday Hausa words.
   language("ha", "Hausa", "Sannu Kyro. Ina so in koyi game da noma.", /\b(?:sannu|ina|kuma|zan|za ka|kana|noma|gona|wannan|don|yaya|ka|ki)\b/i),
   // Amharic: the same sentence; answered in Amharic: Ge'ez letters.
