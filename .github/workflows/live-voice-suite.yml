@@ -1,6 +1,6 @@
 name: Live voice test
 
-# Talks to the live site by voice every night (and on demand) and fails when something that used to open no longer does.
+# Talks to the live site by voice WHEN ASKED (every run spends OpenAI money; it ran nightly until 29 December 2026) and fails when something that used to open no longer does.
 # Optional repository secrets KYRO_TEST_EMAIL and KYRO_TEST_PASSWORD (a test account, never a real person's) give the full list; without them it starts as a guest.
 on:
   workflow_dispatch:
@@ -9,8 +9,10 @@ on:
         description: "Only these areas (for example documents,lists), or leave empty for all"
         required: false
         default: ""
-  schedule:
-    - cron: "30 2 * * *"
+      writes:
+        description: "yes to include the cases that save something (the language checks need it)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -39,6 +41,7 @@ jobs:
           mkdir -p output/live-voice
           args="--out output/live-voice/report.json"
           if [ -n "${{ github.event.inputs.area }}" ]; then args="$args --area ${{ github.event.inputs.area }}"; fi
+          if [ "${{ github.event.inputs.writes }}" = "yes" ]; then args="$args --writes"; fi
           node scripts/live-voice-suite/run.js $args
       - name: Keep the report
         if: always()

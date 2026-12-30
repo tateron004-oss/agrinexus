@@ -99,12 +99,12 @@ test("speech shows the language only by a greeting or name phrase, never by a la
   assert.ok(!/language: "ha", label: "Hausa", tests: \[[^\]]*\\bhausa\\b/.test(app), "\"Show me Hausa courses\" must not switch the language");
 });
 
-test("the live voice test can speak the four and has a case for each", () => {
+test("the live voice test can speak every language and has a case for each but English", () => {
   const rig = read("scripts/live-voice-suite/rig-page.js");
   assert.ok(rig.includes('ha: "ha-NG", am: "am-ET", yo: "yo-NG", ig: "ig-NG"'));
   assert.ok(rig.includes("mark = (await rig.say(step.say, step.lang)).index;"));
   const cases = require("../../scripts/live-voice-suite/cases/languages.js");
-  assert.deepEqual(cases.map(c => c.id), ["lang-ha", "lang-am", "lang-yo", "lang-ig"]);
+  assert.deepEqual(cases.map(c => c.id), ["lang-es", "lang-fr", "lang-pt", "lang-sw", "lang-ar", "lang-ha", "lang-am", "lang-yo", "lang-ig"]);
   for (const c of cases) {
     assert.equal(c.writes, true, "they change the account's language");
     assert.equal(typeof c.expect.notSaid, "string", "patterns travel as text");
