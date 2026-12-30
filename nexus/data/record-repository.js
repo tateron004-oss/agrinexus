@@ -255,6 +255,25 @@ class RecordRepository {
     return result.rows || result;
   }
 
+  // Business workspaces whose owner gets the morning email (nexus/business/morning-email.js, 29 December 2026). Whole records, because it saves back with the record's own version.
+  async listMorningEmailWorkspaces({ limit = 200 } = {}) {
+    const result = await this.db.query(`select tenant_id, owner_id, record_id, version, data
+      from nexus_records
+      where record_type='business-client' and workspace_id='operations' and state='active' and deleted_at is null
+        and data->'morningEmail'->>'on' = 'true'
+      order by updated_at
+      limit $1`, [Math.min(Math.max(Number(limit) || 200, 1), 500)]);
+    return result.rows || result;
+  }
+
+  // One business workspace by its id alone, for the owner's signed private links (the signature is checked before this is asked).
+  async findBusinessRecord({ recordId }) {
+    const result = await this.db.query(`select tenant_id, owner_id, record_id, version, data
+      from nexus_records
+      where record_id=$1 and record_type='business-client' and workspace_id='operations' and state='active' and deleted_at is null`, [String(recordId)]);
+    return (result.rows || result)[0] || null;
+  }
+
   // The business workspace that holds the public page with this link code, for nexus/pages/public-pages.js (9 November 2026). The whole record, because a visitor's answer is saved back with the record's own version. One at most.
   async findPageRecord({ slug }) {
     const code = String(slug || "");

@@ -379,13 +379,20 @@ const emailBusinessOwner = createOwnerMessageEmail({
     if (!account || account.status === "disabled" || account.status === "deleted") return null;
     return { email: account.email, language: account.language || db.profile?.accessibilityProfile?.language };
   },
-  send: async ({ to, subject, text }) => {
+  send: async ({ to, subject, text, html }) => {
     const env = { ...process.env }; // a copy, so the business-sender swap does not apply: this is system mail, like a password code
     if (!nexusResendForPasswordMail(env)) return false;
-    await sendNexusResendEmail({ to, subject, text }, env);
+    await sendNexusResendEmail({ to, subject, text, html }, env);
     return true;
   }
 });
+// The morning email and the follow-ups the owner approves (nexus/business/morning-email.js): system mail to the owner, and for a follow-up the business's name on Kyro's address with replies to the owner.
+async function sendBusinessMail({ to, subject, text, html, replyTo, fromName }) {
+  const env = { ...process.env };
+  if (!nexusResendForPasswordMail(env)) return false;
+  await sendNexusResendEmail({ to, subject, text, html, replyTo, fromName }, env);
+  return true;
+}
 // Kyro for Business, sign up from the website (nexus/business/signup.js): a plain form, Stripe's payment page, then the business is made here: its own space, its owner's account
 // (a random password nobody needs; "Forgot password" works if they ever want one), its workspace, answers, chat page and plan.
 async function setUpBusinessFromWebsite(pending, paid) {
@@ -403,20 +410,22 @@ async function setUpBusinessFromWebsite(pending, paid) {
     if (!account) throw new Error("the new business's account was not found");
     if (usingPostgresAuth()) await pgCreateUserHere({ email: pending.email, displayName: pending.name, password: randomTemporaryPassword() }, id, pending.business).catch(error => console.error("[signup] account copy failed:", error.message));
     const user = await authoritativeRuntimeUser(account);
-    const made = await authoritativeNexusRuntime.setUpSignedBusiness({ user, businessName: pending.business, answers: pending.answers, language: pending.lang,
+    const made = await authoritativeNexusRuntime.setUpSignedBusiness({ user, businessName: pending.business, answers: pending.answers, language: pending.lang, zone: pending.zone, booking: pending.booking,
       subscription: current => ({ ...frontDeskPlans.newPeriod({ ...current, plan: pending.plan, usage: null }, { periodStart: new Date().toISOString(), periodEnd: "" }),
         state: "active", paid: true, provider: "stripe", providerVerified: true, sessionId: paid.sessionId, ...(paid.subscriptionId ? { subscriptionId: paid.subscriptionId } : {}),
         ...(paid.customerId ? { customerId: paid.customerId } : {}), ...(paid.trial ? { trial: true, trialUsed: true } : {}) }) });
-    return { chatLink: `${String(process.env.KYRO_BUSINESS_ORIGIN || "https://learn.koachlearn.com").replace(/\/+$/, "")}/p/${made.slug}`, ids: { tenantId: user.tenantId, ownerId: user.id, recordId: made.recordId } };
+    return { chatLink: businessPageLink(made.slug), bookingLink: made.bookingSlug ? businessPageLink(made.bookingSlug) : "", ids: { tenantId: user.tenantId, ownerId: user.id, recordId: made.recordId } };
   });
 }
+const businessPageLink = slug => `${String(process.env.KYRO_BUSINESS_ORIGIN || "https://learn.koachlearn.com").replace(/\/+$/, "")}/p/${slug}`;
 // the owner's private "change your answers" link: the same business, the same workspace, no sign-in
-async function changeBusinessAnswers(done, answers) {
+async function changeBusinessAnswers(done, answers, booking = null) {
   if (!(await spaceDirectory.exists(done.space))) throw new Error("the business is no longer here");
   return businessSpaces.runInSpace(done.space, async () => {
     const account = (await readDb()).users.find(item => teamManagement.emailKey(item.email) === done.email);
     if (!account) throw new Error("the business's account was not found");
-    await authoritativeNexusRuntime.updateSignedAnswers({ user: await authoritativeRuntimeUser(account), answers });
+    const changed = await authoritativeNexusRuntime.updateSignedAnswers({ user: await authoritativeRuntimeUser(account), answers, booking });
+    return { bookingLink: changed.bookingSlug ? businessPageLink(changed.bookingSlug) : "" };
   });
 }
 const platformRecord = work => businessSpaces.runInSpace(businessSpaces.DEFAULT_SPACE, work);
@@ -469,6 +478,8 @@ function toniTalkService() {
 }
 const authoritativeNexusRuntime = createServerRuntimeAdapter({
   emailOwner: emailBusinessOwner,
+  findOwner: emailBusinessOwner.findOwner,
+  sendMail: sendBusinessMail,
   businessSignupPaid: sessionId => businessSignup.complete(sessionId),
   resolveUser: async req => authoritativeRuntimeUser(currentUser(req, await readDb())),
   readJson: readBody,
@@ -43759,12 +43770,15 @@ function nexusResendForPasswordMail(env = process.env) {
 function nexusPasswordMailStatus(env = process.env) {
   return nexusResendForPasswordMail(env) ? { provider: "resend", configured: true, missingEnv: [] } : nexusEmailProviderStatus(env);
 }
-async function sendNexusResendEmail({ to, subject, text }, env = process.env) {
-  const { from, key } = nexusResendForPasswordMail(env);
+async function sendNexusResendEmail({ to, subject, text, html = "", replyTo = "", fromName = "" }, env = process.env) {
+  const { from: sender, key } = nexusResendForPasswordMail(env);
+  // a follow-up to a business's customer shows the business's name (the address stays Kyro's) and replies go to the owner
+  const shown = String(fromName || "").replace(/[<>"\r\n]/g, "").trim().slice(0, 60);
+  const from = shown ? `${shown} <${(/<([^>]+)>/.exec(sender) || [])[1] || sender}>` : sender;
   const response = await fetchWithTimeout("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-    body: JSON.stringify({ from, to: [to], subject, text })
+    body: JSON.stringify({ from, to: [to], subject, text, ...(html ? { html } : {}), ...(replyTo ? { reply_to: replyTo } : {}) })
   }, Number(env.NEXUS_EMAIL_TIMEOUT_MS || 12000));
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(nexusKnowledgeProviderErrorMessage(payload, response.statusText));
@@ -61777,5 +61791,7 @@ server.on("upgrade", (req, socket, head) => {
 hydrateSessionsFromPostgres().finally(() => {
   server.listen(PORT, HOST, () => {
     console.log(`AgriNexus running at http://${HOST}:${PORT}`);
+    // the morning business email goes out from this service (it holds the mail settings), checked every five minutes; each business gets at most one a day
+    setInterval(() => { authoritativeNexusRuntime.sendMorningEmails().catch(error => console.error("[morning email] failed:", error.message)); }, 5 * 60 * 1000).unref();
   });
 });

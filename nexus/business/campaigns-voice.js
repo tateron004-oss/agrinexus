@@ -333,5 +333,5 @@ function missingFor(intent, command) {
   return null;
 }
 
-module.exports = Object.freeze({ classifyCampaign, readCampaign, planCampaignWrite, missingFor, CAMPAIGN_READ_INTENTS, CAMPAIGN_WRITE_INTENTS, SEND_CAP, STOP_LINE, NOT_SEEN, campaignName, messageOf,
+module.exports = Object.freeze({ classifyCampaign, readCampaign, planCampaignWrite, missingFor, CAMPAIGN_READ_INTENTS, CAMPAIGN_WRITE_INTENTS, SEND_CAP, STOP_LINE, STOP_LINES, NOT_SEEN, campaignName, messageOf,
   usable, dueState, sendPlanFor, whenWords, LATE_GRACE, WINDOW_END, SENDING_STALE_MS, LOG_LIMIT, SEND_FROM, SEND_LATEST_START });

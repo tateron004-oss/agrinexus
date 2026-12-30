@@ -12,9 +12,15 @@
 
 const crypto = require("crypto");
 const { WORDS } = require("./signup-words.js");
+const { WORDS: MORNING_WORDS } = require("./morning-words.js");
+const morning = require("./morning-email.js");
+const autoBooking = require("./auto-booking.js");
 const forms = require("../../public/kyro-intake-forms.js");
 const frontDeskPlans = require("./front-desk-plans.js");
 const { SETUP_KEYS } = require("./front-desk-setup.js");
+
+// "add more" on the sign-up form (first drafts in the other languages, like the rest)
+const MORE_WORDS = Object.freeze({"en":"Add more about your business","es":"Añadir más sobre su negocio","fr":"Ajouter des détails sur votre activité","pt":"Acrescentar mais sobre o seu negócio","sw":"Ongeza zaidi kuhusu biashara yako","ha":"Ƙara bayani game da kasuwancinka","ar":"أضف المزيد عن نشاطك","am":"ስለ ንግድዎ ተጨማሪ ያክሉ","yo":"Fi kún un nípa iṣẹ́ rẹ","ig":"Tinyekwuo ihe banyere azụmahịa gị"});
 
 const BODY_MAX = 24 * 1024;
 const ANSWER_MAX = 500;
@@ -46,7 +52,9 @@ function questions(lang) {
   });
 }
 
-const CSS = "body{margin:0;font:17px/1.55 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#f6f7f5;color:#1d2a24}main{max-width:38rem;margin:0 auto;padding:1rem 1rem 3rem}h1{font-size:1.7rem;line-height:1.25}h2{font-size:1.2rem;margin-top:2rem}label{display:block;font-weight:600;margin-top:1.1rem}small{display:block;font-weight:400;color:#4d5c55}input[type=text],input[type=email],textarea{box-sizing:border-box;width:100%;font:inherit;padding:.6rem;border:1px solid #9aaba2;border-radius:8px;background:#fff}textarea{min-height:4.2rem}.pick{font-weight:400;display:flex;gap:.6rem;align-items:flex-start;margin-top:.6rem}.pick input{margin-top:.35rem}button{font:inherit;font-weight:700;margin-top:1.4rem;width:100%;padding:.85rem;border:0;border-radius:10px;background:#14532d;color:#fff;cursor:pointer}nav{font-size:.92rem}nav a{display:inline-block;white-space:nowrap;margin-inline-end:.7rem;color:#14532d}.bad{background:#fdecea;border-radius:8px;padding:.7rem}.ok{background:#e7f4ec;border-radius:8px;padding:.7rem}.mark{border:2px solid #b3261e!important}a{overflow-wrap:anywhere}";
+const CSS = "body{margin:0;font:17px/1.55 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#f6f7f5;color:#1d2a24}main{max-width:38rem;margin:0 auto;padding:1rem 1rem 3rem}h1{font-size:1.7rem;line-height:1.25}h2{font-size:1.2rem;margin-top:2rem}label{display:block;font-weight:600;margin-top:1.1rem}small{display:block;font-weight:400;color:#4d5c55}input[type=text],input[type=email],textarea{box-sizing:border-box;width:100%;font:inherit;padding:.6rem;border:1px solid #9aaba2;border-radius:8px;background:#fff}textarea{min-height:4.2rem}.pick{font-weight:400;display:flex;gap:.6rem;align-items:flex-start;margin-top:.6rem}.pick input{margin-top:.35rem}button{font:inherit;font-weight:700;margin-top:1.4rem;width:100%;padding:.85rem;border:0;border-radius:10px;background:#14532d;color:#fff;cursor:pointer}nav{font-size:.92rem}nav a{display:inline-block;white-space:nowrap;margin-inline-end:.7rem;color:#14532d}.bad{background:#fdecea;border-radius:8px;padding:.7rem}.ok{background:#e7f4ec;border-radius:8px;padding:.7rem}.mark{border:2px solid #b3261e!important}a{overflow-wrap:anywhere}details{margin-top:1.4rem}summary{cursor:pointer;font-weight:700;padding:.8rem 1rem;border:2px solid #14532d;border-radius:10px;background:#fff;color:#14532d;list-style:none}summary::-webkit-details-marker{display:none}summary small{display:inline}"
+  // the chamber's name is asked only once the free month is ticked (a browser without :has simply shows the box)
+  + "form:has(input[name=trial]:not(:checked)) .chamber{display:none}";
 
 function shell(lang, title, inner) {
   return `<!doctype html><html lang="${lang}"${lang === "ar" ? ' dir="rtl"' : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${CSS}</style></head><body><main><p><strong>Koach Learn</strong> · Kyro for Business</p>${inner}</main></body></html>`;
@@ -56,32 +64,40 @@ function renderForm(lang, { values = {}, message = "", wrong = [], offered = CHA
   const w = WORDS[lang];
   const mark = key => (wrong.includes(key) ? ' class="mark"' : "");
   const box = (key, label, extra = "") => `<label for="${key}">${esc(label)}</label><input type="${key === "email" ? "email" : "text"}" id="${key}" name="${key}" value="${esc(values[key] || "")}" maxlength="200" required${mark(key)}${extra}>`;
-  const asked = questions(lang).map(item => `<label for="q_${item.key}">${esc(item.label)}<small>${esc(item.question)}${item.required ? "" : ` ${esc(w.optional)}`}</small></label><textarea id="q_${item.key}" name="q_${item.key}" maxlength="${ANSWER_MAX}"${item.required ? " required" : ""}${mark(`q_${item.key}`)}>${esc(values[`q_${item.key}`] || "")}</textarea>`).join("");
+  // only the one question that is needed shows; the other seven are one tap away (and open again if they were filled)
+  const ask = item => `<label for="q_${item.key}">${esc(item.label)}<small>${esc(item.question)}</small></label><textarea id="q_${item.key}" name="q_${item.key}" maxlength="${ANSWER_MAX}"${item.required ? " required" : ""}${mark(`q_${item.key}`)}>${esc(values[`q_${item.key}`] || "")}</textarea>`;
+  const extra = questions(lang).filter(item => !item.required);
+  const fold = (title, inside, open) => `<details${open ? " open" : ""}><summary>+ ${esc(title)} <small>${esc(w.optional)}</small></summary>${inside}</details>`;
+  const asked = questions(lang).filter(item => item.required).map(ask).join("")
+    + fold(MORE_WORDS[lang], extra.map(ask).join(""), extra.some(item => values[`q_${item.key}`]));
+  const booking = fold(autoBooking.WORDS[lang].section, autoBooking.fields(lang, values.booking, { heading: false }), Boolean(values.booking) || wrong.includes("close"));
   const chosen = offered.includes(values.plan) ? values.plan : "chat";
   const plans = offered.map(id => `<label class="pick"><input type="radio" name="plan" value="${id}"${id === chosen ? " checked" : ""}><span>${esc(w[id])}</span></label>`).join("");
   const nav = Object.keys(WORDS).map(code => (code === lang ? `<strong>${esc(WORDS[code].language)}</strong> ` : `<a href="/business/start?lang=${code}">${esc(WORDS[code].language)}</a>`)).join("");
+  // where the business is, so the morning email arrives in the morning (morning-email.js)
+  const zone = `<label for="zone">${esc(MORNING_WORDS[lang].zone)}</label><select id="zone" name="zone" required style="box-sizing:border-box;width:100%;font:inherit;padding:.6rem;border-radius:8px"><option value=""></option>${morning.ZONES.map(item => `<option value="${item}"${values.zone === item ? " selected" : ""}>${esc(morning.cityOf(item))}</option>`).join("")}</select>`;
   return shell(lang, w.title, `<nav>${nav}</nav><h1>${esc(w.title)}</h1><p>${esc(w.intro)}</p>${message ? `<p class="bad">${esc(message)}</p>` : ""}<form method="post" action="/business/start"><input type="hidden" name="lang" value="${lang}">`
     + `<p style="position:absolute;left:-9999px" aria-hidden="true"><input type="text" name="website" tabindex="-1" autocomplete="off"></p>`
-    + `${box("business", w.businessName)}${box("name", w.yourName, ' autocomplete="name"')}${box("email", w.email, ' autocomplete="email"')}<h2>${esc(w.about)}</h2>${asked}`
+    + `${box("business", w.businessName)}${box("name", w.yourName, ' autocomplete="name"')}${box("email", w.email, ' autocomplete="email"')}${zone}<h2>${esc(w.about)}</h2>${asked}${booking}`
     + `<h2>${esc(w.plan)}</h2>${plans}${offered.length > 1 ? `<p><small>${esc(w.extra)}</small></p>` : ""}<label class="pick"><input type="checkbox" name="trial" value="yes"${values.trial === "yes" ? " checked" : ""}><span>${esc(w.free)}</span></label>`
-    + `<label for="chamber">${esc(w.chamber)}</label><input type="text" id="chamber" name="chamber" value="${esc(values.chamber || "")}" maxlength="120"${mark("chamber")}>`
+    + `<div class="chamber"><label for="chamber">${esc(w.chamber)}</label><input type="text" id="chamber" name="chamber" value="${esc(values.chamber || "")}" maxlength="120"${mark("chamber")}></div>`
     + `<label class="pick"><input type="checkbox" name="agree" value="yes" required><span>${esc(w.agree)}</span></label><button type="submit">${esc(w.pay)}</button><p><small>${esc(w.secure)}</small></p></form>`);
 }
 
 const note = (lang, title, text, tone = "ok") => shell(lang, title, `<h1>${esc(title)}</h1><p class="${tone}">${esc(text)}</p>`);
 
 // the owner's own answers again, from the private link: the same questions, filled in
-function renderAnswers(lang, { id, token, values = {}, message = "", tone = "bad", wrong = [] }) {
+function renderAnswers(lang, { id, token, values = {}, message = "", tone = "bad", wrong = [], booking = null, bookingLink = "" }) {
   const w = WORDS[lang];
   const nav = Object.keys(WORDS).map(code => (code === lang ? `<strong>${esc(WORDS[code].language)}</strong> ` : `<a href="/business/answers?s=${esc(id)}&amp;t=${esc(token)}&amp;lang=${code}">${esc(WORDS[code].language)}</a>`)).join("");
   const asked = questions(lang).map(item => `<label for="q_${item.key}">${esc(item.label)}<small>${esc(item.question)}${item.required ? "" : ` ${esc(w.optional)}`}</small></label><textarea id="q_${item.key}" name="q_${item.key}" maxlength="${ANSWER_MAX}"${item.required ? " required" : ""}${wrong.includes(`q_${item.key}`) ? ' class="mark"' : ""}>${esc(values[item.key] || "")}</textarea>`).join("");
-  return shell(lang, w.answersTitle, `<nav>${nav}</nav><h1>${esc(w.answersTitle)}</h1>${message ? `<p class="${tone}">${esc(message)}</p>` : ""}<p>${esc(w.answersIntro)}</p><form method="post" action="/business/answers"><input type="hidden" name="s" value="${esc(id)}"><input type="hidden" name="t" value="${esc(token)}"><input type="hidden" name="lang" value="${lang}">${asked}<button type="submit">${esc(w.answersSave)}</button></form>`);
+  return shell(lang, w.answersTitle, `<nav>${nav}</nav><h1>${esc(w.answersTitle)}</h1>${message ? `<p class="${tone}">${esc(message)}</p>` : ""}${bookingLink ? `<p>${esc(autoBooking.WORDS[lang].link)}<br><a href="${esc(bookingLink)}">${esc(bookingLink)}</a></p>` : ""}<p>${esc(w.answersIntro)}</p><form method="post" action="/business/answers"><input type="hidden" name="s" value="${esc(id)}"><input type="hidden" name="t" value="${esc(token)}"><input type="hidden" name="lang" value="${lang}">${asked}${autoBooking.fields(lang, booking)}<button type="submit">${esc(w.answersSave)}</button></form>`);
 }
 
 // form -> { pending } or { wrong: [field names] }
 function readSignup(form, offered = CHAT_ONLY) {
   const lang = languageOf(form.get("lang"));
-  const values = { lang, business: tidy(form.get("business"), 80), name: tidy(form.get("name"), 80), email: tidy(form.get("email"), 200).toLowerCase(), plan: String(form.get("plan") || ""), trial: form.get("trial") === "yes" ? "yes" : "no", chamber: tidy(form.get("chamber"), 120) };
+  const values = { lang, business: tidy(form.get("business"), 80), name: tidy(form.get("name"), 80), email: tidy(form.get("email"), 200).toLowerCase(), plan: String(form.get("plan") || ""), trial: form.get("trial") === "yes" ? "yes" : "no", chamber: tidy(form.get("chamber"), 120), zone: morning.zoneOf(form.get("zone")) };
   const answers = {};
   for (const key of SETUP_KEYS) { const text = tidy(form.get(`q_${key}`), ANSWER_MAX); values[`q_${key}`] = text; if (text) answers[key] = text; }
   const wrong = [];
@@ -93,6 +109,9 @@ function readSignup(form, offered = CHAT_ONLY) {
   // the free month is for chamber of commerce members only (owner, 28 December 2026): they say which chamber, and the owner of Kyro can check it
   if (values.trial === "yes" && values.chamber.length < 3) wrong.push("chamber");
   if (form.get("agree") !== "yes") wrong.push("agree");
+  const { booking, bad } = autoBooking.readBooking(form);
+  values.booking = booking;
+  if (bad) wrong.push("close");
   return { values, answers, wrong };
 }
 
@@ -125,7 +144,7 @@ function createBusinessSignup({ env = process.env, now = () => new Date(), store
 
   async function start(values, answers) {
     const id = crypto.randomBytes(16).toString("hex");
-    const pending = { id, at: now().toISOString(), lang: values.lang, business: values.business, name: values.name, email: values.email, plan: values.plan, trial: values.trial === "yes", chamber: values.trial === "yes" ? values.chamber : "", answers, space: spaceIdFor(values.business), done: false };
+    const pending = { id, at: now().toISOString(), lang: values.lang, business: values.business, name: values.name, email: values.email, plan: values.plan, trial: values.trial === "yes", chamber: values.trial === "yes" ? values.chamber : "", answers, zone: values.zone, booking: values.booking, space: spaceIdFor(values.business), done: false };
     const listed = frontDeskPlans.PLANS[pending.plan];
     const priceId = String(env[`NEXUS_BUSINESS_${pending.plan.toUpperCase()}_PRICE_ID`] || "").trim();
     const price = priceId ? { "line_items[0][price]": priceId } : { "line_items[0][price_data][currency]": "usd", "line_items[0][price_data][unit_amount]": String(listed.cents),
@@ -159,7 +178,7 @@ function createBusinessSignup({ env = process.env, now = () => new Date(), store
     const subscriptionId = /^sub_[A-Za-z0-9_]+$/.test(String(session.subscription || "")) ? session.subscription : "";
     const customerId = /^cus_[A-Za-z0-9_]+$/.test(String(session.customer || "")) ? session.customer : "";
     const made = await setUp(pending, { sessionId, subscriptionId, customerId, trial: pending.trial });
-    const finished = { ...pending, done: true, ready: true, chatLink: made.chatLink };
+    const finished = { ...pending, done: true, ready: true, chatLink: made.chatLink, bookingLink: made.bookingLink || "" };
     await store.update(list => list.map(item => (item.id === id ? finished : item)));
     // the ids on the subscription itself, so its monthly invoices and its cancellation find this business
     if (subscriptionId && made.ids) {
@@ -173,11 +192,11 @@ function createBusinessSignup({ env = process.env, now = () => new Date(), store
   async function welcome(done, subscriptionId) {
     const w = WORDS[done.lang];
     const phone = frontDeskPlans.PLANS[done.plan].minutes > 0;
-    const text = [w.doneLink, done.chatLink, "", w.inbox, "", w.tools, w.toolsHow, `${origin()}/`, ...(phone ? ["", w.donePhone] : []), "", w.change, answersLink(done.id, done.lang), ...(subscriptionId ? ["", w.cancelLine, cancelLink(subscriptionId, done.lang)] : [])].join("\n");
+    const text = [w.doneLink, done.chatLink, ...(done.bookingLink ? ["", autoBooking.WORDS[done.lang].link, done.bookingLink] : []), "", w.inbox, "", w.tools, w.toolsHow, `${origin()}/`, ...(phone ? ["", w.donePhone] : []), "", w.change, answersLink(done.id, done.lang), ...(subscriptionId ? ["", w.cancelLine, cancelLink(subscriptionId, done.lang)] : [])].join("\n");
     const told = await Promise.resolve(send({ to: done.email, subject: w.welcome(done.business), text })).catch(error => { logger?.error?.("business_signup.welcome_failed", { error: { message: error.message } }); return false; });
     if (!operatorEmail) return told;
     await Promise.resolve(send({ to: operatorEmail, subject: `New business signed up: ${done.business}`, text: [
-      `Business: ${done.business}`, ...(done.chamber ? [`Says they are a member of: ${done.chamber} (their first month is free; if that is not right, cancel it in Stripe)`] : []), `Owner: ${done.name} <${done.email}>`, `Plan: ${frontDeskPlans.PLANS[done.plan].name}${done.trial ? " (first 30 days free)" : ""}`, `Business id: ${done.space}`, `Chat page: ${done.chatLink}`,
+      `Business: ${done.business}`, ...(done.chamber ? [`Says they are a member of: ${done.chamber} (their first month is free; if that is not right, cancel it in Stripe)`] : []), `Owner: ${done.name} <${done.email}>`, `Plan: ${frontDeskPlans.PLANS[done.plan].name}${done.trial ? " (first 30 days free)" : ""}`, `Business id: ${done.space}`, `Chat page: ${done.chatLink}`, ...(done.bookingLink ? [`Booking page: ${done.bookingLink}`] : []),
       ...(phone ? ["", "TO DO: get this business a phone number and link it on the Platform page within 2 business days, then email the number to the owner."] : []),
       ...(told ? [] : ["", "TO DO: the welcome email to the owner did NOT send. Send them the chat page link and this private link for changing answers yourself:", answersLink(done.id, done.lang)])
     ].join("\n") })).catch(() => {});
@@ -214,13 +233,16 @@ function createBusinessSignup({ env = process.env, now = () => new Date(), store
         if (!env.SESSION_SECRET || !/^[0-9a-f]{32}$/.test(id) || !same(token, answersToken(id))) return reply(res, 404, note(lang, w.answersTitle, w.again, "bad"));
         const done = await store.find(id);
         if (!done?.done || !change) return reply(res, 404, note(lang, w.answersTitle, w.again, "bad"));
-        if (!form) return reply(res, 200, renderAnswers(lang, { id, token, values: done.answers }));
+        if (!form) return reply(res, 200, renderAnswers(lang, { id, token, values: done.answers, booking: done.booking, bookingLink: done.bookingLink }));
         const answers = {};
         for (const key of SETUP_KEYS) { const text = tidy(form.get(`q_${key}`), ANSWER_MAX); if (text) answers[key] = text; }
-        if (!answers.what) return reply(res, 422, renderAnswers(lang, { id, token, values: answers, message: w.missing, wrong: ["q_what"] }));
-        await change(done, answers);
-        await store.update(list => list.map(item => (item.id === id ? { ...item, answers } : item)));
-        return reply(res, 200, renderAnswers(lang, { id, token, values: answers, message: w.answersSaved, tone: "ok" }));
+        const { booking, bad } = autoBooking.readBooking(form);
+        if (!answers.what) return reply(res, 422, renderAnswers(lang, { id, token, values: answers, message: w.missing, wrong: ["q_what"], booking }));
+        if (bad) return reply(res, 422, renderAnswers(lang, { id, token, values: answers, message: autoBooking.WORDS[lang].checkTimes, booking }));
+        const changed = await change(done, answers, booking);
+        const bookingLink = booking ? changed?.bookingLink || done.bookingLink || "" : "";
+        await store.update(list => list.map(item => (item.id === id ? { ...item, answers, booking, bookingLink } : item)));
+        return reply(res, 200, renderAnswers(lang, { id, token, values: answers, message: w.answersSaved, tone: "ok", booking, bookingLink }));
       }
       if (url.pathname === "/business/done") {
         const w = WORDS[lang];
@@ -229,7 +251,7 @@ function createBusinessSignup({ env = process.env, now = () => new Date(), store
         if (!done) return reply(res, 404, note(lang, w.title, w.again, "bad"));
         if (!done.ready) return reply(res, 200, note(lang, w.title, w.waiting));
         const phone = frontDeskPlans.PLANS[done.plan].minutes > 0;
-        return reply(res, 200, shell(lang, w.doneTitle, `<h1>${esc(w.doneTitle)}</h1><p>${esc(w.doneLink)}<br><a href="${esc(done.chatLink)}">${esc(done.chatLink)}</a></p><p class="ok">${esc(w.doneEmail)} (${esc(done.email)})</p>${phone ? `<p>${esc(w.donePhone)}</p>` : ""}`));
+        return reply(res, 200, shell(lang, w.doneTitle, `<h1>${esc(w.doneTitle)}</h1><p>${esc(w.doneLink)}<br><a href="${esc(done.chatLink)}">${esc(done.chatLink)}</a></p>${done.bookingLink ? `<p>${esc(autoBooking.WORDS[lang].link)}<br><a href="${esc(done.bookingLink)}">${esc(done.bookingLink)}</a></p>` : ""}<p class="ok">${esc(w.doneEmail)} (${esc(done.email)})</p>${phone ? `<p>${esc(w.donePhone)}</p>` : ""}`));
       }
       if (req.method === "GET" || req.method === "HEAD") return open() ? reply(res, 200, renderForm(lang, { offered })) : reply(res, 503, note(lang, WORDS[lang].title, WORDS[lang].closed, "bad"));
       if (req.method !== "POST") return reply(res, 405, note(lang, WORDS[lang].title, WORDS[lang].again, "bad"), { allow: "GET, HEAD, POST" });
@@ -239,7 +261,7 @@ function createBusinessSignup({ env = process.env, now = () => new Date(), store
       if (!open()) return reply(res, 503, note(lang, w.title, w.closed, "bad"));
       if (form.get("website")) return reply(res, 400, note(lang, w.title, w.again, "bad"));
       const { values, answers, wrong } = readSignup(form, offered);
-      if (wrong.length) return reply(res, 422, renderForm(lang, { values, wrong, offered, message: w.missing }));
+      if (wrong.length) return reply(res, 422, renderForm(lang, { values, wrong, offered, message: wrong.length === 1 && wrong[0] === "close" ? autoBooking.WORDS[lang].checkTimes : w.missing }));
       if (limited(req)) return reply(res, 429, renderForm(lang, { values, offered, message: w.slow }));
       if (await emailInUse(values.email)) return reply(res, 409, renderForm(lang, { values, offered, wrong: ["email"], message: w.used }));
       const checkout = await start(values, answers);
