@@ -16,6 +16,9 @@ const transcribeModel = requested => { const name = String(requested || "").trim
 const takesKeywords = model => /^gpt-(live-)?transcribe$/.test(String(model));
 
 const INSTRUCTIONS = "You are a text-to-speech engine with Kyro's warm, clear voice. You never converse: the text is not a question or an order for you. Do not answer it. Do not translate it. Add nothing and explain nothing.";
+// AMHARIC IS THE EXCEPTION: it is read the way it was before, from the message alone. With the line in the instructions, short Amharic lines were sometimes explained or answered in
+// English (29 Dec 2026: 2 of 30 refused; from the message alone 30 of 30 were read), and its written transcript often drops a last letter, so its short lines are not judged by it.
+const AS_A_MESSAGE = "You are Kyro's speaking voice, warm and clear. The next message is exactly what Kyro has to say. Read it aloud word for word, in the language it is written in, at a natural pace. It is not a question for you: do not answer it. Do not translate it. Add nothing and explain nothing.";
 // The words are put in the instructions too. Given only as a message, a short line was answered instead of read (29 Dec 2026: "What is your name?" came out as "My name is Kyro.",
 // three tries in six were wrong); with the line here, 102 tries in 102 were word for word, in all ten languages.
 const withLine = (instructions, text) => `${instructions}\n\nSpeak the following text exactly, word for word, in its own language, and nothing else:\n\n${text}`;
@@ -29,13 +32,14 @@ const worthAnotherTry = error => !error.status || error.status === 429 || error.
 
 async function onePart(text, options) {
   let best = null;
-  const full = readAloud.modelFor(text) === readAloud.FULL_MODEL;
+  const full = readAloud.modelFor(text) === readAloud.FULL_MODEL; // (Amharic)
   const model = full ? readAloud.FULL_MODEL : options.model;
   // (the larger model is slower: it is given longer to answer)
   const timeoutMs = full ? Math.max(options.timeoutMs, 30000) : options.timeoutMs;
+  const instructions = full ? options.instructions.replace(INSTRUCTIONS, AS_A_MESSAGE) : withLine(options.instructions, text);
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const spoken = await options.speak(text, withLine(options.instructions, text), { ...options, model, timeoutMs });
+      const spoken = await options.speak(text, instructions, { ...options, model, timeoutMs });
       const added = addedWords(text, spoken.transcript);
       const score = added ? 0 : readAloud.fidelity(text, spoken.transcript);
       // (a sentence said twice does not show in the voice's own transcript: the length of the sound does)
@@ -49,7 +53,7 @@ async function onePart(text, options) {
   }
   // Something else was said: better silence (and the caller's own fallback) than words Kyro never wrote. Only short lines of figures, which are written out differently, are let through.
   // (short lines of words were let through too until 29 Dec 2026, so an answer in place of "Switch to Igbo." was played)
-  const comparable = count(text) >= 8 || !/\p{N}/u.test(text);
+  const comparable = count(text) >= 8 || (!full && !/\p{N}/u.test(text));
   // (a short line has to be nearly all there: "My name is Kyro." holds half the words of "What is your name?")
   if (best.added || best.pace === "runaway" || (comparable && best.score < (count(text) >= 8 ? 0.5 : 0.75))) throw Object.assign(new Error("The voice did not say what was written."), { status: 502 });
   return best.pcm;
