@@ -151,7 +151,8 @@ test("reports give counts and totals, never names, except the list of who still 
 test("goals count what was recorded: results with that name first, else services with that name; the rule is said", async () => {
   const workspace = await ready();
   assert.match(await workspace.say("How are we doing against our goals?"), /has no goals yet/);
-  assert.match(await workspace.say("Set a goal of 2 food boxes for the pantry program by December"), /goal of 2 food boxes for the pantry program, by \w+ \d+ December in "Hope Garden"/);
+  // (on 30 and 31 December the date is said as "tomorrow" or "today")
+  assert.match(await workspace.say("Set a goal of 2 food boxes for the pantry program by December"), /goal of 2 food boxes for the pantry program, by (?:\w+ \d+ December|tomorrow|today) in "Hope Garden"/);
   await workspace.say("yes");
   assert.match(programs.planProgramWrite("addProgramGoal", { command: "Set a goal of lots", editable: await workspace.editable(), workspace: "Hope Garden", today: day(0) }).response, /What is the goal\?/);
   const goal = (await workspace.editable()).programGoals[0];
