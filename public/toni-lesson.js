@@ -482,21 +482,28 @@
       };
       const sayWritten = async words => {
         const pieces = words.split(/(?<=[.!?؟።])\s+/).reduce((list, piece) => { if (list.length && (list[list.length - 1].length < 25 || piece.length < 12)) list[list.length - 1] += ` ${piece}`; else list.push(piece); return list; }, []).map(voiced);
+        // THE MICROPHONE IS CLOSED ONLY WHILE HER VOICE CAN BE HEARD (so she does not hear herself; the Stop button stops her then). While a voice is still being made it stays
+        // open: a learner who speaks then is heard, and what she was about to say is dropped. It used to close as soon as her words were written, and "go on with the lesson", said
+        // during an Amharic wait, was lost (29 December 2026).
         const track = call.mic.getAudioTracks()[0];
-        if (track) track.enabled = false; // (so she does not hear herself: the Stop button is how she is stopped here)
+        const mic = open => { if (track) track.enabled = open; };
         const own = ++turn;
-        clearTimeout(call.idle); call.aloud = true; buttons();
-        for (const next of pieces) {
-          const url = await next;
+        call.saying = own;
+        clearTimeout(call.idle); call.aloud = true; call.waiting = true; buttons();
+        for (const [n, next] of pieces.entries()) {
+          // (between sentences the microphone opens again only for a real wait, not for the moment one follows the last)
+          let url = n ? await Promise.race([next, wait(1200).then(() => null)]) : null;
+          if (url === null) { call.waiting = true; mic(true); url = await next; }
           if (stale() || own !== turn) break;
           if (!url) continue; // (her words are on the screen all the same)
+          call.waiting = false; mic(false);
           face.classList.add("talking"); status(T.talking);
           await speak({ sound: async () => url }, own);
           URL.revokeObjectURL(url);
         }
-        face.classList.remove("talking"); call.aloud = false;
-        if (track) track.enabled = true;
-        if (stale()) return;
+        if (stale() || call.saying !== own) return; // (they spoke, or a newer answer is being said: that one has the screen and the microphone now)
+        face.classList.remove("talking"); call.aloud = false; call.waiting = false;
+        mic(true);
         buttons();
         if (call.wanted) return void doAsked(...call.wanted);
         status(T.yourTurn); quietFrom();
@@ -505,7 +512,7 @@
         if (stale()) return;
         let event; try { event = JSON.parse(message.data); } catch { return; }
         const type = event.type || "";
-        if (type === "input_audio_buffer.speech_started") { clearTimeout(call.idle); toni?.quiet(); face.classList.remove("talking"); face.classList.add("hearing"); status(T.yourTurn); }
+        if (type === "input_audio_buffer.speech_started") { if (call.waiting) { turn += 1; call.saying = 0; call.waiting = false; call.aloud = false; call.wanted = null; buttons(); } clearTimeout(call.idle); toni?.quiet(); face.classList.remove("talking"); face.classList.add("hearing"); status(T.yourTurn); }
         else if (type === "input_audio_buffer.speech_stopped") { face.classList.remove("hearing"); status(T.thinking); }
         else if (type === "conversation.item.input_audio_transcription.completed") bubbleFor("learner", String(event.transcript || "").trim());
         else if (type === "output_audio_buffer.started") { clearTimeout(call.idle); face.classList.add("talking"); status(T.talking); }

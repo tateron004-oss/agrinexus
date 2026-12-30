@@ -154,7 +154,7 @@ function installKyroVoiceRig(makeEvaluator) {
     const modelSaid = events.filter(t => /output_audio_transcript\.done/.test(t)).map(t => t.replace(/^.*transport_event response\.output_audio_transcript\.done\s*/, "").trim()).filter(Boolean);
     return {
       heard, tools: of("tool").map(t => t.split("\u0001")[0]), typed: of("typed-route").map(t => t.split("\u0001")[0]), pageLines: of("page-line"), modelSaid, dismissed: of("dismiss").length > 0,
-      timeline: slice.filter(e => ["typed-route", "screen-call", "return-to-orb", "screen-removed", "page-line", "heard", "tick", "screen-seen"].includes(e.kind) || (e.kind === "event" && /output_audio_transcript\.done|response\.created|response\.done/.test(e.text)))
+      timeline: slice.filter(e => ["typed-route", "screen-call", "return-to-orb", "screen-removed", "page-line", "heard", "tick", "screen-seen"].includes(e.kind) || (e.kind === "event" && /output_audio_transcript\.done|response\.created|response\.done|speech_started|speech_stopped|buffer\.committed|session\.created|closing|microphone_track/.test(e.text)))
         .map(e => `${e.at}ms ${e.kind} ${e.kind === "event" ? String(e.text).replace(/\s+/g, " ").replace(/^transport_event /, "").slice(0, 90)
           : e.kind === "heard" ? (parts => `${parts[0].slice(0, 24)} via ${parts[1]} id=${parts[2] || "none"}`)(String(e.text).split("\u0001")) : String(e.text).replace(/\s+/g, " ").slice(0, e.kind === "tick" ? 200 : 46)}`),
       web: of("web"), screenCalls: of("screen-call"), returns: of("return-to-orb"), removals: of("screen-removed"), screens: rig.screens(), top: topKind(), intake: rig.intake(), player: rig.player(),
@@ -241,6 +241,8 @@ function installKyroVoiceRig(makeEvaluator) {
     } catch { /* cleared below */ }
     // a language case that failed before its own switch back leaves the account in that language: it is put back to English, the way a person would
     try { if (typeof languageCode === "function" && languageCode() !== "en") { await rig.say("Switch to English.", "en"); await sleep(9000); } } catch { /* the next case says what it heard */ }
+    // still not English: it is put back without the voice, so one language that did not hear cannot spoil the next one (29 Dec 2026: Amharic missed it and Yoruba was never really tried)
+    try { if (typeof languageCode === "function" && languageCode() !== "en" && typeof changeLanguageByVoice === "function") { await changeLanguageByVoice("Switch to English."); await sleep(9000); } } catch { /* the next case says what it heard */ }
     rig.clear();
   };
   rig.runSteps = async (startMark, steps, defaultTimeout) => {
