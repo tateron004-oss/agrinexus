@@ -63,7 +63,7 @@ test("the booking page is written in all ten languages, and in English exactly a
   assert.deepEqual(Object.keys(WORDS).sort(), [...codes].sort());
   for (const code of codes) assert.deepEqual(Object.keys(WORDS[code]).sort(), Object.keys(WORDS.en).sort(), code);
   const page = { kind: "booking", slug: "book-a-visit-x", title: "Book a Visit", headline: "Book a Visit", body: "Pick a time that suits you. We are on Example Street.", button: "Book this time", lang: "en" };
-  const ctx = { token: "x", editable: { hours: [], appointments: [] }, now: new Date("2027-01-04T10:00:00Z") };
+  const ctx = { token: "x", editable: { hours: [], appointments: [] }, now: new Date("2027-01-04T10:00:00Z"), day: "2027-01-05" }; // the times are on the second screen, after a day is picked
   const english = renderPage(page, ctx);
   assert.match(english, /Pick a time that suits you\./);
   assert.match(english, />Your name</);
