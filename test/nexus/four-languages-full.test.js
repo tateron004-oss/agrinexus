@@ -787,6 +787,10 @@ test("a switch cut short is finished by the language's name, and a name on its o
   assert.equal(rest("to Hausa"), "Switch to hausa");
   assert.equal(rest("Switch to..."), "");
   assert.equal(rest("Igbo, please"), "Switch to igbo");
+  // heard for "Switch to Swahili" on 29 Dec 2026
+  assert.equal(rest("Switched Swahili."), "Switch to swahili");
+  assert.equal(rest("Changed to French, please."), "Switch to french");
+  for (const said of ["I switched to Swahili last year.", "Changing English grades", "Switched it off"]) assert.equal(rest(said), "", said);
   for (const said of ["Show me English courses.", "What is Hausa?", "Gary", ""]) assert.equal(rest(said), "", said);
   const route = app.slice(app.indexOf("function routeKyroVoiceIntakeTranscript("), app.indexOf("function routeKyroVoiceIntakeTranscript(") + 12000);
   assert.ok(route.includes("void kyroSwitchLanguageBySpeech(restOfSwitch);"));

@@ -13556,6 +13556,9 @@ let kyroHalfSwitchAt = 0;
 function kyroRestOfSwitch(text) {
   const said = String(text || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   if (/^(?:switch|switch to|change|change to|change the language|change the language to)$/.test(said)) { kyroHalfSwitchAt = Date.now(); return ""; }
+  // "Switch to Swahili" is sometimes written "Switched Swahili" (computer voice, 29 Dec 2026): the model then searched the web and the language stayed as it was. A whole sentence only.
+  const slipped = /^(?:switched|switching|changed|changing)(?: to)? (english|french|francais|swahili|kiswahili|arabic|spanish|espanol|portuguese|portugues|hausa|amharic|yoruba|igbo)(?: please)?$/.exec(said)?.[1];
+  if (slipped) return `Switch to ${slipped}`;
   if (!kyroHalfSwitchAt || Date.now() - kyroHalfSwitchAt > 25000) return "";
   const name = /^(?:to )?(english|french|francais|swahili|kiswahili|arabic|spanish|espanol|portuguese|portugues|hausa|amharic|yoruba|igbo)(?: please)?$/.exec(said)?.[1];
   return name ? `Switch to ${name}` : "";
