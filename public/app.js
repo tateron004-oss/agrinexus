@@ -13640,10 +13640,10 @@ function languageFromVoiceCommand(command) {
     igbo: "ig",
     kiigbo: "ig"
   };
-  const match = lower.match(/\b(?:to|into|in|as|use|speak|talk|respond|reply|change|switch|set|translate|mudar|trocar|usar|falar|responder)\s+(english|eng|englsh|englisch|inglish|anglais|ingles|kiingereza|nigeria|nigerian|french|francais|frances|kifaransa|drc|congo|swahili|kiswahili|suajili|kenya|kenyan|arabic|arabe|kiarabu|egypt|egyptian|spanish|espanol|espanhol|kihispania|portuguese|portugues|portuguesa|brazil|brasil|brasileiro|hausa|haoussa|kihausa|amharic|amharique|kiamhari|yoruba|kiyoruba|igbo|kiigbo|ibo|ego|eebo|ibil|ebal)\b/);
+  const match = lower.match(/\b(?:to|into|in|as|use|speak|talk|respond|reply|change|switch|set|translate|mudar|trocar|usar|falar|responder)\s+(english|eng|englsh|englisch|inglish|anglais|ingles|kiingereza|nigeria|nigerian|french|francais|frances|kifaransa|drc|congo|swahili|kiswahili|suajili|kenya|kenyan|arabic|arabe|kiarabu|egypt|egyptian|spanish|espanol|espanhol|kihispania|portuguese|portugues|portuguesa|brazil|brasil|brasileiro|hausa|haoussa|kihausa|amharic|amharique|kiamhari|yoruba|kiyoruba|igbo|kiigbo|ibo|ego|eebo|ibil|ebal|evo)\b/);
   // "Switch to Igbo" was written "Switch to ego" by the live speech-to-text (local voice run, 25 Nov 2026), and Igbo is also spelled Ibo: these count only right after "switch to", "speak" and the like,
   // never anywhere in a sentence (the fallback below), so "my ego" or "Lego" is never a language.
-  if (match?.[1]) return languages[match[1]] || ({ ibo: "ig", ego: "ig", eebo: "ig", ibil: "ig", ebal: "ig" })[match[1]] || "";
+  if (match?.[1]) return languages[match[1]] || ({ ibo: "ig", ego: "ig", eebo: "ig", ibil: "ig", ebal: "ig", evo: "ig" })[match[1]] || "";
   return Object.entries(languages).find(([name]) => lower.includes(name))?.[1] || "";
 }
 
@@ -14472,6 +14472,8 @@ async function kyroSwitchLanguageBySpeech(command) {
   const before = typeof voiceLanguageCode === "function" ? voiceLanguageCode() : languageCode();
   const wanted = typeof languageFromVoiceCommand === "function" ? languageFromVoiceCommand(command) : "";
   const live = typeof realtimeVoiceSession !== "undefined" ? realtimeVoiceSession : null;
+  // (what the voice model had begun to answer to the command itself is not said: half an Amharic sentence followed "Switch to English", 30 December 2026)
+  try { if (typeof kyroPageVoice !== "undefined") { kyroPageVoiceStop(); kyroPageVoice.staleBefore = Date.now(); } } catch { /* only for the page voice */ }
   // (a real change with a live voice: the old voice is not asked to say the page's line; a refusal, or the language it already is, is still said)
   if (wanted && wanted !== before && live?.active) kyroPageSpeaksUntil = 0;
   await changeLanguageByVoice(command);
@@ -55320,7 +55322,10 @@ function kyroPageVoiceStop() {
 }
 // in short parts (a sentence or a few), so the first is heard while the rest is still being made
 function kyroPageVoiceParts(text) {
-  const sentences = String(text || "").replace(/\s+/g, " ").trim().split(/(?<=[።፧!?.])\s+/).filter(Boolean);
+  // (the voice model once wrote its own aside between ``` marks in front of an Amharic answer, and the page read it out: an aside is not said; when it is all there is, only the marks go)
+  const written = String(text || "");
+  const outside = written.replace(/```[\s\S]*?```/g, " ");
+  const sentences = (outside.trim() ? outside : written).replace(/```(?:commentary|analysis|final)?/gi, " ").replace(/\s+/g, " ").trim().split(/(?<=[።፧!?.])\s+/).filter(Boolean);
   const parts = []; let current = "";
   for (const sentence of sentences) { if (current && (current + " " + sentence).length > 260) { parts.push(current); current = sentence; } else current = current ? `${current} ${sentence}` : sentence; }
   if (current) parts.push(current);

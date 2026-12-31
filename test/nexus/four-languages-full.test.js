@@ -757,7 +757,7 @@ test("the voice tool's own English command starts a form in the chosen language,
   const from = app.indexOf("const KYRO_OWN_SWITCH = ");
   const to = app.indexOf("\nfunction ", app.indexOf("function languageFromVoiceCommand(") + 10);
   const code = new Function(app.slice(from, to) + "\nreturn languageFromVoiceCommand;")();
-  for (const said of ["Switch to Ibil.", "Switch to Ebal", "Switch to Igbo."]) assert.equal(code(said), "ig", said);
+  for (const said of ["Switch to Ibil.", "Switch to Ebal", "Switch to Evo.", "Switch to Igbo."]) assert.equal(code(said), "ig", said);
   const server = read("server.js");
   for (const words of ["የንግድ እቅድ፣", "kọ ètò ìṣòwò,", "dee atụmatụ azụmahịa,"]) assert.ok(server.includes(words), `the business plan is in the hearing hint: ${words}`);
 });
@@ -794,4 +794,15 @@ test("a switch cut short is finished by the language's name, and a name on its o
   for (const said of ["Show me English courses.", "What is Hausa?", "Gary", ""]) assert.equal(rest(said), "", said);
   const route = app.slice(app.indexOf("function routeKyroVoiceIntakeTranscript("), app.indexOf("function routeKyroVoiceIntakeTranscript(") + 12000);
   assert.ok(route.includes("void kyroSwitchLanguageBySpeech(restOfSwitch);"));
+});
+
+test("the page does not read out the voice model's aside between code marks, and forgets the answer to a language command (30 Dec 2026)", () => {
+  const app = read("public/app.js");
+  const parts = new Function(`${grabFrom(app, "kyroPageVoiceParts")}\nreturn kyroPageVoiceParts;`)();
+  const tick = "\`\`\`";
+  assert.deepEqual(parts(`${tick}commentary እሺ፣ እንጀምር። ${tick} ክብር ማለት ሌሎችን መስማት ነው።`), ["ክብር ማለት ሌሎችን መስማት ነው።"]);
+  assert.deepEqual(parts(`${tick}commentary እሺ፣ እንጀምር። ${tick}`), ["እሺ፣ እንጀምር።"], "all there is: said, without the marks");
+  assert.deepEqual(parts("Save the file. Then close it."), ["Save the file. Then close it."]);
+  const change = app.slice(app.indexOf("async function kyroSwitchLanguageBySpeech("), app.indexOf("await changeLanguageByVoice(command);", app.indexOf("async function kyroSwitchLanguageBySpeech(")));
+  assert.ok(change.includes("kyroPageVoiceStop(); kyroPageVoice.staleBefore = Date.now();"));
 });
