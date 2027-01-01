@@ -76,6 +76,7 @@ const { studyRequest, recordRequest, purchaseRequest, lessonHelpRequest, signupR
 const koachLearnHowTo = require("../knowledge/koachlearn-how-to.js");
 const koachLearnHelp = require("../knowledge/koachlearn-help-text.js");
 const { readCheck: readCourseCheck } = require("../knowledge/koachlearn-insights.js");
+const { sampleReminderRequest } = require("../business/reminder-calls.js");
 const { spokenMinutes: courseSpokenMinutes } = require("../billing/course-billing.js");
 const courseBillingText = require("../billing/course-billing-text.js");
 const coursePlans = require("../billing/course-plans.js");
@@ -137,9 +138,9 @@ const { ownerRequestInEnglish, ownerHandout } = require("../business/owner-langu
 const { parseSwahiliReminder, parseSwahiliRepeating, parseSwahiliStop, parseSwahiliList, parseSwahiliCalendar, NEED_TIME_SW, NEED_TASK_SW, NEED_DAY_SW, UNSUPPORTED_REPEAT_SW, NEED_EVENT_DAY_SW, NEED_EVENT_TITLE_SW, stoppedReplySw } = require("../reminders/swahili-reminder.js");
 
 class OpenEndedPlanner {
-  constructor({ model, tools, applications, memory, brief, alerts, weekly, companion, wellnessStore, repeatReminders, community, farmWork, healthWork, healthReadings, businessWorkspaces, documents, automationRecords, liveFeeds, koachLearn, koachLearnSync = null, courseMaterials = null, courseBilling = null, koachLearnInsights = null, studyPacks = sharedStudyPacks, tutorSessions = sharedTutorSessions, buildBusiness = null, maxRepairAttempts = 2 }) {
+  constructor({ model, tools, applications, memory, brief, alerts, weekly, companion, wellnessStore, repeatReminders, community, farmWork, healthWork, healthReadings, businessWorkspaces, documents, automationRecords, liveFeeds, koachLearn, koachLearnSync = null, courseMaterials = null, courseBilling = null, koachLearnInsights = null, reminderSample = null, studyPacks = sharedStudyPacks, tutorSessions = sharedTutorSessions, buildBusiness = null, maxRepairAttempts = 2 }) {
     if (!model?.plan) throw new Error("A planning model is required.");
-    Object.assign(this, { model, tools, applications, memory, brief, alerts, weekly, companion, wellnessStore, repeatReminders, community, farmWork, healthWork, healthReadings, businessWorkspaces, documents, automationRecords, liveFeeds, koachLearn, koachLearnSync, courseBilling, koachLearnInsights, studyPacks, tutorSessions, buildBusiness, maxRepairAttempts });
+    Object.assign(this, { model, tools, applications, memory, brief, alerts, weekly, companion, wellnessStore, repeatReminders, community, farmWork, healthWork, healthReadings, businessWorkspaces, documents, automationRecords, liveFeeds, koachLearn, koachLearnSync, courseBilling, koachLearnInsights, reminderSample, studyPacks, tutorSessions, buildBusiness, maxRepairAttempts });
     // (the course's own lesson videos and slides, read from Koach Learn with the same admin sign-in: knowledge/koachlearn-materials.js)
     this.courseMaterials = courseMaterials || (koachLearnSync ? koachLearnMaterials.createCourseMaterials({ sync: koachLearnSync }) : null);
   }
@@ -1525,6 +1526,12 @@ class OpenEndedPlanner {
       const [title, ...lines] = guide.text.split("\n").filter(Boolean);
       const steps = lines.filter(line => line.startsWith("•"));
       return this.shortPage(command, { kind: "text", chunks: shortScreens.chunksOf(steps, 2), index: 0, lang, title, firstNote: lines.filter(line => !line.startsWith("•")).join(" "), knowledge: "koachlearn-signup", sources: guide.sources });
+    }
+    // "Call my phone with a sample reminder": a practice reminder call to the owner's own linked phone (business/reminder-calls.js); anyone else's words go on as before.
+    const sample = this.reminderSample && context?.deterministicOnly !== true ? sampleReminderRequest(askText) : null;
+    if (sample) {
+      const said = await this.reminderSample({ tenantId: command.tenantId, userId: command.actorId, lang: sample.lang });
+      if (said) return this.studyPlan(command, said, { knowledge: "reminder-call" });
     }
     // "Show the learner reports", "pass rates by language": for the owner only (see knowledge/koachlearn-insights.js); anyone else's question goes on as before.
     if (this.koachLearnInsights && context?.deterministicOnly !== true && insightsRequest(askText) && this.koachLearnInsights.isOwner(context)) {

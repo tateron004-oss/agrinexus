@@ -322,4 +322,4 @@ function createMorningEmail({ repository, findOwner, send, active = () => true, 
   return Object.freeze({ sendDue, handle, followUpLink, settingsLink, cancelLink });
 }
 
-module.exports = Object.freeze({ createMorningEmail, gather, buildEmail, customerMessage, renderConfirm, renderSettings, renderCancel, bookingKey, isEmpty, ZONES, DEFAULT_ZONE, zoneOf, cityOf, contactKey, PATHS, DAY_CAP });
+module.exports = Object.freeze({ createMorningEmail, gather, buildEmail, customerMessage, renderConfirm, renderSettings, renderCancel, bookingKey, isEmpty, dayText, timeText, ZONES, DEFAULT_ZONE, zoneOf, cityOf, contactKey, PATHS, DAY_CAP });

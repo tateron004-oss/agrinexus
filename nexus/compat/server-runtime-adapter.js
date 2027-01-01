@@ -40,7 +40,7 @@ function safeDatabaseIdentifier(value) {
 }
 
 function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, logger = console,
-  createRuntimeFn = createRuntime, checkHealthFn = checkRuntimeHealth, isRestrictedFrom = () => false, memoryContactStore = null, urgentFallback = null, lessonVoice = null, emailOwner = null, businessSignupPaid = null, findOwner = null, sendMail = null } = {}) {
+  createRuntimeFn = createRuntime, checkHealthFn = checkRuntimeHealth, isRestrictedFrom = () => false, memoryContactStore = null, urgentFallback = null, lessonVoice = null, emailOwner = null, businessSignupPaid = null, findOwner = null, sendMail = null, reminderSample = null } = {}) {
   let runtimePromise = null;
   let lessonScreen = null;
   // A finished interview sent twice (the page gave up waiting and the person said yes again) is saved once.
@@ -48,7 +48,7 @@ function createServerRuntimeAdapter({ env = process.env, resolveUser, readJson, 
   // The GPS's place search, reverse lookup and routing (see navigation/service.js). Position is never logged or stored.
   const navigation = createNavigationService({ env });
   async function runtime() {
-    if (!runtimePromise) runtimePromise = Promise.resolve().then(() => createRuntimeFn({ env, logger })).catch(error => { runtimePromise = null; throw error; });
+    if (!runtimePromise) runtimePromise = Promise.resolve().then(() => createRuntimeFn({ env, logger, reminderSample })).catch(error => { runtimePromise = null; throw error; });
     return runtimePromise;
   }
   async function status() {
