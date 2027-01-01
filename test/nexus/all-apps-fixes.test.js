@@ -11,9 +11,9 @@ const { fakeFarmStore, fakeMemory } = require("./farmwork-fake.js");
 // Found by running every app's prompts through the orb on 10 October 2026.
 
 const NOW = new Date("2026-09-20T05:00:00Z");
-function farmer(store = fakeFarmStore()) {
+function farmer(store = fakeFarmStore(), now = NOW) {
   const memory = fakeMemory();
-  const say = async text => farmWorkTurn({ text, store, tenantId: "t1", userId: "u1", now: NOW, timeZone: "Africa/Nairobi", memory, notifications: null, nameOf: async () => "Amina Wanjiru" });
+  const say = async text => farmWorkTurn({ text, store, tenantId: "t1", userId: "u1", now, timeZone: "Africa/Nairobi", memory, notifications: null, nameOf: async () => "Amina Wanjiru" });
   return { say, store, memory };
 }
 function planner({ store, documents } = {}) {
@@ -39,7 +39,8 @@ test("'print my monthly report' asks which report to print, and a person with no
 });
 
 test("spoken: 'print my farm summary' is read out and says how to get the file, instead of failing", async () => {
-  const who = farmer(); await who.say("Spent 5000 on fertilizer for North Plot"); await who.say("Sold 200 kg of maize to Otieno at 45 per kg");
+  // (recorded today: the planner reports on this year by the real clock)
+  const who = farmer(fakeFarmStore(), new Date()); await who.say("Spent 5000 on fertilizer for North Plot"); await who.say("Sold 200 kg of maize to Otieno at 45 per kg");
   const answer = await ask(planner({ store: who.store }), "Print my farm summary");
   assert.deepEqual(answer.steps, []); assert.match(answer.response, /Net|income|Income/i); assert.match(answer.response, /type "Print my farm summary as a PDF" on the main screen/);
   assert.ok(answer.response.length < 1000, "short enough to be spoken");

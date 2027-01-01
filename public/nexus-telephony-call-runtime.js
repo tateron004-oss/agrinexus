@@ -385,6 +385,8 @@
   }
 
   function shouldHandleCallCommand(text = "") {
+    // "Call my phone with a sample reminder" is Kyro's practice reminder call (nexus/business/reminder-calls.js), answered by Kyro itself, not a call to prepare here.
+    if (/\b(?:sample|practice|test) (?:booking |appointment )?reminder\b/i.test(String(text))) return false;
     return Boolean(classifyCallRequest(text));
   }
 

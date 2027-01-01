@@ -88,7 +88,7 @@ const { createCourseBilling } = require("../billing/course-billing.js");
 const { createKoachLearnInsights } = require("../knowledge/koachlearn-insights.js");
 const { WeatherAlertSettingsRepository } = require("../alerts/settings.js");
 
-function createRuntime({ env = process.env, executors = {}, verifier, planningModel, logger = console, fetchFn } = {}) {
+function createRuntime({ env = process.env, executors = {}, verifier, planningModel, logger = console, fetchFn, reminderSample = null } = {}) {
   const config = assertProductionConfig(readConfig(env));
   const adapter = createPostgresAdapter(config);
   if (!adapter) throw new Error("PostgreSQL is required for the authoritative Nexus runtime.");
@@ -231,6 +231,8 @@ function createRuntime({ env = process.env, executors = {}, verifier, planningMo
     buildBusiness: createBuildBusiness({ records, model, pages: createStorePages({ repository: businessRecords, access, consents, env }) }),
     // Learners' "this wording is confusing" reports and quick-check pass rates by language, for the owner (knowledge/koachlearn-insights.js).
     koachLearnInsights: createKoachLearnInsights({ records, env }),
+    // "Call my phone with a sample reminder": the owner's practice reminder call, placed by server.js (business/reminder-calls.js).
+    reminderSample,
     // The person's saved documents, so "Export it as a PDF" can find the latest one (see planner.js exportLatestDocumentPlan).
     documents,
     // How many business/nonprofit workspaces the person has, read the way the business tools read them (same access check); lets the planner say "no workspace yet" before it asks for a yes.

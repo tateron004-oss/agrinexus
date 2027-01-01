@@ -86,6 +86,7 @@ const googleCloudTranslationProvider = require("./server/google-cloud-translatio
 const cloudinaryProvider = require("./server/cloudinary-provider.js");
 const { createOwnerMessageEmail } = require("./nexus/business/owner-message-email.js");
 const { demoPhoneSpace } = require("./nexus/business/phone-front-desk.js");
+const reminderCalls = require("./nexus/business/reminder-calls.js");
 const { createBusinessSignup } = require("./nexus/business/signup.js");
 const frontDeskPlans = require("./nexus/business/front-desk-plans.js");
 const { createServerRuntimeAdapter } = require("./nexus/compat/server-runtime-adapter.js");
@@ -481,6 +482,7 @@ const authoritativeNexusRuntime = createServerRuntimeAdapter({
   findOwner: emailBusinessOwner.findOwner,
   sendMail: sendBusinessMail,
   businessSignupPaid: sessionId => businessSignup.complete(sessionId),
+  reminderSample: placeSampleReminderCall,
   resolveUser: async req => authoritativeRuntimeUser(currentUser(req, await readDb())),
   readJson: readBody,
   logger: console,
@@ -11534,7 +11536,7 @@ async function sendTwilioMessage({ providerId, channel, to, text }) {
   }
 }
 
-async function startTwilioOutboundCall({ to, message, context = "AgriNexus outbound call" }) {
+async function startTwilioOutboundCall({ to, message, context = "AgriNexus outbound call", path = "", timeLimit = 0 }) {
   const recipient = normalizePhoneNumber(to);
   const missing = [
     ["TWILIO_ACCOUNT_SID", process.env.TWILIO_ACCOUNT_SID],
@@ -11545,7 +11547,7 @@ async function startTwilioOutboundCall({ to, message, context = "AgriNexus outbo
   ].filter(([, value]) => !value).map(([key]) => key);
   if (missing.length) return { attempted: false, ok: false, status: "needs-twilio-call-config", missing };
   const base = String(process.env.PUBLIC_BASE_URL || "").replace(/\/$/, "");
-  const twimlUrl = `${base}/api/voice/phone/outbound-twiml?message=${encodeURIComponent(String(message || "").slice(0, 500))}`;
+  const twimlUrl = path ? `${base}${path}` : `${base}/api/voice/phone/outbound-twiml?message=${encodeURIComponent(String(message || "").slice(0, 500))}`;
   const form = new URLSearchParams({
     From: providerEnv().TWILIO_PHONE_NUMBER,
     To: recipient,
@@ -11554,6 +11556,7 @@ async function startTwilioOutboundCall({ to, message, context = "AgriNexus outbo
     StatusCallback: `${base}/api/voice/phone/call-status`,
     StatusCallbackMethod: "POST"
   });
+  if (timeLimit > 0) form.append("TimeLimit", String(timeLimit));
   for (const event of ["initiated", "ringing", "answered", "completed"]) {
     form.append("StatusCallbackEvent", event);
   }
@@ -20091,6 +20094,36 @@ async function phoneRecordedSpeech(body, language = "", env = process.env) {
       fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sender.TWILIO_ACCOUNT_SID || "")}/Recordings/${body.RecordingSid}.json`, { method: "DELETE", headers: { Authorization: authorization } }).catch(() => {});
     }
   }
+}
+// KYRO FOR BUSINESS, REMINDER CALLS, FIRST STAGE (nexus/business/reminder-calls.js): a practice reminder call, only for the platform owner, only to the phone number already linked
+// to the owner's own account. No number is taken from what was said, and nothing is saved or changed.
+const REMINDER_BUSINESS = "Kyro Demo Shop";
+let reminderCallDay = "", reminderCallCount = 0;
+async function placeSampleReminderCall({ tenantId, userId, lang }) {
+  const db = await readDb();
+  const owner = await emailBusinessOwner.findOwner({ tenantId, userId });
+  const email = String(owner?.email || "").toLowerCase();
+  const user = email && (db.users || []).find(item => String(item.email || "").toLowerCase() === email);
+  if (!user || !businessSpaces.isPlatformOwner(user)) return null;
+  const to = normalizePhoneNumber(nexusOwnPhoneForUser(user, process.env, db));
+  if (!to) return "I do not have a phone number for your account yet. Add it under phone callers on the Platform page, then ask me again.";
+  const today = new Date().toISOString().slice(0, 10);
+  if (reminderCallDay !== today) { reminderCallDay = today; reminderCallCount = 0; }
+  if (reminderCallCount >= reminderCalls.DAILY_CAP) return `That is ${reminderCalls.DAILY_CAP} practice calls today. Please try again tomorrow.`;
+  reminderCallCount += 1;
+  const code = reminderCalls.languageOf(lang);
+  const day = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const path = `${reminderCalls.PATH}?${new URLSearchParams({ lang: code, day, time: "10:00" })}`;
+  const call = await startTwilioOutboundCall({ to, path, timeLimit: 120, context: "Practice reminder call" });
+  if (!call.ok) {
+    reminderCallCount -= 1;
+    logIntegration(db, { providerId: "phone-voice", module: "AI", action: "phone.reminder_sample_failed", status: "error", detail: "A practice reminder call did not start.", metadata: { status: call.status, httpStatus: call.httpStatus || 0 } });
+    await writeDb(db);
+    return `The phone service did not start the call. It said: ${String(call.error || (call.missing || []).join(", ") || call.status).slice(0, 200)}`;
+  }
+  logIntegration(db, { providerId: "phone-voice", module: "AI", action: "phone.reminder_sample_started", detail: "A practice reminder call was placed to the owner's own phone.", metadata: { to: redactPhoneNumber(to), language: code } });
+  await writeDb(db);
+  return `I am calling your phone ending ${to.slice(-4)} now with a practice reminder in ${reminderCalls.WORDS[code].name}. Pick up, then press 1, 2, 3 or 9.`;
 }
 // The demo line (nexus/business/phone-front-desk.js): the demo shop's sample details are made the first time its number is called, for its own Admin account. A failure here never ends the call.
 async function readyDemoPhoneLine(db) {
@@ -54309,6 +54342,17 @@ async function api(req, res, url) {
 </Response>`);
   }
 
+  if (url.pathname === reminderCalls.PATH && req.method === "POST") {
+    const body = await readBody(req);
+    if (!validTwilioWebhookSignature(req, url, body)) {
+      return send(res, 403, { ok: false, error: "Invalid Twilio webhook signature", noSecretValues: true });
+    }
+    const query = Object.fromEntries(url.searchParams);
+    const heard = body.RecordingUrl ? await phoneRecordedSpeech(body, reminderCalls.languageOf(query.lang)) : "";
+    const answer = await reminderCalls.twiml({ query, digits: String(body.Digits || ""), heard: sanitizePilotText(heard, 200), business: REMINDER_BUSINESS,
+      base: String(process.env.PUBLIC_BASE_URL || "").replace(/\/$/, ""), speak: phoneVoicePrompt });
+    return twimlResponse(res, answer.xml);
+  }
   if (url.pathname === "/api/voice/phone/front-desk" && req.method === "POST") {
     const body = await readBody(req);
     if (!validTwilioWebhookSignature(req, url, body)) {
