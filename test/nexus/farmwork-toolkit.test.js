@@ -14,10 +14,10 @@ const swahiliLand = require("../../nexus/farmwork/swahili-land.js");
 const NOW = new Date("2026-09-20T05:00:00Z"); // Sunday 20 September 2026 in Nairobi
 
 // One farmer talking to Kyro. `say` returns the reply text (or null when the words were not for the toolkit, or the report object).
-function farmer({ userId = "u1", store = fakeFarmStore(), memory = fakeMemory(), notifications = null, names = {} } = {}) {
+function farmer({ userId = "u1", store = fakeFarmStore(), memory = fakeMemory(), notifications = null, names = {}, now = NOW } = {}) {
   const sent = [];
   const push = notifications || { enqueue: async item => { sent.push(item); }, existsByKey: async key => sent.some(item => item.idempotencyKey === key.idempotencyKey) };
-  const say = async text => farmWorkTurn({ text, store, tenantId: "t1", userId, now: NOW, timeZone: "Africa/Nairobi", memory, notifications: push, nameOf: async args => names[args.userId] || "A farmer" });
+  const say = async text => farmWorkTurn({ text, store, tenantId: "t1", userId, now, timeZone: "Africa/Nairobi", memory, notifications: push, nameOf: async args => names[args.userId] || "A farmer" });
   return { say, store, memory, sent, userId };
 }
 const run = async (who, lines) => { const out = []; for (const line of lines) out.push(await who.say(line)); return out; };
@@ -771,7 +771,8 @@ const command = text => ({ text, tenantId: "t1", actorId: "u1" });
 
 test("the planner answers farm words itself and turns a report into a real document step", async () => {
   const store = fakeFarmStore(); const farmWork = { store, notifications: null, nameOf: async () => "Amina" };
-  const who = farmer({ store });
+  // (recorded today: the planner reports on this year by the real clock)
+  const who = farmer({ store, now: new Date() });
   await run(who, ["Add a field called North Plot, 2 acres", "skip", "skip", "skip", "skip"]);
   await who.say("Sold 200 kg of maize for 9000");
   const answer = await planner({ farmWork }).plan({ command: command("Show my fields"), context: { timeZone: "Africa/Nairobi" } });
