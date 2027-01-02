@@ -101,6 +101,17 @@ function sameLesson(published, written) {
   const a = norm(published), b = norm(written);
   return a === b || (a.endsWith(b) && /[:：፦]\s*$/.test(a.slice(0, a.length - b.length)));
 }
+// Each teaching slide gets its pictures, in order, and a list one longer gives the last to "Try it now". If the count does not match (a language whose lesson is split differently), none are shown rather than the wrong ones.
+function withPictures(slides, mine = []) {
+  const teaching = slides.filter(slide => slide.kind === "slide").length;
+  if (!mine.length || (mine.length !== teaching && mine.length !== teaching + 1)) return slides;
+  let next = 0;
+  return slides.map(slide => {
+    const pictures = slide.kind === "slide" ? mine[next++] : slide.kind === "try" ? mine[teaching] : null;
+    return pictures?.length ? { ...slide, pictures } : slide;
+  });
+}
+
 // The slides of one lesson, in the order the lesson video shows them.
 function slidesFor({ lang, packLesson, sourceLesson }) {
   if (!sourceLesson || !sameLesson(packLesson.title, sourceLesson.title) || !Array.isArray(sourceLesson.slides)) return textSlides(packLesson);
@@ -595,7 +606,8 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
     // (the opening slides say the goal, so the video's own goal card is not shown a second time)
     const opening = number => openingSlides({ lang, course: pack.name, source, sourceLesson: lessonsIn(source).filter(item => item && item.text)[number], packLessons: lessons, lesson: number,
       free: access.billing?.why === "free-lesson" });
-    const slides = [...opening(wanted), ...slidesFor({ lang, packLesson, sourceLesson }).filter(slide => slide.kind !== "start")];
+    const art = typeof planner.studyPacks.media === "function" ? await planner.studyPacks.media(slug) : [];
+    const slides = [...opening(wanted), ...withPictures(slidesFor({ lang, packLesson, sourceLesson }).filter(slide => slide.kind !== "start"), art[wanted])];
     return { lang, slug, pack, lessons, lesson: wanted, packLesson, slides, facts: courseFacts(opening(0)), progress, saved, tenantId, userId, context, free: access.billing?.why === "free-lesson" };
   }
 
@@ -807,4 +819,4 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
   return Object.freeze({ handle });
 }
 
-module.exports = Object.freeze({ createToniLesson, slidesFor, openingSlides, courseFacts, helloOf, INTRO, courseSource, courseFiles, sentencesOf, LISTEN_FOR, PHRASES, HEADINGS, COURSES_DIR });
+module.exports = Object.freeze({ createToniLesson, slidesFor, withPictures, openingSlides, courseFacts, helloOf, INTRO, courseSource, courseFiles, sentencesOf, LISTEN_FOR, PHRASES, HEADINGS, COURSES_DIR });

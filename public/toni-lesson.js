@@ -535,6 +535,7 @@
   let asking = "idle"; // idle | listening | thinking | live
   function buttons() {
     face.classList.toggle("small", place === "test"); // (in the test the answers need the room)
+    face.classList.toggle("pictured", place === "slide" && Boolean(lesson.slides[at]?.pictures?.length)); // (a picture needs room too; her lips are still there to see)
     if (place === "test") { controls.replaceChildren(...testRow.map(item => (typeof item === "function" ? item() : item))); controls.hidden = !testRow.length; return; }
     if (asking === "live") {
       const back = button("red", T.goOn, () => { unlock(); resume(); });
@@ -744,7 +745,15 @@
     const card = make("div", "card");
     const title = make("h2", "", slide.title);
     const lines = slide.lines.map(text => make("p", "line", text));
-    card.append(title, ...lines);
+    // (the picture of what she is saying, above her words, and it stays there while the lines go by)
+    const art = (slide.pictures || []).map(src => {
+      const film = /\.mp4$/.test(src), shown = film ? make("video", "art") : make("img", "art");
+      if (film) { shown.muted = shown.loop = shown.autoplay = shown.playsInline = true; shown.setAttribute("aria-label", slide.title); } else shown.alt = slide.title; // (her voice is the sound: a clip is silent)
+      shown.src = src; shown.addEventListener("error", () => shown.remove()); return shown;
+    });
+    card.classList.toggle("pictured", art.length > 0);
+    const arts = make("div", "arts"); arts.append(...art);
+    card.append(title, ...(art.length ? [arts] : []), ...lines);
     const part = n => () => clip({ lesson: lesson.lesson, slide: index, part: n });
     items = [title, ...lines].map((node, n) => ({ id: n, node, clip: part(n) }));
     if (!greeted && index === 0) items.unshift({ id: -1, node: null, deaf: true, clip: () => clip(welcome()) });
