@@ -340,16 +340,17 @@ const { createToniTalk } = require("../../server/toni-talk.js");
 
 function talking(reply) {
   const started = [];
+  const asked = [];
   const rows = new Map();
   const planner = { studyPacks: { load: async () => published }, koachLearn: { courses: async () => [] }, koachLearnGuestHeld: () => false, lessonAccess: async () => ({ billing: null }), noteLearning() {},
-    model: { respond: async () => reply } };
+    model: { respond: async request => { asked.push(request); return reply; } } };
   const voice = { say: async () => ({ audio: Buffer.from("sound") }), hear: async () => "what is a browser",
     talk: { start: async input => { started.push(input); return { sdp: "v=0 answer", id: "one", seconds: 240 }; }, mayWrite: (user, id) => (id === "one" ? "am" : null) } };
   const records = { list: async () => [], upsertSingleton: async ({ ownerId, data }) => rows.set(ownerId, data) };
   const toni = createToniLesson({ planner, records, voice, notesDir: fs.mkdtempSync(path.join(os.tmpdir(), "toni-notes-")) });
   const context = { tenantId: "t", userId: "learner", roles: [], permissions: [] };
   const post = (route, body = {}) => toni.handle({ method: "POST", route, body: { lang: "en", course: "internet-basics", lesson: 0, slide: 6, ...body }, context });
-  return { post, started };
+  return { post, started, asked };
 }
 
 test("a live conversation knows the lesson, can act on the screen, and is told what was said before without acting on it", async () => {
@@ -372,6 +373,28 @@ test("with live talk, a plain wish is still done at once and anything else is ta
   // her words are only voiced for a conversation that is open
   assert.ok((await talking("").post("say", { talk: "one", text: "hello" })).audio);
   assert.equal((await talking("").post("say", { talk: "two", text: "hello" })).status, 404);
+});
+
+test("while she only waits, she still hears go on and questions, and talk in the room is sorted with a stricter ear", async () => {
+  const waiting = talking("DO: unclear");
+  assert.equal((await waiting.post("ask", { live: true, waiting: true, text: "can you put the kettle on" })).json.action, "unclear");
+  assert.match(waiting.asked.at(-1).instructions, /lesson on .* is paused/);
+  assert.match(waiting.asked.at(-1).instructions, /NOT for the teacher/);
+  assert.equal((await talking("DO: next").post("ask", { live: true, waiting: true, text: "go on" })).json.action, "next");
+  assert.equal((await talking("DO: ask").post("ask", { live: true, waiting: true, text: "what is a browser" })).json.action, "talk");
+  // something they asked for themselves (a tap on "Ask a question") is sorted as before
+  const tapped = talking("DO: ask");
+  await tapped.post("ask", { live: true, text: "what is a browser" });
+  assert.doesNotMatch(tapped.asked.at(-1).instructions, /is paused/);
+});
+
+test("the lesson screen keeps listening after every way she stops", () => {
+  const screen = fs.readFileSync(path.join(__dirname, "..", "..", "public", "toni-lesson.js"), "utf8");
+  assert.match(screen, /function pause\(\)[^\n]*waitForThem\(\)/);
+  assert.match(screen, /case "stop":[^\n]*waitForThem\(\)/);
+  assert.match(screen, /const over = message =>[^\n]*waitForThem\(\)/);
+  assert.match(screen, /status\(T\.ready\); void waitForThem\(\);/);
+  assert.match(screen, /post\("ask", heardBody\(\{ waiting: true/);
 });
 
 test("live conversations are counted: only so many a day for a learner, ended by the server, and nothing but a connection offer is passed on", async () => {
