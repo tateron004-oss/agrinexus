@@ -443,7 +443,7 @@
     asking = "live"; status(T.thinking); buttons();
     const call = live = { idle: 0, watch: 0, wanted: null };
     const stale = () => live !== call || mine !== talk;
-    const over = message => { if (stale()) return; endLive(); status(message || T.ready); buttons(); };
+    const over = message => { if (stale()) return; endLive(); status(message || T.ready); buttons(); void waitForThem(); };
     const quietFrom = () => { clearTimeout(call.idle); call.idle = setTimeout(() => over(T.ready), QUIET_MS); };
     try {
       call.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
@@ -576,6 +576,7 @@
   // Whatever was going on stops: her voice, the microphone and any answer on its way.
   function interrupt() {
     talk += 1;
+    waiting = null;
     overClose();
     endLive();
     stopVoice();
@@ -600,6 +601,7 @@
 
   // Her turn is over: the learner's begins. "misses" counts silences and words that were not caught.
   async function listen(misses = 0) {
+    waiting = null;
     if (!mayListen) { setAsking("idle"); status(T.ready); return; }
     const mine = talk;
     status(T.yourTurn);
@@ -611,13 +613,48 @@
       setAsking("idle");
       // (a teacher waits, says so once, and waits again; she does not rush on by herself)
       if (misses === 0 && (await teacherSays("wait"))) return listen(1);
-      if (mine === talk) status(T.ready);
+      if (mine === talk) { status(T.ready); void waitForThem(); }
       return;
     }
     await understand({ blob }, misses);
   }
 
   const base64 = blob => new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(",")[1] || ""); reader.onerror = reject; reader.readAsDataURL(blob); });
+
+  // ---- waiting for them ----------------------------------------------------------------------------------------------------------------
+  // (owner, 1 January 2027: "my words won't start her up again") Whenever she has stopped and is waiting, she still listens for "go on", "again" or a question, so a learner
+  // never has to find a button. The buttons stay as they are. A noise or talk that is not for her changes nothing, and she lets the microphone go after a while.
+  const WAITING_MS = 120000;
+  let waiting = null;
+  async function waitForThem() {
+    const me = waiting = {};
+    const mine = talk;
+    const gone = () => waiting !== me || mine !== talk || asking !== "idle" || document.visibilityState === "hidden";
+    await wait(300); // (the microphone she was using a moment ago is let go first)
+    if (gone() || !mayListen || !window.MediaRecorder || ears?.state !== "running" || lesson?.voiceStop === false || !["slide", "check", "end"].includes(place)) return;
+    const invite = () => status(place === "check" && !answered ? T.yourTurn : lesson.phrases.wait);
+    invite();
+    const until = Date.now() + WAITING_MS;
+    let missed = 0;
+    while (missed < 8 && Date.now() < until) {
+      const blob = await record();
+      if (gone()) return;
+      if (blob === undefined) break;
+      if (blob === null) continue;
+      status(T.thinking);
+      let reply = null;
+      try { reply = await post("ask", heardBody({ waiting: true, audioBase64: await base64(blob), mimeType: blob.type })); } catch { /* not understood this time */ }
+      if (gone()) return;
+      if (reply && reply.action !== "unclear" && reply.action !== "stop") return act(reply);
+      if (!reply || reply.action === "unclear") missed += 1;
+      invite();
+    }
+    status(T.ready);
+  }
+
+  // What is sent with anything they say or type.
+  const heardBody = ({ text = "", simpler = false, ...sound }) => ({ lesson: lesson.lesson, slide: place === "slide" ? at : lesson.slides.length - 1, ...(place === "check" ? { question: quiz, answered } : {}),
+    text, simpler, live: Boolean(lesson.talk), history: said.slice(-6), ...sound });
 
   // What the learner said (or typed) goes to her; what she understood is done here.
   async function understand({ blob = null, text = "", simpler = false }, misses = 0) {
@@ -629,8 +666,7 @@
     setAsking("thinking");
     let reply;
     try {
-      const body = { lesson: lesson.lesson, slide: place === "slide" ? at : lesson.slides.length - 1, ...(place === "check" ? { question: quiz, answered } : {}), text, simpler, live: Boolean(lesson.talk), history: said.slice(-6),
-        ...(blob ? { audioBase64: await base64(blob), mimeType: blob.type } : {}) };
+      const body = heardBody({ text, simpler, ...(blob ? { audioBase64: await base64(blob), mimeType: blob.type } : {}) });
       // (a dropped signal: the same words are sent once more before she asks them to say it again)
       reply = await post("ask", body).catch(async error => {
         if (error.status && error.status < 500) throw error;
@@ -659,12 +695,12 @@
       case "next": if (place === "check") { if (answered) return nextQuestion(); return listen(misses); } if (place === "end") return onward?.click(); return finished ? forward() : carryOn();
       case "again": return place === "check" ? openCheck(quiz) : replay();
       case "back": return place === "slide" ? openSlide(Math.max(at - 1, 0)) : openSlide(lesson.slides.length - 1);
-      case "stop": status(T.stopped); buttons(); return;
+      case "stop": status(T.stopped); buttons(); void waitForThem(); return;
       case "choose": return choose?.(reply.choice);
       case "guess": if (await teacherSays("guess")) return listen(misses); return;
       case "answer": return answerAloud(reply);
       case "talk": return talkLive(reply.heard);
-      default: if (misses < 2 && (await teacherSays("missed"))) return listen(misses + 1); if (mine === talk) status(T.ready);
+      default: if (misses < 2 && (await teacherSays("missed"))) return listen(misses + 1); if (mine === talk) { status(T.ready); void waitForThem(); }
     }
   }
 
@@ -776,7 +812,7 @@
     if (mine === talk) await speakFrom(from);
   }
   function replay() { interrupt(); void speakFrom(0); }
-  function pause() { interrupt(); status(T.stopped); buttons(); }
+  function pause() { interrupt(); status(T.stopped); buttons(); void waitForThem(); }
   function forward() {
     if (at + 1 < lesson.slides.length) openSlide(at + 1);
     else if (lesson.checks.length) openCheck(0);

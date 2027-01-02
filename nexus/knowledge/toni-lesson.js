@@ -472,6 +472,13 @@ const sortInstructions = language => [
   "DO: next (yes, okay, I understand, go on, continue, next) | DO: again (repeat) | DO: back | DO: stop (stop, wait, hold on) |",
   "DO: unclear (noise, a broken fragment, or words not meant for the teacher) | DO: ask (anything else: a question, a wish, not understanding, or talk to the teacher)."
 ].join(" ");
+// While she is only waiting (nothing was asked of the learner, the microphone just stands by) much of what it hears is not for her. It is sorted with this, so talk in the room starts nothing.
+const waitingInstructions = (language, subject) => [
+  `You sort what was heard near a learner's phone (in ${language}) while their lesson on ${subject} is paused. The microphone is only standing by, so much of what it hears is NOT for the teacher. You never answer it. Output exactly one line and nothing else:`,
+  "DO: next (yes, okay, go on, continue, next) | DO: again (repeat) | DO: back | DO: stop (stop, wait, hold on) |",
+  "DO: ask (ONLY a question or a remark about the lesson or its subject, any short sign of not understanding in any language, such as 'I do not understand', 'what?' or 'huh?', asking for help with it, or words plainly said to the teacher) |",
+  "DO: unclear (everything else: talk with family, friends or customers, asking someone to do a household or work task, plans, phone calls, television or radio, noise). For example 'can you put the kettle on', 'I will call you back later' and 'the bus was late, mum' are DO: unclear."
+].join(" ");
 const tool = (name, description, properties = {}) => ({ type: "function", name, description, parameters: { type: "object", additionalProperties: false, properties, required: Object.keys(properties) } });
 const TALK_TOOLS = Object.freeze([
   tool("go_on", "Go back to the lesson and carry on from where it stopped. Call it when the learner wants to continue or says they understand."),
@@ -715,11 +722,13 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
       const check = body.question === undefined || body.question === null ? null : checks[Number(body.question)];
       const language = study.languageNameOf(lang);
       const failed = { status: 502, json: { error: "She could not answer just now. Try again.", reason: "answer" } };
+      // "waiting": she had stopped and nothing was asked of them; the microphone only stands by, so talk in the room must start nothing.
+      const standingBy = body.waiting && !body.simpler ? `YOU HAD STOPPED AND WERE WAITING, with the microphone standing by, in the course "${pack.name}", lesson "${packLesson.title}". A question about anything in that subject, not understanding, or saying what to do next is meant for you: sort it as usual. Only words plainly meant for another person in the room (chores, plans, calls, someone addressed by name or as family) or from a television or radio are DO: unclear.` : "";
       const quizzing = Boolean(check) && !body.answered && !body.simpler;
       if (quizzing) {
         const exact = check.options.findIndex(option => flat(option) === flat(heard));
         if (exact >= 0) return { status: 200, json: { heard, action: "choose", choice: exact } };
-        const sorted = await model({ goal: `The learner said: "${heard}"\n\nThe options on their screen, in order:\n${check.options.map((option, n) => `${n + 1}. ${option}`).join("\n")}`, instructions: quizInstructions(language), lang, tenantId, context });
+        const sorted = await model({ goal: `The learner said: "${heard}"\n\nThe options on their screen, in order:\n${check.options.map((option, n) => `${n + 1}. ${option}`).join("\n")}${standingBy ? `\n\n${standingBy}` : ""}`, instructions: quizInstructions(language), lang, tenantId, context });
         if (!sorted) return failed;
         const wish = wishOf(sorted) || (/^\W*\d{1,2}\W*$/.test(sorted) ? { action: "choose", number: Number(sorted.replace(/\D/g, "")) } : { action: "unclear" });
         if (wish.action === "choose") return wish.number >= 1 && wish.number <= check.options.length ? { status: 200, json: { heard, action: "choose", choice: wish.number - 1 } } : only("unclear");
@@ -729,7 +738,7 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
       const spokeOver = over ? `THE LEARNER SPOKE WHILE YOU WERE STILL TALKING, so you stopped to listen. You were saying: "${norm(body.saying).slice(0, 300)}". If what was heard is not clearly meant for you (other people talking, noise, or your own words heard back), reply DO: unclear.` : "";
       // (with live talk, what was said is only sorted here: anything that needs an answer is answered in the live conversation, also when they spoke over her)
       if (body.live && voice.talk && !quizzing && !body.simpler) {
-        const sorted = await model({ goal: [`The learner said: "${heard}"`, spokeOver].filter(Boolean).join("\n\n"), instructions: sortInstructions(language), lang, tenantId, context });
+        const sorted = await model({ goal: [`The learner said: "${heard}"`, spokeOver].filter(Boolean).join("\n\n"), instructions: standingBy ? waitingInstructions(language, `"${pack.name}", "${packLesson.title}"`) : sortInstructions(language), lang, tenantId, context });
         const wish = sorted ? wishOf(sorted) : null;
         return only(wish && ["next", "again", "back", "stop", "unclear"].includes(wish.action) ? wish.action : "talk");
       }
