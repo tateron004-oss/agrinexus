@@ -24,6 +24,28 @@ const MAX_PACKS = 40;
 
 function createStudyPacks({ fetchImpl = (...args) => fetch(...args), dir = process.env.KOACHLEARN_PACKS_DIR || "", base = process.env.KOACHLEARN_PACKS_BASE || PACKS, timeoutMs = 9000 } = {}) {
   const cache = new Map();
+  // PICTURES (owner, 1 January 2027): <catalogue>/media/<course>.json lists, for each lesson and each of its slides, the pictures shown with it; one set serves every language.
+  // A course with none, or a list that cannot be read, teaches as before. Looked at again after ten minutes, so new pictures show without a restart.
+  const pictures = new Map();
+  const media = async slug => {
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(String(slug))) return [];
+    const kept = pictures.get(slug);
+    if (kept && Date.now() - kept.at < 600000) return kept.lessons;
+    const root = base.replace(/\/packs\/?$/, "");
+    let listed = null;
+    try {
+      if (dir) listed = JSON.parse(await fs.promises.readFile(path.join(dir, "..", "media", `${slug}.json`), "utf8"));
+      else {
+        const response = await fetchImpl(`${root}/media/${slug}.json`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(timeoutMs) });
+        listed = response.ok ? await response.json() : null;
+      }
+    } catch { listed = null; }
+    const safe = file => typeof file === "string" && /^media\/[a-z0-9-]+\/[\w-]+\.(webp|jpg|png|mp4)$/.test(file); // (only the catalogue's own photo and video files)
+    const lessons = (Array.isArray(listed?.lessons) ? listed.lessons : []).map(slides => (Array.isArray(slides) ? slides.map(files => (Array.isArray(files) ? files.filter(safe).map(file => `${root}/${file}`) : [])) : []));
+    pictures.set(slug, { at: Date.now(), lessons });
+    if (pictures.size > MAX_PACKS) pictures.delete(pictures.keys().next().value);
+    return lessons;
+  };
   const read = async (lang, slug) => {
     if (dir) return JSON.parse(await fs.promises.readFile(path.join(dir, lang, `${slug}.json`), "utf8"));
     const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -34,6 +56,7 @@ function createStudyPacks({ fetchImpl = (...args) => fetch(...args), dir = proce
     } finally { clearTimeout(timer); }
   };
   return Object.freeze({
+    media,
     async load(lang, slug) {
       if (!/^[a-z]{2}$/.test(String(lang)) || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(String(slug))) return null;
       const key = `${lang}/${slug}`;

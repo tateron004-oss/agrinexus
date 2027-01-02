@@ -7,7 +7,8 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { createToniLesson, slidesFor, courseSource, COURSES_DIR } = require("../../nexus/knowledge/toni-lesson.js");
+const { createToniLesson, slidesFor, withPictures, courseSource, COURSES_DIR } = require("../../nexus/knowledge/toni-lesson.js");
+const { createStudyPacks } = require("../../nexus/knowledge/koachlearn-study.js");
 
 const written = courseSource(COURSES_DIR, "en", "internet-basics");
 const lessons = written.chapters.flatMap(chapter => chapter.lessons);
@@ -187,7 +188,8 @@ test("she is never a still picture: a moving loop underneath, on the start scree
   const root = path.join(__dirname, "..", "..", "public");
   const html = fs.readFileSync(path.join(root, "toni-lesson.html"), "utf8"), lesson = fs.readFileSync(path.join(root, "toni-lesson.js"), "utf8");
   assert.ok(!/<img/i.test(html), "no still picture on the lesson screen");
-  assert.ok(!/make\("img"/.test(lesson), "no still picture on the start screen");
+  // (the rule is about HER. The only still pictures are the lesson's own illustrations, asked for on 1 January 2027; most of those move too)
+  assert.deepEqual(lesson.match(/make\("img"[^)]*\)/g), ['make("img", "art")'], "no still picture of her");
   assert.match(html, /<video id="loop" autoplay loop playsinline muted/);
   assert.match(lesson, /\/toni-listening\.mp4/);
   // her lips follow her words for every learner at no cost per minute (public/toni-mouth.js)
@@ -465,4 +467,22 @@ test("the microphone stays open while she talks, with echo cancelled, and can be
   // a sound alone never stops her (owner, 1 January 2027): she is not paused to find out what it was
   assert.doesNotMatch(lesson, /held\.pause\(\)|voice\.pause\(\)/);
   assert.match(lesson, /reply\.action === "carry-on"/);
+});
+
+// PICTURES (owner, 1 January 2027: "words with images and videos remove learning barrier"). The catalogue lists them per lesson and slide; one set serves every language.
+test("each teaching slide gets its own pictures, and none are shown when they do not match", () => {
+  const slides = [{ kind: "intro", title: "a", lines: ["a"] }, { kind: "slide", title: "b", lines: ["b"] }, { kind: "slide", title: "c", lines: ["c"] }, { kind: "try", title: "d", lines: ["d"] }];
+  const shown = withPictures(slides, [["x.svg"], ["y.svg"]]);
+  assert.deepEqual(shown.map(slide => slide.pictures || null), [null, ["x.svg"], ["y.svg"], null]);
+  assert.deepEqual(withPictures(slides, [["x.jpg"]]), slides);
+  assert.deepEqual(withPictures(slides, [["x.jpg"], ["y.jpg"], ["z.mp4"]]).map(slide => slide.pictures || null), [null, ["x.jpg"], ["y.jpg"], ["z.mp4"]]);
+  assert.deepEqual(withPictures(slides, undefined), slides);
+});
+
+test("only the catalogue's own picture files are ever shown, and a course without pictures teaches as before", async () => {
+  const listed = { lessons: [[["media/internet-basics/1-1.jpg", "https://elsewhere.example/x.png", "media/../secret.svg"]]] };
+  const packs = createStudyPacks({ dir: "", base: "https://catalogue.example/packs", fetchImpl: async url => (url === "https://catalogue.example/media/internet-basics.json" ? { ok: true, json: async () => listed } : { ok: false }) });
+  assert.deepEqual(await packs.media("internet-basics"), [[["https://catalogue.example/media/internet-basics/1-1.jpg"]]]);
+  assert.deepEqual(await packs.media("cooking-basics"), []);
+  assert.deepEqual(await packs.media("../x"), []);
 });
