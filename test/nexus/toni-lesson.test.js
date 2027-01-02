@@ -442,6 +442,15 @@ test("a learner can speak over her: stop is taken at once in every language, and
   assert.equal((await post("ask", { lesson: 0, slide: 1, text: "did you feed the goats" })).json.action, "unclear", "asked on purpose, it is answered as before");
 });
 
+// (owner, 1 January 2027: "when i said toni stop she kept talking")
+test("her name beside a stop word stops her, however a computer writes it, and \"go on\" never does", async () => {
+  const { post, asked } = screen({ reply: () => "DO: next" });
+  const over = async text => (await post("ask", { lesson: 0, slide: 1, over: true, saying: "A router is the box that sends the signal around your home.", text })).json.action;
+  for (const words of ["Toni, stop.", "Tony stop", "Hey Toni, wait a minute.", "Hold on, Toni.", "Hang on a second.", "the signal around Toni stop"]) assert.equal(await over(words), "stop", words);
+  assert.equal(asked.length, 0, "none of those needed the model");
+  for (const words of ["Go on, Toni.", "Go on."]) assert.notEqual(await over(words), "stop", words);
+});
+
 test("her welcome names the word that stops her, in all ten languages, and each one is taken at once", async () => {
   const { helloOf, INTRO } = require("../../nexus/knowledge/toni-lesson.js");
   const { post, get, said, asked } = screen();
