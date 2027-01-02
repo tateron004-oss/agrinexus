@@ -484,11 +484,12 @@ const sortInstructions = language => [
   "DO: unclear (noise, a broken fragment, or words not meant for the teacher) | DO: ask (anything else: a question, a wish, not understanding, or talk to the teacher)."
 ].join(" ");
 // While she is only waiting (nothing was asked of the learner, the microphone just stands by) much of what it hears is not for her. It is sorted with this, so talk in the room starts nothing.
-const waitingInstructions = (language, subject) => [
-  `You sort what was heard near a learner's phone (in ${language}) while their lesson on ${subject} is paused. The microphone is only standing by, so much of what it hears is NOT for the teacher. You never answer it. Output exactly one line and nothing else:`,
-  "DO: next (yes, okay, go on, continue, next) | DO: again (repeat) | DO: back | DO: stop (stop, wait, hold on) |",
-  "DO: ask (ONLY a question or a remark about the lesson or its subject, any short sign of not understanding in any language, such as 'I do not understand', 'what?' or 'huh?', asking for help with it, or words plainly said to the teacher) |",
-  "DO: unclear (everything else: talk with family, friends or customers, asking someone to do a household or work task, plans, phone calls, television or radio, noise). For example 'can you put the kettle on', 'I will call you back later' and 'the bus was late, mum' are DO: unclear."
+const waitingInstructions = (language, subject, over = false) => [
+  `You sort what was heard near a learner's phone (in ${language}) ${over ? `while you, their teacher Toni, are teaching a lesson on ${subject} aloud` : `while their lesson on ${subject} is paused`}. The microphone is only standing by, so much of what it hears is NOT for the teacher. You never answer it. Output exactly one line and nothing else:`,
+  "DO: next (yes, okay, go on, continue, next) | DO: again (repeat) | DO: back |",
+  "DO: stop (asking you to stop, wait, hold on, pause or slow down, or saying they have a question, HOWEVER it is said, with or without your name Toni, often written Tony) |",
+  "DO: ask (ONLY a question or a remark about the lesson or its subject, not understanding, any short sign of not understanding in any language, such as 'I do not understand', 'what?' or 'huh?', asking for help with it, or words that name you) |",
+  "DO: unclear (everything else: talk with family, friends or customers, asking someone to do a household or work task, plans, phone calls, television or radio, noise, or your own words). For example 'can you put the kettle on', 'I will call you back later' and 'the bus was late, mum' are DO: unclear."
 ].join(" ");
 const tool = (name, description, properties = {}) => ({ type: "function", name, description, parameters: { type: "object", additionalProperties: false, properties, required: Object.keys(properties) } });
 const TALK_TOOLS = Object.freeze([
@@ -531,10 +532,15 @@ function heardHerself(heard, saying) {
   return ` ${line} `.includes(` ${words.join(" ")} `) || (words.length >= 4 && words.filter(word => known.has(word)).length / words.length >= 0.8);
 }
 // "Stop" or "wait" and nothing else (a please or her name aside), in the ten languages. Anything longer goes to her to understand.
-const STOP_WORDS = "stop wait hold on para pare alto espera espere detente arrête arrete attends attendez calma simama subiri ngoja acha tsaya dakata jira توقف توقفي قف قفي انتظر انتظري አቁም አቁሚ ቆይ ጠብቅ ጠብቂ duro dawo kwusi kwusie chere";
-const POLITE = "toni please now por favor s il te vous plaît plait um pouco tafadhali kwanza kidogo don allah ki ka tukuna من فضلك لحظة እባክሽ እባክህ ትንሽ jowo na biko ntakiri nwantinti";
+const STOP_WORDS = "stop wait hold para pare alto espera espere detente arrête arrete attends attendez calma simama subiri ngoja acha tsaya dakata jira توقف توقفي قف قفي انتظر انتظري አቁም አቁሚ ቆይ ጠብቅ ጠብቂ duro dawo kwusi kwusie chere pause hang minute second sec moment";
+const POLITE = "toni please now por favor s il te vous plaît plait um pouco tafadhali kwanza kidogo don allah ki ka tukuna من فضلك لحظة እባክሽ እባክህ ትንሽ jowo na biko ntakiri nwantinti hey hi ok okay excuse me a one just on so um oh tony tonny toney tonie توني طوني ቶኒ espera un uno une momento instant dakika moja daya kadan";
 const plain = text => flat(String(text).normalize("NFD").replace(/\p{M}+/gu, ""));
 const stops = new Set(plain(STOP_WORDS).split(" ")), polite = new Set(plain(POLITE).split(" "));
+// HOWEVER THEY SAY IT (owner, 1 January 2027: "she needs to be more open and flexible in how she listens"). A computer often writes her name "Tony". Her name beside a stop word
+// stops her, even with her own words caught around it; and anything that names her is for her.
+const NAMES = "toni|tony|tonny|toney|tonie|توني|طوني|ቶኒ";
+const named = heard => new RegExp(`(?:^| )(?:${NAMES})(?: |$)`).test(plain(heard));
+const namedStop = heard => { const words = plain(heard).split(" "), name = new RegExp(`^(?:${NAMES})$`); return words.some((word, n) => name.test(word) && [words[n - 1], words[n + 1]].some(beside => stops.has(beside))); };
 const onlyStop = heard => { const words = plain(heard).split(" ").filter(Boolean); return words.length > 0 && words.length <= 6 && words.some(word => stops.has(word)) && words.every(word => stops.has(word) || polite.has(word)); };
 // An answer is said a sentence at a time, so she starts speaking as soon as the first one is ready.
 function sentencesOf(text) {
@@ -730,7 +736,7 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
       if (over && (!heard || heardHerself(heard, body.saying))) return { status: 200, json: { heard: "", action: "carry-on" } };
       if (!heard && !body.simpler) return { status: 200, json: { heard: "", action: "unclear" } };
       const only = action => ({ status: 200, json: { heard, action: over && action === "unclear" ? "carry-on" : action } });
-      if (over && onlyStop(heard)) return only("stop");
+      if (over && (onlyStop(heard) || namedStop(heard))) return only("stop");
       const check = body.question === undefined || body.question === null ? null : checks[Number(body.question)];
       const language = study.languageNameOf(lang);
       const failed = { status: 502, json: { error: "She could not answer just now. Try again.", reason: "answer" } };
@@ -747,12 +753,13 @@ function createToniLesson({ planner, records, voice, film = null, insights = nul
         if (wish.action !== "ask") return only(wish.action === "next" ? "unclear" : wish.action);
         if (body.live && voice.talk) return { status: 200, json: { heard, action: "talk" } };
       }
-      const spokeOver = over ? `THE LEARNER SPOKE WHILE YOU WERE STILL TALKING, so you stopped to listen. You were saying: "${norm(body.saying).slice(0, 300)}". If what was heard is not clearly meant for you (other people talking, noise, or your own words heard back), reply DO: unclear.` : "";
+      const spokeOver = over ? `THE LEARNER SPOKE WHILE YOU WERE STILL TALKING, so you stopped to listen. You were saying: "${norm(body.saying).slice(0, 300)}". Your name (Toni, often written Tony), and any way at all, in ${language}, of asking you to stop, wait, pause or slow down, or of saying they have a question, is clearly meant for you: never treat it as noise. If what was heard is not clearly meant for you (other people talking, noise, or your own words heard back), reply DO: unclear.` : "";
       // (with live talk, what was said is only sorted here: anything that needs an answer is answered in the live conversation, also when they spoke over her)
       if (body.live && voice.talk && !quizzing && !body.simpler) {
-        const sorted = await model({ goal: [`The learner said: "${heard}"`, spokeOver].filter(Boolean).join("\n\n"), instructions: standingBy ? waitingInstructions(language, `"${pack.name}", "${packLesson.title}"`) : sortInstructions(language), lang, tenantId, context });
+        const sorted = await model({ goal: [`The learner said: "${heard}"`, spokeOver].filter(Boolean).join("\n\n"), instructions: standingBy || over ? waitingInstructions(language, `"${pack.name}", "${packLesson.title}"`, over) : sortInstructions(language), lang, tenantId, context });
         const wish = sorted ? wishOf(sorted) : null;
-        return only(wish && ["next", "again", "back", "stop", "unclear"].includes(wish.action) ? wish.action : "talk");
+        const action = wish && ["next", "again", "back", "stop", "unclear"].includes(wish.action) ? wish.action : "talk";
+        return only(action === "unclear" && over && named(heard) ? "talk" : action);
       }
       const shown = quizzing ? "A quick-check question is waiting on their screen. Do not give or hint at any answer to it."
         : check ? `They have just answered this quick-check question: ${check.q}` : "";
