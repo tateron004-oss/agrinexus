@@ -462,5 +462,7 @@ test("the microphone stays open while she talks, with echo cancelled, and can be
   assert.match(lesson, /async function hearOver\(\)/);
   assert.match(lesson, /lesson\?\.voiceStop === false/);
   assert.match(lesson, /echoCancellation: true/);
-  assert.match(lesson, /if \(held === player\) return;/);
+  // a sound alone never stops her (owner, 1 January 2027): she is not paused to find out what it was
+  assert.doesNotMatch(lesson, /held\.pause\(\)|voice\.pause\(\)/);
+  assert.match(lesson, /reply\.action === "carry-on"/);
 });

@@ -83,7 +83,7 @@
       };
       const watch = setInterval(() => {
         if (mine !== turn) return finish(true);
-        stuck = !held && talkVideo.currentTime === last ? stuck + 1 : 0;
+        stuck = talkVideo.currentTime === last ? stuck + 1 : 0;
         last = talkVideo.currentTime;
         if (stuck >= (seen ? 10 : 4)) finish(seen);
       }, 1000);
@@ -91,7 +91,7 @@
       talkVideo.onended = () => finish(true);
       talkVideo.onerror = () => finish(false);
       // (the phone itself stopped it, a call or an alarm: she stops, and "Go on" picks up the same line)
-      talkVideo.onpause = () => { if (mine !== turn) return finish(true); if (held === talkVideo) return; if (!talkVideo.ended) { pause(); finish(true); } };
+      talkVideo.onpause = () => { if (mine !== turn) return finish(true); if (!talkVideo.ended) { pause(); finish(true); } };
       talkVideo.muted = false;
       talkVideo.src = url;
       talkVideo.play().catch(() => finish(false));
@@ -134,7 +134,7 @@
     return video || (await sound()) ? { video, sound } : null;
   }
   async function fetchAhead(list) { const mine = lesson; for (const get of list) { if (lesson !== mine) return; await get(); } }
-  function stopVoice() { turn += 1; held = null; deaf = false; player.pause(); talkVideo.pause(); frame.classList.remove("filmed"); toni?.hush(); face.classList.remove("talking"); }
+  function stopVoice() { turn += 1; deaf = false; player.pause(); talkVideo.pause(); frame.classList.remove("filmed"); toni?.hush(); face.classList.remove("talking"); }
   // HER FACE AT NO COST PER LEARNER (owner, 25 December 2026: thousands of learners, and her lips must match what she says). public/toni-mouth.js listens to the line on
   // the phone and lays the right mouth on her listening loop as it is said. Nothing is paid per minute and any number of learners can watch.
   const lips = window.createToniMouth?.({ canvas: $("lips"), loop: loopVideo, frame });
@@ -144,10 +144,10 @@
       let last = -1, stuck = 0, rest = () => {};
       const finish = () => { rest(); clearInterval(watch); player.removeEventListener("ended", finish); player.removeEventListener("error", finish); player.removeEventListener("pause", paused); resolve(); };
       // (the phone itself stopped the sound, a call or an alarm: she stops, and "Go on" picks up the same line)
-      const paused = () => { if (mine !== turn) return finish(); if (held === player) return; if (player.paused && !player.ended) { pause(); finish(); } };
+      const paused = () => { if (mine !== turn) return finish(); if (player.paused && !player.ended) { pause(); finish(); } };
       const watch = setInterval(() => {
         if (mine !== turn) return finish();
-        stuck = !held && player.currentTime === last ? stuck + 1 : 0;
+        stuck = player.currentTime === last ? stuck + 1 : 0;
         last = player.currentTime;
         if (stuck >= 10) finish();
       }, 1000);
@@ -287,17 +287,16 @@
   // (owner, 25 December 2026: "can i use my voice to tell her to stop?") While her voice sounds the microphone stays open, with the phone's echo cancelling. When the
   // learner speaks she pauses where she is; if it turns out to be nothing (a noise, or her own voice coming back) she carries on from that spot.
   let voice = null;     // what her voice is coming from
-  let held = null;      // paused there to hear the learner
   let saying = "";      // the words she is on
   let openMic = null;   // the microphone that is open while she talks
-  let falseAlarms = 0;  // noises in a row: after three she stops listening over herself until the next slide
+  let falseAlarms = 0;  // noises in a row: after six she stops listening over herself until the next slide
   let deaf = false;     // she is saying the word that stops her: she does not listen for it in her own voice
   // the welcome that names that word is only for a learner whose microphone she can hear
   const welcome = () => ({ lesson: lesson.lesson, hello: mayListen && lesson.voiceStop !== false ? "say" : 1 });
   const overClose = () => { const was = openMic; openMic = null; was?.close?.(); };
 
   async function hearOver() {
-    if (openMic || deaf || !mayListen || !ears || !window.MediaRecorder || lesson?.voiceStop === false || falseAlarms >= 3 || asking !== "idle") return;
+    if (openMic || deaf || !mayListen || !ears || !window.MediaRecorder || lesson?.voiceStop === false || falseAlarms >= 6 || asking !== "idle") return;
     const me = openMic = {};
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
@@ -318,18 +317,17 @@
     };
     const shut = () => { clearInterval(timer); stream.getTracks().forEach(track => track.stop()); source.disconnect(); };
     me.close = () => { shut(); try { if (recorder.state !== "inactive") recorder.stop(); } catch { /* already stopped */ } };
-    let passed = 0, room = 0, hits = 0, spoke = false, quiet = 0, lasted = 0;
-    const finish = send => {
-      if (recording?.finish !== finish) return;
-      recording = null;
+    let passed = 0, room = 0, hits = 0, spoke = false, quiet = 0, lasted = 0, line = "";
+    // what was caught is done with; she listens again if she is still talking
+    const done = () => {
       clearInterval(timer);
       if (openMic === me) openMic = null;
-      if (!send) return me.close();
-      recorder.addEventListener("stop", () => { shut(); void saidOver(new Blob(pieces, { type: recorder.mimeType || type })); }, { once: true });
+      recorder.addEventListener("stop", () => { shut(); void saidOver(new Blob(pieces, { type: recorder.mimeType || type }), line); }, { once: true });
       recorder.stop();
+      setTimeout(() => { if (voice && !voice.paused && !voice.ended) void hearOver(); }, 100);
     };
     const timer = setInterval(() => {
-      if (openMic !== me && recording?.finish !== finish) return me.close();
+      if (openMic !== me) return me.close();
       const now = level();
       passed += 50; age += 50;
       // (her own voice left over in the microphone, and the room, set how loud the learner must be)
@@ -337,46 +335,31 @@
       if (spoke) {
         lasted += 50;
         quiet = now > loud * 0.7 ? 0 : quiet + 50;
-        if (quiet >= 1200 || lasted >= 15000) finish(true);
+        if (quiet >= 900 || lasted >= 6000) done(); // ("stop" is very short: however little was caught, it is listened to)
         return;
       }
       if (passed <= 560) { room = Math.max(room, Math.min(now, 24)); return; }
       hits = now > loud ? hits + 1 : Math.max(hits - 0.34, 0);
       const sounding = voice && !voice.paused && !voice.ended;
-      if (hits >= 3 && sounding) {
-        spoke = true;
-        held = voice; held.pause();
-        frame.classList.remove("filmed");
-        face.classList.remove("talking");
-        recording = { finish };
-        status(T.yourTurn);
-        setAsking("listening");
-      } else if (age >= 4000 && now <= loud) { try { recorder.stop(); begin(); } catch { /* keeps the one it has */ } }
+      if (hits >= 3 && sounding) { spoke = true; line = saying; }
+      else if (age >= 4000 && now <= loud) { try { recorder.stop(); begin(); } catch { /* keeps the one it has */ } }
     }, 50);
     begin();
   }
 
-  function goOnSpeaking() {
-    const where = held; held = null;
-    if (!where) return;
-    face.classList.add("talking");
-    status(T.talking);
-    buttons();
-    where.play().then(() => hearOver()).catch(() => pause());
-  }
-
-  async function saidOver(blob) {
+  // (owner, 1 January 2027: "she keeps missing words or stopping") A SOUND ALONE NEVER STOPS HER. She talks on while what was caught is understood, and stops only when it
+  // is "stop", or something asked of her. A cough, a click, the room or her own voice change nothing at all. (The Stop button stops her at once.)
+  async function saidOver(blob, line) {
     const mine = talk;
-    setAsking("thinking");
-    status(T.thinking);
     let reply = null;
     try {
-      reply = await post("ask", { lesson: lesson.lesson, slide: place === "slide" ? at : lesson.slides.length - 1, ...(place === "check" ? { question: quiz, answered } : {}), text: "", over: true, saying, live: Boolean(lesson.talk), history: said.slice(-6),
+      reply = await post("ask", { lesson: lesson.lesson, slide: place === "slide" ? at : lesson.slides.length - 1, ...(place === "check" ? { question: quiz, answered } : {}), text: "", over: true, saying: line, live: Boolean(lesson.talk), history: said.slice(-6),
         audioBase64: await base64(blob), mimeType: blob.type });
     } catch { /* not understood this time: she carries on */ }
-    if (mine !== talk || !held) return;
-    setAsking("idle");
-    if (!reply || reply.action === "carry-on") { falseAlarms += 1; return goOnSpeaking(); }
+    if (mine !== talk) return;
+    const talking = voice && !voice.paused && !voice.ended;
+    // (an "okay" or "yes" said along with her is not a wish to jump: while she talks, moving on is the Next button)
+    if (!reply || reply.action === "carry-on" || reply.action === "unclear" || (reply.action === "next" && talking)) { falseAlarms += 1; return; }
     falseAlarms = 0;
     interrupt();
     buttons();
